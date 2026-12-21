@@ -43,6 +43,18 @@ jobs:
         working-directory: src
         run: flutter pub get
 
+      - name: Analyze (reporting only, never fails the run)
+        working-directory: src
+        continue-on-error: true
+        run: |
+          set +e
+          flutter analyze > /tmp/analyze.log 2>&1
+          code=$?
+          tail -25 /tmp/analyze.log
+          echo "---- analyze exit code: $code"
+          grep -oE "[0-9]+ issues? found" /tmp/analyze.log | tail -1 || echo "no summary line"
+
+
       - name: Build the release APKs
         working-directory: src
         run: flutter build apk --release --split-per-abi --dart-define=ENGINE_URL=https://resus-rota-engine.elbzar.workers.dev
