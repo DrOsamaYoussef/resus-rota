@@ -1,0 +1,61 @@
+# Rule 50 says one page. This job measures it instead of trusting the constant:
+# the app's own Exporter.html is written for 6 to 20 doctors, each file is
+# printed by headless Chrome at A4 landscape, and the page count of the PDF is
+# what decides. The table it prints is the measurement the constant should be
+# set from.
+name: print-fit
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lib/src/export/**'
+      - 'tool/print_fit.dart'
+      - '.github/workflows/print-fit.yml'
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+      - run: flutter pub get
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Write a page for each department size
+        run: dart run tool/print_fit.dart /tmp/printfit
+      - name: Find a browser, or fail here rather than pass silently
+        run: |
+          set -e
+          for b in google-chrome google-chrome-stable chromium chromium-browser; do
+            if command -v "$b" >/dev/null 2>&1; then
+              echo "CHROME=$b" >> "$GITHUB_ENV"
+              echo "using $b"
+              exit 0
+            fi
+          done
+          echo "::error::no headless browser on this runner, so this job cannot measure anything"
+          exit 1
+      - name: Print each one and count the pages
+        run: |
+          set -e
+          fail=0
+          for n in $(seq 6 20); do
+            "$CHROME" --headless --disable-gpu --no-sandbox \
+              --no-pdf-header-footer \
+              --print-to-pdf="/tmp/printfit/$n.pdf" \
+              "/tmp/printfit/doctors-$n.html" >/dev/null 2>&1
+            pages=$(pdfinfo "/tmp/printfit/$n.pdf" | awk '/^Pages:/{print $2}')
+            echo "$n doctors -> $pages page(s)"
+            if [ "$n" -le 12 ] && [ "$pages" -ne 1 ]; then
+              echo "::error::$n doctors printed on $pages pages; 12 must fit"
+              fail=1
+            fi
+          done
+          exit $fail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: print-fit-pdfs
+          path: /tmp/printfit/*.pdf
