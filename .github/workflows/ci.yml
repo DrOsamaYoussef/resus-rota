@@ -51,6 +51,11 @@ jobs:
         working-directory: src
         run: ls -l build/app/outputs/flutter-apk/
 
+      - name: Run the package1 month-terms test
+        working-directory: src
+        run: flutter test test/package1_month_terms_test.dart -r expanded
+
+
       - name: Upload the APK
         uses: actions/upload-artifact@v4
         with:
