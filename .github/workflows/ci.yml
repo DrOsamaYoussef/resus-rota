@@ -78,7 +78,7 @@ jobs:
 
       - name: Build the release APKs
         working-directory: src
-        run: flutter build apk --release --split-per-abi --dart-define=ENGINE_URL=https://resus-rota-engine.elbzar.workers.dev
+        run: flutter build apk --release --split-per-abi --dart-define=ENGINE_URL=https://engine.resuspass.com
 
       - name: Launcher class is in the built APKs (post-build)
         working-directory: src
@@ -88,6 +88,17 @@ jobs:
             echo "checking $apk"
             python3 tool/check_launcher.py --apk "$apk"
           done
+
+      - name: Build the web bundle
+        working-directory: src
+        run: |
+          set -e
+          flutter build web --release --dart-define=ENGINE_URL=https://engine.resuspass.com
+          test -f build/web/main.dart.js
+          echo "engine.resuspass.com occurrences: $(grep -c 'engine\.resuspass\.com' build/web/main.dart.js)"
+          if grep -q 'workers\.dev' build/web/main.dart.js; then
+            echo "the bundle still carries a workers.dev address"; exit 1
+          fi
 
       - name: Check the APK exists
         working-directory: src
@@ -110,6 +121,14 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $code
+
+      - name: Upload the web bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resus-rota-web
+          path: src/build/web
+          if-no-files-found: error
 
       - name: Upload the test output
         if: always()
