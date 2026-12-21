@@ -2,8 +2,6 @@ name: android debug apk
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -18,7 +16,7 @@ jobs:
         run: |
           set -e
           ls -l
-          SRC_ZIP="resus-rota-app-src-2026-12-21.zip"
+          SRC_ZIP="resus-rota-src-2026-12-21-1450-zero.zip"
           test -f "$SRC_ZIP" || { echo "$SRC_ZIP not found in the checkout"; ls -l; exit 1; }
           unzip -q "$SRC_ZIP" -d src
           test -f src/pubspec.yaml || { echo "pubspec.yaml not found after unpack"; exit 1; }
