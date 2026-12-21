@@ -43,6 +43,10 @@ jobs:
         working-directory: src
         run: flutter pub get
 
+      - name: Launcher class matches the namespace (pre-build)
+        working-directory: src
+        run: python3 tool/check_launcher.py --tree .
+
       - name: Gradle check (fails fast on a version floor)
         working-directory: src
         run: |
@@ -75,6 +79,15 @@ jobs:
       - name: Build the release APKs
         working-directory: src
         run: flutter build apk --release --split-per-abi --dart-define=ENGINE_URL=https://resus-rota-engine.elbzar.workers.dev
+
+      - name: Launcher class is in the built APKs (post-build)
+        working-directory: src
+        run: |
+          set -e
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            echo "checking $apk"
+            python3 tool/check_launcher.py --apk "$apk"
+          done
 
       - name: Check the APK exists
         working-directory: src
@@ -115,3 +128,4 @@ jobs:
           name: resus-rota-debug-apk
           path: src/build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
+
