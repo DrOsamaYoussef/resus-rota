@@ -89,6 +89,13 @@ jobs:
           code=$?
           tail -40 /tmp/test.log
           echo "---- flutter test exit code: $code"
+          {
+            echo "### flutter test"
+            echo '```'
+            tail -6 /tmp/test.log
+            echo "exit code: $code"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
           exit $code
 
       - name: Upload the test output
