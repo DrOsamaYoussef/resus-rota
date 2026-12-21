@@ -26,7 +26,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Flutter
         uses: subosito/flutter-action@v2
@@ -43,7 +43,7 @@ jobs:
         working-directory: src
         run: flutter pub get
 
-      - name: Build the debug APK
+      - name: Build the release APKs
         working-directory: src
         run: flutter build apk --release --split-per-abi --dart-define=ENGINE_URL=https://resus-rota-engine.elbzar.workers.dev
 
