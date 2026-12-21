@@ -63,10 +63,24 @@ jobs:
         working-directory: src
         run: ls -l build/app/outputs/flutter-apk/
 
-      - name: Run the package1 month-terms test
+      - name: Run the test suite
         if: always()
         working-directory: src
-        run: flutter test -r expanded
+        run: |
+          set +e
+          flutter test -r expanded > /tmp/test.log 2>&1
+          code=$?
+          tail -40 /tmp/test.log
+          echo "---- flutter test exit code: $code"
+          exit $code
+
+      - name: Upload the test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-test-output
+          path: /tmp/test.log
+          if-no-files-found: warn
 
 
       - name: Upload the APK
