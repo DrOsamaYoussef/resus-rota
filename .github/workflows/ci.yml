@@ -47,15 +47,15 @@ jobs:
 
       - name: Build the debug APK
         working-directory: src
-        run: flutter build apk --debug --dart-define=ENGINE_URL=https://resus-rota-engine.elbzar.workers.dev
+        run: flutter build apk --release --split-per-abi --dart-define=ENGINE_URL=https://resus-rota-engine.elbzar.workers.dev
 
       - name: Check the APK exists
         working-directory: src
-        run: ls -l build/app/outputs/flutter-apk/app-debug.apk
+        run: ls -l build/app/outputs/flutter-apk/
 
       - name: Upload the APK
         uses: actions/upload-artifact@v4
         with:
           name: resus-rota-debug-apk
-          path: src/build/app/outputs/flutter-apk/app-debug.apk
+          path: src/build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
