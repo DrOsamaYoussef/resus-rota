@@ -49,12 +49,12 @@ jobs:
           set -x
           flutter build apk --release --config-only
           cd android
-          ./gradlew --no-daemon help
-          if ./gradlew --no-daemon :app:tasks --all | grep -q 'checkReleaseAarMetadata'; then
-            ./gradlew --no-daemon :app:checkReleaseAarMetadata
+          ./gradlew --no-daemon help --stacktrace
+          if ./gradlew --no-daemon :app:tasks --all --stacktrace | grep -q 'checkReleaseAarMetadata'; then
+            ./gradlew --no-daemon :app:checkReleaseAarMetadata --stacktrace
           else
             echo "print: no :app:checkReleaseAarMetadata task on this AGP; resolving the release classpath instead"
-            ./gradlew --no-daemon :app:dependencies --configuration releaseRuntimeClasspath > /tmp/gradle-deps.txt 2>&1
+            ./gradlew --no-daemon :app:dependencies --configuration releaseRuntimeClasspath --stacktrace > /tmp/gradle-deps.txt 2>&1
             code=$?
             tail -20 /tmp/gradle-deps.txt
             exit $code
