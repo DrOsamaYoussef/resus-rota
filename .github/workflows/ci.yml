@@ -107,6 +107,7 @@ jobs:
           if-no-files-found: warn
 
 
+        if: always()
       - name: Upload the APK
         uses: actions/upload-artifact@v4
         with:
