@@ -18,7 +18,7 @@ jobs:
         run: |
           set -e
           ls -l
-          unzip -q resus-rota-src.zip -d src
+          unzip -q *.zip -d src
           test -f src/pubspec.yaml || { echo "pubspec.yaml not found after unpack"; exit 1; }
           test -d src/lib || { echo "lib missing"; exit 1; }
 
