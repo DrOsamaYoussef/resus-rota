@@ -64,6 +64,7 @@ jobs:
         run: ls -l build/app/outputs/flutter-apk/
 
       - name: Run the package1 month-terms test
+        if: always()
         working-directory: src
         run: flutter test test/package1_month_terms_test.dart -r expanded
 
