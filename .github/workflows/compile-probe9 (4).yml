@@ -1,0 +1,131 @@
+name: compile probe 10
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout the closure-1 tree
+        uses: actions/checkout@v4
+        with:
+          ref: closure-1
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: name the tree this run reads, before it reads it
+        run: |
+          echo "=== TREE REQUESTED: ${GITHUB_SHA}"
+          echo "=== TREE CHECKED OUT: $(git rev-parse HEAD)"
+          echo "=== ZIP BYTES: $(stat -c%s rota-src.zip)"
+          echo "=== ZIP SHA256: $(sha256sum rota-src.zip | cut -d' ' -f1)"
+          # A run must name the tree it reads, not the tree it was asked for.
+          # The zip is what gets compiled, so the zip is what has to be vouched
+          # for. head-files.txt is committed beside it and carries the head's own
+          # listing; if the zip disagrees with it, the run stops here instead of
+          # reporting a pass count about a tree nobody asked about.
+          # Why this compares against head-files.txt and not against the
+          # checkout: the checkout has no source tree in it at all - the repo
+          # holds the tree as rota-src.zip plus this listing, so
+          # `git ls-files 'test/*_test.dart'` is 0 and comparing to it would
+          # void every run. head-files.txt is committed beside the zip and is
+          # the head's own `find`, so the comparison is between two things the
+          # run itself holds.
+          echo "=== CHECKOUT test files: $(git ls-files 'test/*_test.dart' | wc -l) (0 means the repo carries the tree only as the zip)"
+          want=$(grep -cE '^test/.*_test\.dart$' head-files.txt)
+          got=$(unzip -l rota-src.zip | grep -cE ' test/.*_test\.dart$')
+          echo "=== TEST FILES expected by head-files.txt: $want  in the zip: $got"
+          if [ "$want" != "$got" ]; then
+            echo "=== VOID: the zip holds $got test files and head-files.txt names $want. This run is not a run of this head; nothing below it is a verdict about the code."
+            exit 9
+          fi
+      - name: unzip the tree
+        run: |
+          mkdir -p src
+          cd src
+          unzip -q ../rota-src.zip
+      - name: three states - compile, analyze, test
+        run: |
+          cd src
+          : > /tmp/out.txt
+          set +e
+          flutter pub get > /tmp/pub.txt 2>&1
+          pubrc=$?
+          case "$pubrc" in
+            0) ;;
+            64|126|127) echo "=== HARNESS: pub get did not run (exit $pubrc) - this run says nothing about the code" | tee -a /tmp/out.txt; exit 3 ;;
+            *) echo "=== HARNESS: pub get failed (exit $pubrc)" | tee -a /tmp/out.txt; tail -20 /tmp/pub.txt >> /tmp/out.txt; exit 3 ;;
+          esac
+          # 1. COMPILE. A usage error, a missing tool or a bad path means the
+          #    analyzer DID NOT RUN, which is a different claim from "the code
+          #    does not compile". Those are HARNESS and the whole run is
+          #    unreadable, not red.
+          dart analyze --no-fatal-warnings lib test > /tmp/an.txt 2>&1
+          ccode=$?
+          case "$ccode" in
+            0) echo "=== COMPILE: PASS (dart analyze, errors only)" >> /tmp/out.txt ;;
+            64|126|127)
+              echo "=== HARNESS: the analyzer did not run (exit $ccode) - a usage error, a missing tool or a bad path, NOT a compile result. This run says nothing about the code." >> /tmp/out.txt
+              cat /tmp/an.txt >> /tmp/out.txt
+              cat /tmp/out.txt
+              { echo '```'; cat /tmp/out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+              exit 3 ;;
+            *)
+              echo "=== COMPILE: FAIL (exit $ccode)" >> /tmp/out.txt
+              echo "--- first error per file:" >> /tmp/out.txt
+              nerr=$(grep -cE "^\s*error •" /tmp/an.txt)
+              if [ "$nerr" -eq 0 ]; then
+                echo "    (the bullet-format extractor matched nothing; printing the raw lines that say error)" >> /tmp/out.txt
+                grep -iE "error" /tmp/an.txt | head -40 >> /tmp/out.txt
+              else
+                grep -E "^\s*error •" /tmp/an.txt | sed 's/^ *//' | awk -F' - ' '{print $1}' | awk '!seen[$1]++' | head -40 >> /tmp/out.txt
+              fi ;;
+          esac
+          # 2. ANALYZE: infos and warnings, counted and listed, NEVER failing.
+          infos=$(grep -cE "^\s*info •" /tmp/an.txt)
+          warns=$(grep -cE "^\s*warning •" /tmp/an.txt)
+          echo "=== ANALYZE infos: $infos  warnings: $warns  (not failing)" >> /tmp/out.txt
+          grep -E "^\s*(info|warning) •" /tmp/an.txt | sed 's/^ *//' | head -20 >> /tmp/out.txt
+          # 3. TEST. Skips are only legal under a compile failure: a skip under a
+          #    green compile is the skip path firing without its precondition,
+          #    which is a HARNESS failure and is named as one below.
+          rc=0
+          [ "$ccode" -ne 0 ] && rc=1
+          files=$(ls test/*_test.dart | sort)
+          n=$(echo "$files" | wc -l)
+          pass=0; fail=0; skipped=0; failed=""
+          echo "=== TEST files found: $n" >> /tmp/out.txt
+          for f in $files; do
+            if [ "$ccode" -ne 0 ]; then
+              skipped=$((skipped+1))
+              echo "=== $f SKIPPED (does not compile)" >> /tmp/out.txt
+              continue
+            fi
+            flutter test --no-pub "$f" > /tmp/one.txt 2>&1
+            code=$?
+            if [ "$code" -eq 0 ]; then
+              pass=$((pass+1)); echo "=== $f exit: 0" >> /tmp/out.txt
+            else
+              fail=$((fail+1)); failed="$failed $f"; rc=1
+              first=$(grep -m1 -E "Error:|Expected:|Which:|Bad state:|Failed to load" /tmp/one.txt | head -c 400)
+              echo "=== $f exit: $code :: $first" >> /tmp/out.txt
+            fi
+          done
+          echo "=== TEST files: $n  passed: $pass  failed: $fail  skipped: $skipped" >> /tmp/out.txt
+          echo "=== TEST failed:$failed" >> /tmp/out.txt
+          if [ "$ccode" -eq 0 ] && [ "$skipped" -ne 0 ]; then
+            echo "=== HARNESS: $skipped files were skipped under a green compile. The skip path fired without its precondition, so the test count is not a result - treat this run as unreadable." >> /tmp/out.txt
+            cat /tmp/out.txt
+            { echo '```'; cat /tmp/out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            exit 3
+          fi
+          cat /tmp/out.txt
+          # 4. SPEED: what a full-budget generation actually costs. This is the
+          #    number that makes removing the early break defensible: without
+          #    it, every month runs to the budget, so the budget's cost is the
+          #    month's cost. Never fails the probe - it is a measurement.
+          { echo ""; echo "=== SPEED (tool/speed.dart, attempts: 600, no early break)"; }
+          dart run tool/speed.dart 2>&1 | tail -20 | tee -a /tmp/out.txt
+          { echo '```'; cat /tmp/out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
