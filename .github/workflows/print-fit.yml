@@ -1,8 +1,13 @@
-# Rule 50 says one page. This job measures it instead of trusting the constant:
-# the app's own Exporter.html is written for 6 to 20 doctors, each file is
-# printed by headless Chrome at A4 landscape, and the page count of the PDF is
-# what decides. The table it prints is the measurement doctorsPerPage should be
-# set from.
+# Rule 50 says the sheet prints on the paper the department set. This job
+# measures that instead of trusting the constant: the app's own Exporter.html is
+# written for each doctor count, printed by headless Chrome at A4 and at A3, and
+# the page count of the PDF is what decides. Every case prints one line carrying
+# the paper size, the doctor count, the page count and what the last page holds,
+# so the log can be read as evidence without reconstructing which dimension moved.
+#
+# The assertions are the capacity the sheet actually has, measured, not a round
+# number somebody liked: A4 carries 13 doctor rows on one page (run 50993952072,
+# 22 Dec 2026), and 30 doctors must take two pages at A4 and one at A3.
 #
 # Dispatch only. This file also travels inside the tree archive, and GitHub runs
 # only the copy in the repo's .github/workflows - so a push trigger here would
@@ -60,7 +65,7 @@ jobs:
         working-directory: src
         run: flutter pub get
 
-      - name: Poppler, for counting the pages of a PDF
+      - name: Poppler, for counting pages and reading the last one
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
 
       - name: Find a browser, or fail here rather than pass silently
@@ -80,21 +85,53 @@ jobs:
         working-directory: src
         run: dart run tool/print_fit.dart /tmp/printfit
 
-      - name: Print each one and count the pages
+      # A4 is what the app defaults to; A3 is the department's other paper size
+      # and no run had ever printed it. The paper is set on the generated page
+      # itself, which is where the app writes it, so the sheet that gets measured
+      # is the app's own page and not a mock-up of one.
+      - name: Print every case at both paper sizes and count the pages
         run: |
           set -e
           fail=0
-          for n in $(seq 6 20); do
-            "$CHROME" --headless --disable-gpu --no-sandbox \
-              --no-pdf-header-footer \
-              --print-to-pdf="/tmp/printfit/$n.pdf" \
-              "/tmp/printfit/doctors-$n.html" >/dev/null 2>&1
-            pages=$(pdfinfo "/tmp/printfit/$n.pdf" | awk '/^Pages:/{print $2}')
-            echo "$n doctors -> $pages page(s)"
-            if [ "$n" -le 12 ] && [ "$pages" -ne 1 ]; then
-              echo "::error::$n doctors printed on $pages pages; 12 must fit"
-              fail=1
-            fi
+          mkdir -p /tmp/out
+          for paper in A4 A3; do
+            for n in $(seq 6 20) 30; do
+              src="/tmp/printfit/doctors-$n.html"
+              if [ ! -f "$src" ]; then
+                echo "::error::$src was not written by tool/print_fit.dart"
+                exit 1
+              fi
+              html="/tmp/out/doctors-$n-$paper.html"
+              sed -E "s/size: [A-Za-z0-9]+ landscape/size: $paper landscape/" "$src" > "$html"
+              if ! grep -q "size: $paper landscape" "$html"; then
+                echo "::error::could not set $paper on the page for $n doctors - the @page rule is not where this job expects it"
+                exit 1
+              fi
+              "$CHROME" --headless --disable-gpu --no-sandbox \
+                --no-pdf-header-footer \
+                --print-to-pdf="/tmp/out/doctors-$n-$paper.pdf" \
+                "file://$html" >/dev/null 2>&1
+              pdf="/tmp/out/doctors-$n-$paper.pdf"
+              pages=$(pdfinfo "$pdf" | awk '/^Pages:/{print $2}')
+              # What the last page carries: a page that holds the closing block
+              # and no doctor row is the defect this measures, so the count of
+              # rows on the last page is printed beside the page count.
+              lasttext=$(pdftotext -f "$pages" -l "$pages" "$pdf" - 2>/dev/null || true)
+              rows=$(printf '%s\n' "$lasttext" | grep -cE '^[[:space:]]*[0-9]{1,2}[[:space:]]{2,}' || true)
+              echo "print-fit $paper $n doctors -> $pages page(s); last page carries $rows numbered row(s)"
+              if [ "$paper" = "A4" ] && [ "$n" -le 13 ] && [ "$pages" -ne 1 ]; then
+                echo "::error::A4 $n doctors printed on $pages pages; A4 carries 13 on one page"
+                fail=1
+              fi
+              if [ "$paper" = "A4" ] && [ "$n" -eq 30 ] && [ "$pages" -gt 2 ]; then
+                echo "::error::A4 30 doctors printed on $pages pages; 30 must take two"
+                fail=1
+              fi
+              if [ "$paper" = "A3" ] && [ "$n" -eq 30 ] && [ "$pages" -ne 1 ]; then
+                echo "::error::A3 30 doctors printed on $pages pages; 30 must take one"
+                fail=1
+              fi
+            done
           done
           exit $fail
 
@@ -102,4 +139,4 @@ jobs:
         if: always()
         with:
           name: print-fit-pdfs
-          path: /tmp/printfit/*.pdf
+          path: /tmp/out/*.pdf
