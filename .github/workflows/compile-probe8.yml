@@ -1,0 +1,76 @@
+name: compile probe 8
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout the closure-1 tree
+        uses: actions/checkout@v4
+        with:
+          ref: closure-1
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: unzip the tree
+        run: |
+          mkdir -p src
+          cd src
+          unzip -q ../rota-src.zip
+      - name: three states - compile, analyze, test
+        run: |
+          cd src
+          : > /tmp/out.txt
+          flutter pub get > /tmp/pub.txt 2>&1
+          pubrc=$?
+          echo "=== PUBGET exit: $pubrc" >> /tmp/out.txt
+          set +e
+          # 1. COMPILE: dart analyze exits non-zero on ERRORS only, so this line
+          #    answers "does it compile", not "is it tidy".
+          dart analyze --fatal-infos=false --fatal-warnings=false lib test > /tmp/an.txt 2>&1
+          ccode=$?
+          echo "=== COMPILE exit: $ccode" >> /tmp/out.txt
+          if [ "$ccode" -ne 0 ]; then
+            echo "--- compile errors, first per file:" >> /tmp/out.txt
+            grep -E "^\s*error •" /tmp/an.txt | sed 's/^ *//' | awk -F' - ' '{print $1}' | awk '!seen[$1]++' | head -40 >> /tmp/out.txt
+          fi
+          # 2. ANALYZE: infos and warnings, counted and listed, NEVER failing.
+          infos=$(grep -cE "^\s*info •" /tmp/an.txt)
+          warns=$(grep -cE "^\s*warning •" /tmp/an.txt)
+          echo "=== ANALYZE infos: $infos  warnings: $warns  (not failing)" >> /tmp/out.txt
+          grep -E "^\s*(info|warning) •" /tmp/an.txt | sed 's/^ *//' | head -20 >> /tmp/out.txt
+          # 3. TEST: every file on its own.
+          rc=0
+          [ "$ccode" -ne 0 ] && rc=1
+          files=$(ls test/*_test.dart | sort)
+          n=$(echo "$files" | wc -l)
+          pass=0
+          fail=0
+          failed=""
+          echo "=== TEST files found: $n" >> /tmp/out.txt
+          for f in $files; do
+            if [ "$ccode" -ne 0 ]; then
+              # Do not report forty rows for one compile error: name the file once.
+              echo "=== $f SKIPPED (does not compile)" >> /tmp/out.txt
+              continue
+            fi
+            flutter test --no-pub "$f" > /tmp/one.txt 2>&1
+            code=$?
+            if [ "$code" -eq 0 ]; then
+              pass=$((pass+1))
+              echo "=== $f exit: 0" >> /tmp/out.txt
+            else
+              fail=$((fail+1))
+              failed="$failed $f"
+              rc=1
+              first=$(grep -m1 -E "Error:|Expected:|Which:|Bad state:|Failed to load" /tmp/one.txt | head -c 400)
+              echo "=== $f exit: $code :: $first" >> /tmp/out.txt
+            fi
+          done
+          echo "=== TEST files: $n  passed: $pass  failed: $fail" >> /tmp/out.txt
+          echo "=== TEST failed:$failed" >> /tmp/out.txt
+          cat /tmp/out.txt
+          { echo '```'; cat /tmp/out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
