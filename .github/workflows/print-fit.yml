@@ -130,7 +130,8 @@ jobs:
               src="/tmp/printfit/doctors-$n.html"
               if [ ! -f "$src" ]; then
                 echo "::error::$paper $n doctors -> no page was written, so nothing was measured"
-                exit 1
+                fail=1
+                continue
               fi
               html="/tmp/out/doctors-$n-$paper.html"
               sed -E "s/size: [A-Za-z0-9]+ landscape/size: $paper landscape/" "$src" > "$html"
@@ -142,6 +143,9 @@ jobs:
                 "$CHROME" "$html" "/tmp/out/doctors-$n-$paper.pdf"
               pdf="/tmp/out/doctors-$n-$paper.pdf"
               pages=$(pdfinfo "$pdf" | awk '/^Pages:/{print $2}')
+              # The paper the PDF actually came out on, so "A4" is a measurement
+              # and not a label. 595 x 842 pt is A4, 842 x 1191 is A3.
+              size=$(pdfinfo "$pdf" | awk '/^Page size:/{print $3" x "$5" "$6}')
               # What the last page carries: a page that holds the closing block
               # and no doctor row is the defect this measures, so the count of
               # rows on the last page is printed beside the page count.
@@ -150,7 +154,7 @@ jobs:
               firsttext=$(pdftotext -layout -f 1 -l 1 "$pdf" - 2>/dev/null || true)
               firstlines=$(printf '%s\n' "$firsttext" | grep -c . || true)
               head=$(printf '%s\n' "$lasttext" | grep . | head -3 | tr '\n' '|' | cut -c1-150)
-              echo "print-fit $paper $n doctors -> $pages page(s); page 1 has $firstlines text lines, last page has $lastlines, and starts: $head"
+              echo "print-fit $paper $n doctors -> $pages page(s) on $size; page 1 has $firstlines text lines, last page has $lastlines, and starts: $head"
               if [ "$paper" = "A4" ] && [ "$n" -le 13 ] && [ "$pages" -ne 1 ]; then
                 echo "::error::A4 $n doctors printed on $pages pages; A4 carries 13 on one page"
                 fail=1
