@@ -143,6 +143,9 @@ jobs:
           ls -l signed/
 
       - name: Build the web bundle
+        # 22 Dec (main, 09:57): a red signing step must not be able to hide the site.
+        # The web deploy's gates are the test suite and this build, not APK signing.
+        if: always()
         working-directory: src
         run: |
           set -e
