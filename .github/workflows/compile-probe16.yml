@@ -18,8 +18,8 @@ jobs:
         run: |
           echo "=== TREE REQUESTED: ${GITHUB_SHA}"
           echo "=== TREE CHECKED OUT: $(git rev-parse HEAD)"
-          echo "=== ZIP BYTES: $(stat -c%s head-tree-i.zip)"
-          echo "=== ZIP SHA256: $(sha256sum head-tree-i.zip | cut -d' ' -f1)"
+          echo "=== ZIP BYTES: $(stat -c%s head-tree-j.zip)"
+          echo "=== ZIP SHA256: $(sha256sum head-tree-j.zip | cut -d' ' -f1)"
           # A run must name the tree it reads, not the tree it was asked for.
           # The zip is what gets compiled, so the zip is what has to be vouched
           # for. head-files.txt is committed beside it and carries the head's own
@@ -27,14 +27,14 @@ jobs:
           # reporting a pass count about a tree nobody asked about.
           # Why this compares against head-files.txt and not against the
           # checkout: the checkout has no source tree in it at all - the repo
-          # holds the tree as head-tree-i.zip plus this listing, so
+          # holds the tree as head-tree-j.zip plus this listing, so
           # `git ls-files 'test/*_test.dart'` is 0 and comparing to it would
           # void every run. head-files.txt is committed beside the zip and is
           # the head's own `find`, so the comparison is between two things the
           # run itself holds.
           echo "=== CHECKOUT test files: $(git ls-files 'test/*_test.dart' | wc -l) (0 means the repo carries the tree only as the zip)"
-          want=$(unzip -p head-tree-i.zip head-files.txt | grep -cE '^test/.*_test\.dart$')
-          got=$(unzip -l head-tree-i.zip | grep -cE ' test/.*_test\.dart$')
+          want=$(unzip -p head-tree-j.zip head-files.txt | grep -cE '^test/.*_test\.dart$')
+          got=$(unzip -l head-tree-j.zip | grep -cE ' test/.*_test\.dart$')
           echo "=== TEST FILES expected by head-files.txt: $want  in the zip: $got"
           if [ "$want" != "$got" ]; then
             echo "=== VOID: the zip holds $got test files and head-files.txt names $want. This run is not a run of this head; nothing below it is a verdict about the code."
@@ -44,7 +44,7 @@ jobs:
         run: |
           mkdir -p src
           cd src
-          unzip -q ../head-tree-i.zip
+          unzip -q ../head-tree-j.zip
       - name: three states - compile, analyze, test
         run: |
           cd src
