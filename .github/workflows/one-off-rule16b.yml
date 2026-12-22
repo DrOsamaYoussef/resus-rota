@@ -1,0 +1,38 @@
+name: one-off rule16 probe b
+on:
+  workflow_dispatch:
+    inputs:
+      zip:
+        description: 'tree zip in the closure-1 branch root'
+        required: true
+        default: 'head-tree-z4.zip'
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: closure-1
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: unzip the tree
+        run: |
+          ZIP="${{ inputs.zip }}"
+          echo "=== ZIP NAME: $ZIP"
+          echo "=== ZIP SHA256: $(sha256sum "$ZIP" | cut -d' ' -f1)"
+          mkdir -p src
+          cd src
+          unzip -q "../$ZIP"
+      - name: rule 16 only, expanded reporter, stdout as-is
+        run: |
+          cd src
+          flutter pub get > /tmp/pub.txt 2>&1 || { echo "=== PUB GET FAILED"; tail -30 /tmp/pub.txt; exit 3; }
+          set +e
+          flutter test test/rules_16_month_before_test.dart -r expanded > /tmp/r16.txt 2>&1
+          code=$?
+          cat /tmp/r16.txt
+          echo "=== RULE16 EXIT: $code"
+          echo "=== PROBE LINES:"
+          grep -inE 'probe|filled|required|targets|firstWorked|first worked|doc-one' /tmp/r16.txt || echo "(none)"
+          exit 0
