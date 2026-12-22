@@ -1,4 +1,4 @@
-name: android debug apk
+name: android release apk
 
 on:
   workflow_dispatch:
@@ -76,6 +76,22 @@ jobs:
           grep -oE "[0-9]+ issues? found" /tmp/analyze.log | tail -1 || echo "no summary line"
 
 
+      - name: Release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -e
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set - this build stays debug-signed and will not install over the release build on his phone"
+            exit 0
+          fi
+          KS="$RUNNER_TEMP/release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KS"
+          echo "keystore bytes: $(wc -c < "$KS")"
+          keytool -list -keystore "$KS" -storepass "$KEYSTORE_PASSWORD" | head -20
+          echo "KEYSTORE_PATH=$KS" >> "$GITHUB_ENV"
+
       - name: Build the release APKs
         working-directory: src
         run: flutter build apk --release --split-per-abi --dart-define=ENGINE_URL=https://engine.resuspass.com
@@ -88,6 +104,43 @@ jobs:
             echo "checking $apk"
             python3 tool/check_launcher.py --apk "$apk"
           done
+
+      - name: Sign the APKs with the release key
+        working-directory: src
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -e
+          mkdir -p signed
+          if [ -z "$KEYSTORE_PATH" ]; then
+            echo "::warning::no release keystore - publishing the debug-signed APKs instead, which will NOT install over the release build"
+            cp build/app/outputs/flutter-apk/*.apk signed/
+            exit 0
+          fi
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          ALIAS=$(keytool -list -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" \
+                  | awk -F, '/PrivateKeyEntry/ {print $1}' | head -1 | tr -d ' ')
+          echo "key alias: $ALIAS"
+          KEYPASS="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            out="signed/$(basename "$apk")"
+            # minSdk comes from the artifact itself, never from a guess: apksigner
+            # decides from it which signature schemes a device will accept.
+            MIN_SDK=$("$BUILD_TOOLS/aapt2" dump badging "$apk" 2>/dev/null \
+                      | sed -n "s/.*sdkVersion:'\([0-9]*\)'.*/\1/p" | head -1)
+            MIN_SDK="${MIN_SDK:-21}"
+            echo "minSdk from the apk: $MIN_SDK"
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks "$KEYSTORE_PATH" --ks-key-alias "$ALIAS" \
+              --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEYPASS" \
+              --min-sdk-version "$MIN_SDK" \
+              --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+              --out "$out" "$apk"
+            echo "--- $out"
+            "$BUILD_TOOLS/apksigner" verify --print-certs "$out" | head -8
+          done
+          ls -l signed/
 
       - name: Build the web bundle
         working-directory: src
@@ -144,7 +197,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: resus-rota-debug-apk
-          path: src/build/app/outputs/flutter-apk/*.apk
+          name: resus-rota-release-apk
+          path: |
+            src/signed/*.apk
+            src/build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
-
