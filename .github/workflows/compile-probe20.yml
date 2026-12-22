@@ -89,3 +89,10 @@ jobs:
           cat /tmp/out.txt
           { echo '```'; cat /tmp/out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit 0
+
+      # This step exists because the trace line is the only evidence that the
+      # report field reaches the tool. A workflow that never runs the tool
+      # produces the same log as a field that never arrives, and a missing line
+      # then reads as a broken instrument rather than an absent step.
+      - name: switch trace
+        run: dart run tool/family_check.dart
