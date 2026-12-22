@@ -88,6 +88,30 @@ jobs:
           sed -n '1,80p' tool/print_fit.dart
           echo "----- end -----"
 
+      # The CLI flag cannot honour a CSS page size: chrome --print-to-pdf takes
+      # its paper from the print settings and ignores @page. Driving Chrome
+      # through the DevTools protocol with preferCSSPageSize is the only way the
+      # A4 and A3 rules the app writes are the paper that gets measured.
+      - name: Print engine that honours the sheet's own paper size
+        run: |
+          set -e
+          npm install --no-save --prefix /tmp/pup puppeteer-core@23
+          cat > /tmp/printpage.js <<'JS'
+          const puppeteer = require('puppeteer-core');
+          (async () => {
+            const [, , chrome, html, out] = process.argv;
+            const browser = await puppeteer.launch({
+              executablePath: chrome,
+              args: ['--no-sandbox', '--disable-gpu'],
+            });
+            const page = await browser.newPage();
+            await page.goto('file://' + html, { waitUntil: 'load' });
+            await page.pdf({ path: out, preferCSSPageSize: true, printBackground: true });
+            await browser.close();
+          })().catch((e) => { console.error(e); process.exit(1); });
+          JS
+          echo "print engine ready"
+
       - name: Write a page for each department size
         working-directory: src
         run: dart run tool/print_fit.dart /tmp/printfit
@@ -115,10 +139,8 @@ jobs:
                 echo "::error::could not set $paper on the page for $n doctors - the @page rule is not where this job expects it"
                 exit 1
               fi
-              "$CHROME" --headless --disable-gpu --no-sandbox \
-                --no-pdf-header-footer \
-                --print-to-pdf="/tmp/out/doctors-$n-$paper.pdf" \
-                "file://$html" >/dev/null 2>&1
+              NODE_PATH=/tmp/pup/node_modules node /tmp/printpage.js \
+                "$CHROME" "$html" "/tmp/out/doctors-$n-$paper.pdf"
               pdf="/tmp/out/doctors-$n-$paper.pdf"
               pages=$(pdfinfo "$pdf" | awk '/^Pages:/{print $2}')
               # What the last page carries: a page that holds the closing block
