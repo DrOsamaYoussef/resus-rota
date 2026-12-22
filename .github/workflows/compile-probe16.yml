@@ -33,7 +33,7 @@ jobs:
           # the head's own `find`, so the comparison is between two things the
           # run itself holds.
           echo "=== CHECKOUT test files: $(git ls-files 'test/*_test.dart' | wc -l) (0 means the repo carries the tree only as the zip)"
-          want=$(grep -cE '^test/.*_test\.dart$' head-files.txt)
+          want=$(unzip -p head-tree-f.zip head-files.txt | grep -cE '^test/.*_test\.dart$')
           got=$(unzip -l head-tree-f.zip | grep -cE ' test/.*_test\.dart$')
           echo "=== TEST FILES expected by head-files.txt: $want  in the zip: $got"
           if [ "$want" != "$got" ]; then
