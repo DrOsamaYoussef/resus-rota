@@ -89,6 +89,8 @@ jobs:
           grep -E 'FAMILY|SCORE|CAND' /tmp/t.txt >> /tmp/out.txt
           cat /tmp/out.txt
           { echo '```'; cat /tmp/out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '=== FULL TEST OUTPUT:'; echo '```'; cat /tmp/t.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit 0
+
 
 
