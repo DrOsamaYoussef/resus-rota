@@ -476,21 +476,31 @@ class Rule44Finding {
   /// The doctor the month left above one stretch.
   final String doctorId;
 
+  /// His name as the department spells it. Carried because the sentence the app
+  /// shows names a doctor by his name and not by his id, and because the month's
+  /// report is keyed by name today (see [doctorsAboveOneStretch]).
+  final String doctorName;
+
   /// How many stretches of a family his month carries, counted the rule's way.
   final int switches;
 
-  const Rule44Finding(this.doctorId, this.switches);
+  const Rule44Finding(this.doctorId, this.doctorName, this.switches);
 
   @override
-  String toString() => '$doctorId=$switches';
+  String toString() => '$doctorName=$switches';
 }
 
 /// Every doctor whose month carries more than one stretch of a family, worst
 /// first, with the count. Empty means the rule is satisfied for every doctor -
 /// which is the normal case and must not be reported as an absence of data.
 ///
-/// [config] is needed for [familyOf] and nothing else: a family is a property of
-/// the code, and the month does not carry the department.
+/// [config] is needed for [familyOf] and for each doctor's name. A family is a
+/// property of the code, and the month does not carry the department.
+///
+/// The finding is keyed by id. The month's own `report.analysis` is keyed by
+/// NAME in this tree (`generator.dart` writes `out[doctor.name] = ...`), so a
+/// reader comparing the two has to look up by name until that key is changed -
+/// which is a separate line, and one this function does not depend on.
 List<Rule44Finding> doctorsAboveOneStretch(
     DepartmentConfig config, MonthSchedule schedule) {
   final keys = schedule.days.keys.toList()..sort();
@@ -512,7 +522,7 @@ List<Rule44Finding> doctorsAboveOneStretch(
       if (lastFamily != null && family != lastFamily) switches++;
       lastFamily = family;
     }
-    if (switches > 1) out.add(Rule44Finding(doctor.id, switches));
+    if (switches > 1) out.add(Rule44Finding(doctor.id, doctor.name, switches));
   }
   // Worst first, then by id, so two runs of the same month print the same order
   // and a change in the order is a change in the month rather than in a map.
@@ -528,7 +538,7 @@ List<Rule44Finding> doctorsAboveOneStretch(
 /// used wherever it is shown.
 String rule44Sentence(List<Rule44Finding> findings) {
   if (findings.isEmpty) return '';
-  final names = findings.map((f) => f.doctorId).join(', ');
+  final names = findings.map((f) => f.doctorName).join(', ');
   return findings.length == 1
       ? 'This month has one doctor I could not give one stretch: $names'
       : 'This month has ${findings.length} doctors I could not give one stretch: '
