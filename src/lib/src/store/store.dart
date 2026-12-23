@@ -62,6 +62,15 @@ class AppStore extends ChangeNotifier implements RosterStore {
   /// lost when the store became a collection.
   static const _kLegacyConfig = 'resusrota.config';
 
+  /// The build this binary came from. The CI passes the commit and the build
+  /// minute as a define, and this constant is written to storage on load: a
+  /// string nothing reads is dropped from a release build, and a bundle that
+  /// cannot say which build it is has to be identified from outside, which is
+  /// how two deploys in one night became indistinguishable.
+  static const String buildStamp =
+      String.fromEnvironment('BUILD_STAMP', defaultValue: 'unstamped');
+  static const _kBuild = 'resusrota.build';
+
   final List<DepartmentConfig> _departments = [];
   String? _activeId;
   final Map<String, MonthSchedule> _months = {};
@@ -219,6 +228,8 @@ class AppStore extends ChangeNotifier implements RosterStore {
 
     languageCode = prefs.getString(_kLocale) ?? 'en';
     themeId = prefs.getString(_kTheme) ?? 'clinical_navy';
+    // The binary carries the commit it was built from, on the device too.
+    await prefs.setString(_kBuild, buildStamp);
     ready = true;
     notifyListeners();
   }
