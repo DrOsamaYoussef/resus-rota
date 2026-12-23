@@ -23,17 +23,27 @@ if (hasReleaseKeystore) {
 
 android {
     namespace = "com.resusrota.app"
-    // 36, not flutter.compileSdkVersion: flutter_plugin_android_lifecycle
-    // (pulled in by file_picker) requires its consumers to compile against API
-    // 36 or later, and Flutter 3.50.3's default is 34. The plugins that inherit
-    // flutter.compileSdkVersion - file_picker 11, webview_flutter_android,
-    // image_picker_android, shared_preferences_android and the lifecycle plugin
-    // itself - follow this number, which is why setting it here is enough and
-    // no per-module override is needed.
+    // Not flutter.compileSdkVersion: the plugin graph needs a newer platform
+    // than Flutter 3.50.3's default of 34 - flutter_plugin_android_lifecycle
+    // (pulled in by file_picker) requires its consumers to compile against a
+    // recent API, and the plugins that inherit flutter.compileSdkVersion -
+    // file_picker 11, webview_flutter_android, image_picker_android,
+    // shared_preferences_android and the lifecycle plugin itself - follow this
+    // number, which is why setting it here is enough and no per-module
+    // override is needed.
+    //
+    // 37, not 36: the AAR-metadata check (:app:checkReleaseAarMetadata, the
+    // first thing that runs on a release graph) reads every dependency's
+    // required compileSdk and refuses the graph when the app compiles against
+    // an older API than a dependency was built for. It failed on 36 with the
+    // dependency unnamed in the step's own log, so the number moves up one
+    // level and the run answers: a passing step proves the mismatch was this
+    // one, and a failing step names the dependency and the level it wants.
+    //
     // compileSdk is what the compiler sees; minSdk and targetSdk below are
     // deliberately left on Flutter's values, because raising those changes
     // which phones can install the app and how it behaves at runtime.
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
