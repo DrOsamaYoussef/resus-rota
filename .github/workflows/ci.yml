@@ -55,6 +55,10 @@ jobs:
         working-directory: src
         run: |
           set -x
+          # GitHub runs a step under bash -e: a failing command ends it before the
+          # tail print can run. +e here so every command's exit code is captured
+          # and printed, and the step then exits with the real one.
+          set +e
           flutter build apk --release --config-only
           cd android
           # A Gradle distribution download can die without ever printing why:
