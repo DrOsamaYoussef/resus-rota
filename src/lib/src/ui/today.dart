@@ -31,10 +31,13 @@ class TodayScreen extends StatefulWidget {
   final DepartmentConfig? config;
   final MonthSchedule? schedule;
 
+  /// The month the shell is showing. The month card's button builds this one
+  /// and no other.
+  final DateTime? month;
+
   /// The clock. Defaults to the device's, and is the only clock on the screen.
   final DateTime Function()? now;
 
-  final VoidCallback? onOpenMonth;
   final void Function(DateTime day)? onOpenDay;
 
   const TodayScreen({
@@ -43,8 +46,8 @@ class TodayScreen extends StatefulWidget {
     required this.store,
     this.config,
     this.schedule,
+    this.month,
     this.now,
-    this.onOpenMonth,
     this.onOpenDay,
   });
 
@@ -145,7 +148,7 @@ class _TodayScreenState extends State<TodayScreen>
       // nothing on this screen is reachable two ways.
       _DepartmentLine(config: widget.config),
       const SizedBox(height: 12),
-      _MonthLine(schedule: schedule, onTap: widget.onOpenMonth),
+      _MonthCard(schedule: schedule, month: widget.month),
     ]);
   }
 }
@@ -166,6 +169,22 @@ Doctor? _doctor(DepartmentConfig? config, String? id) {
     if (d.id == id) return d;
   }
   return null;
+}
+
+/// The colour a shift wears on Today: its own colour, except at night.
+///
+/// `codeColour` gives a night shift the primary navy, and that is what the
+/// month table draws. The approved design of 21 December draws the night chip
+/// in the violet it gives nights, and Today is the only screen that hands
+/// `ShiftChip` a colour - so the violet lives here and no other screen moves.
+Color _rowColour(
+    BuildContext context, ShiftCode? shift, DepartmentConfig? config) {
+  if (shift != null &&
+      !shift.noHours &&
+      (config?.isNightShift(shift.code) ?? false)) {
+    return const Color(0xFF44509E);
+  }
+  return codeColour(context, shift, config);
 }
 
 String _hhmm(int minutes) {
@@ -208,8 +227,6 @@ class _RequestsCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
           child: Row(
             children: [
-              Icon(Icons.mark_email_unread_outlined, color: p.accent),
-              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   l.t('requestsNeedApproval').replaceAll('{n}', l.digits('$count')),
@@ -304,8 +321,9 @@ class _OnDutyRows extends StatelessWidget {
       final endsIn = _minutesUntilEnd(now, end);
 
       // The rule goes between the last row that has ended and the first row
-      // that has not. A separator, not a heading: no word, only the time.
-      if (!ruleDrawn && !current && !ended) {
+      // that has not - the running row included, as the approved design draws
+      // it. A separator, not a heading: no word, only the time.
+      if (!ruleDrawn && !ended) {
         rows.add(_NowRule(now: now));
         ruleDrawn = true;
       }
@@ -323,7 +341,7 @@ class _OnDutyRows extends StatelessWidget {
                 doctor: doctor,
                 window: window,
                 remaining: endsIn,
-                colour: codeColour(context, shift, config),
+                colour: _rowColour(context, shift, config),
                 onCall: onCall,
               )
             : _ShiftRow(
@@ -332,7 +350,8 @@ class _OnDutyRows extends StatelessWidget {
                 doctor: doctor,
                 window: window,
                 startsIn: isNext ? startsIn : null,
-                colour: codeColour(context, shift, config),
+                tint: isNext,
+                colour: _rowColour(context, shift, config),
                 onCall: onCall,
               ),
       ));
@@ -343,7 +362,6 @@ class _OnDutyRows extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ...rows,
-        _FatigueLine(config: config, schedule: schedule, now: now),
         _LeaveLine(config: config, now: now),
       ],
     );
@@ -446,17 +464,11 @@ class _NowShiftRowState extends State<NowShiftRow>
                 window: widget.window,
                 colour: widget.colour,
                 onCall: widget.onCall,
+                note: widget.remaining > 0
+                    ? _remainingText(l, widget.remaining)
+                    : null,
+                noteColour: widget.colour,
               ),
-              if (widget.remaining > 0) ...[
-                const SizedBox(height: 4),
-                Text(
-                  _remainingText(l, widget.remaining),
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: widget.colour),
-                ),
-              ],
             ],
           ),
         );
@@ -485,6 +497,10 @@ class _ShiftRow extends StatelessWidget {
   final Color colour;
   final VoidCallback? onCall;
 
+  /// The row after the running one is tinted in its own colour, as the design
+  /// draws it: no border, no halo, just the shift's colour behind the row.
+  final bool tint;
+
   const _ShiftRow({
     super.key,
     required this.code,
@@ -493,17 +509,31 @@ class _ShiftRow extends StatelessWidget {
     this.window,
     this.startsIn,
     this.onCall,
+    this.tint = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return _ShiftRowBody(
+    final l = L10n.of(context);
+    final body = _ShiftRowBody(
       code: code,
       doctor: doctor,
       window: window,
       colour: colour,
       onCall: onCall,
-      startsIn: startsIn,
+      note: startsIn == null
+          ? null
+          : l.t('inMinutes').replaceAll('{m}', l.digits('$startsIn')),
+      noteColour: colour,
+    );
+    if (!tint) return body;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: colour.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: body,
     );
   }
 }
@@ -517,7 +547,11 @@ class _ShiftRowBody extends StatelessWidget {
   final String? window;
   final Color colour;
   final VoidCallback? onCall;
-  final int? startsIn;
+
+  /// "40m left" on the running row, "in 40 min" on the next one. Under the
+  /// name, on the leading edge, in the shift's own colour.
+  final String? note;
+  final Color? noteColour;
 
   const _ShiftRowBody({
     required this.code,
@@ -525,18 +559,18 @@ class _ShiftRowBody extends StatelessWidget {
     this.doctor,
     this.window,
     this.onCall,
-    this.startsIn,
+    this.note,
+    this.noteColour,
   });
 
   @override
   Widget build(BuildContext context) {
-    final l = L10n.of(context);
     final p = paletteOf(context);
     final name = doctor == null ? null : displayName(doctor!);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        ShiftChip(code: code),
+        ShiftChip(code: code, base: colour),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -561,14 +595,14 @@ class _ShiftRowBody extends StatelessWidget {
                   ],
                 ),
               ),
-              if (startsIn != null) ...[
+              if (note != null) ...[
                 const SizedBox(height: 2),
                 Text(
-                  l.t('inMinutes').replaceAll('{m}', l.digits('$startsIn')),
+                  note!,
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
-                      ?.copyWith(color: p.muted),
+                      ?.copyWith(color: noteColour ?? p.muted),
                 ),
               ],
             ],
@@ -620,6 +654,11 @@ class _NowRule extends StatelessWidget {
 
 /// Fatigue: the consecutive-days limit and the consecutive-nights limit, both
 /// read from the department's own settings.
+///
+/// Not drawn on Today while it matches the approved design of 21 December. It
+/// stays here because it comes back: the day he asks for those two lines again,
+/// the call is one line in [_OnDutyRows], not a rewrite.
+// ignore: unused_element
 class _FatigueLine extends StatelessWidget {
   final DepartmentConfig? config;
   final MonthSchedule? schedule;
@@ -729,23 +768,52 @@ class _LeaveLine extends StatelessWidget {
     }
     if (away.isEmpty && back.isEmpty) return const SizedBox.shrink();
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Column(
+    // One line, both halves on it, and the names in the sentence's own bold -
+    // the design draws it as one sentence with a rule above it, not two lines
+    // with two calendar glyphs.
+    final sep = l.locale.languageCode == 'ar' ? '، ' : ', ';
+    final spans = <InlineSpan>[];
+    void sentence(String key, List<String> names) {
+      if (names.isEmpty) return;
+      final raw = l.t(key);
+      final at = raw.indexOf('{names}');
+      if (at < 0) {
+        spans.add(TextSpan(text: raw));
+        return;
+      }
+      spans
+        ..add(TextSpan(text: raw.substring(0, at)))
+        ..add(TextSpan(
+          text: names.join(sep),
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ))
+        ..add(TextSpan(text: raw.substring(at + '{names}'.length)));
+    }
+
+    sentence('onLeaveToday', away);
+    if (away.isNotEmpty && back.isNotEmpty) spans.add(const TextSpan(text: ' '));
+    sentence('backTomorrow', back);
+
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: 10),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: p.border)),
+      ),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (away.isNotEmpty)
-            _IconLine(
-              icon: Icons.calendar_today_outlined,
-              colour: p.muted,
-              text: l.t('onLeaveToday').replaceAll('{names}', away.join('، ')),
+          Icon(Icons.calendar_today_outlined, size: 14, color: p.muted),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text.rich(
+              TextSpan(children: spans),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: p.muted),
             ),
-          if (back.isNotEmpty)
-            _IconLine(
-              icon: Icons.calendar_today_outlined,
-              colour: p.muted,
-              text: l.t('backTomorrow').replaceAll('{names}', back.join('، ')),
-            ),
+          ),
         ],
       ),
     );
@@ -812,17 +880,28 @@ class _SevenDaysCard extends StatelessWidget {
       final covered = cov?.filled ?? 0;
       final needed = cov?.required.length ?? 0;
       final short = needed > 0 && covered < needed;
-      final colour = needed == 0 ? p.muted : (short ? p.warning : p.accent);
+      // The day's number is navy on today, amber on a short day, ink on the
+      // rest; the ratio under it is quiet unless the day is short.
+      final numberColour = i == 0
+          ? p.primary
+          : (short ? p.warning : p.text);
+      final ratioColour = short ? p.warning : p.muted;
+      final ratio = needed == 0 ? 0.0 : (covered / needed).clamp(0.0, 1.0);
       cells.add(Expanded(
         child: InkWell(
           onTap: onOpenDay == null ? null : () => onOpenDay!(day),
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
             decoration: BoxDecoration(
+              // A short day carries the same cream ground and amber edge the
+              // month screen gives it; today keeps the navy frame.
+              color: short ? p.warning.withValues(alpha: 0.08) : null,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: i == 0 ? p.primary : Colors.transparent,
-                width: 1.5,
+                color: i == 0
+                    ? p.primary
+                    : (short ? p.warning : p.border),
+                width: i == 0 ? 1.5 : 1,
               ),
             ),
             child: Column(
@@ -840,21 +919,41 @@ class _SevenDaysCard extends StatelessWidget {
                   style: Theme.of(context)
                       .textTheme
                       .bodyMedium
-                      ?.copyWith(color: colour, fontWeight: FontWeight.w600),
+                      ?.copyWith(color: numberColour, fontWeight: FontWeight.w600),
                 ),
                 Text(
                   '${l.digits('$covered')}/${l.digits('$needed')}',
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
-                      ?.copyWith(color: colour, fontSize: 10),
+                      ?.copyWith(color: ratioColour, fontSize: 10),
                 ),
                 const SizedBox(height: 4),
+                // The bar is the ratio: a track the width of the cell, and the
+                // covered part of it filled. A bar that only changes colour
+                // cannot be read at a glance from across a desk.
+                // The track shows at both ends whatever the ratio, 5/5
+                // included: the grey margin is what makes the fill read as a
+                // proportion rather than as a rule.
                 Container(
                   height: 3,
+                  padding: const EdgeInsets.symmetric(horizontal: 7),
                   decoration: BoxDecoration(
-                    color: colour.withValues(alpha: 0.35),
+                    color: short
+                        ? p.warning.withValues(alpha: 0.35)
+                        : p.border,
                     borderRadius: BorderRadius.circular(2),
+                  ),
+                  child: FractionallySizedBox(
+                    alignment: AlignmentDirectional.centerStart,
+                    widthFactor: ratio,
+                    heightFactor: 1,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: p.accent,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -866,6 +965,13 @@ class _SevenDaysCard extends StatelessWidget {
 
     return SectionCard(
       title: l.t('nextSevenDays'),
+      trailing: Text(
+        l.t('coveredNeeded'),
+        style: Theme.of(context)
+            .textTheme
+            .bodySmall
+            ?.copyWith(color: p.muted),
+      ),
       child: Row(children: cells),
     );
   }
@@ -923,34 +1029,101 @@ String buildCaption(L10n l, MonthSchedule? s) {
   return l.t('builtOnServer').replaceAll('{engine}', s.solverVersion);
 }
 
-/// The month's own line, and nothing that changes it.
-class _MonthLine extends StatelessWidget {
+/// The month's card: the sentence, the provisional line when the month is one,
+/// and the button that builds the month again.
+///
+/// The button is live in every state. The store answers with a key - blocked,
+/// or failed - and the card says which; a button that greys itself out cannot
+/// tell him why it will not run.
+///
+/// The provisional line is not decoration: Today is the screen he opens first,
+/// and a month built offline that looks final on it is a doctor planning on a
+/// table that is still moving. One line, quiet, under the sentence.
+class _MonthCard extends StatefulWidget {
   final MonthSchedule? schedule;
-  final VoidCallback? onTap;
+  final DateTime? month;
 
-  const _MonthLine({required this.schedule, this.onTap});
+  const _MonthCard({this.schedule, this.month});
+
+  @override
+  State<_MonthCard> createState() => _MonthCardState();
+}
+
+class _MonthCardState extends State<_MonthCard> {
+  bool _running = false;
+
+  Future<void> _generate() async {
+    if (_running) return;
+    final store = AppScope.of(context);
+    final l = L10n.of(context);
+    final at = widget.month;
+    if (at == null) return;
+    setState(() => _running = true);
+    final result = await store.generateMonth(year: at.year, month: at.month);
+    if (!mounted) return;
+    setState(() => _running = false);
+    final blocked = result.blockedKey;
+    if (blocked != null) {
+      _say(l.t(blocked));
+      return;
+    }
+    final error = result.errorKey;
+    if (error != null) {
+      final reason = l.t(error);
+      // A key the table does not carry comes back as itself; then the sentence
+      // says only that it failed, rather than printing a key at a doctor. The
+      // reason is appended the way generate.dart already appends it.
+      _say(reason == error
+          ? l.t('generateFailed')
+          : '${l.t('generateFailed')}: $reason');
+      return;
+    }
+    _say(l.t('generateDone'));
+  }
+
+  void _say(String text) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(text)));
 
   @override
   Widget build(BuildContext context) {
     final l = L10n.of(context);
     final p = paletteOf(context);
-    final caption = buildCaption(l, schedule);
+    final s = widget.schedule;
+    final provisional = s != null && s.provisional;
     return SectionCard(
       title: l.t('month'),
-      child: InkWell(
-        onTap: onTap,
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(caption,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: p.muted)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l.t('generateHint'),
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: p.muted, height: 1.4),
+          ),
+          if (provisional) ...[
+            const SizedBox(height: 6),
+            Text(
+              buildCaption(l, s),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: p.muted),
             ),
-            if (onTap != null) Icon(Icons.chevron_right, color: p.muted),
           ],
-        ),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: _generate,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(44),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(l.t('regenerate')),
+          ),
+        ],
       ),
     );
   }
