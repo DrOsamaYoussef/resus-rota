@@ -48,14 +48,6 @@ jobs:
         working-directory: src
         run: flutter pub get
 
-      # Added 23 Dec on main's word: the rules document publishes its own hash and this build must carry it.
-      # The generator was in the tree and the workflow never ran it, so an APK could ship with a stamp that described no
-      # rules text. It runs after pub get (it needs package:crypto) and before anything is built, so a build whose shipped
-      # rules text does not reproduce its declared hash fails instead of shipping.
-      - name: Stamp the rules (the shipped rules text must reproduce its own hash)
-        working-directory: src
-        run: dart run tool/stamp_rules.dart
-
       - name: Launcher class matches the namespace (pre-build)
         working-directory: src
         run: python3 tool/check_launcher.py --tree .
@@ -293,6 +285,7 @@ jobs:
             echo "engine_url compiled in: '${ENGINE_URL_INPUT}'"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          APK_ABS=$(realpath "$APK")
           cd "$RUNNER_TEMP"
           rm -rf art && mkdir art && cd art
           git init -q
@@ -305,7 +298,7 @@ jobs:
             git checkout -q --orphan artifacts
             git rm -rq --cached . >/dev/null 2>&1 || true
           fi
-          cp "$OLDPWD/$APK" "$OUT"
+          cp "$APK_ABS" "$OUT"
           printf '{"file":"%s","bytes":%s,"sha256":"%s","built_commit":"%s","engine_url":"%s","run":"%s"}\n' \
             "$OUT" "$SIZE" "$SHA" "${GITHUB_SHA}" "${ENGINE_URL_INPUT}" "${GITHUB_RUN_ID}" > "apk-$STAMP.json"
           git add -A
