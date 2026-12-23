@@ -418,7 +418,6 @@ jobs:
           NOTES="APK built from ${GITHUB_SHA}.
           bytes: ${SIZE}
           sha256: ${SHA}
-          tests at build time: ${TESTS_RED:-unknown} assertion failures, see the flutter test step
           engine_url input: '${ENGINE_URL_INPUT}', compiled value see the ENGINE_URL gate step"
           gh release create "$TAG" "${APK}#${ASSET}" \
             --repo "$GITHUB_REPOSITORY" \
@@ -436,6 +435,5 @@ jobs:
             echo "bytes:    $SIZE"
             echo "sha256:   $SHA"
             echo "built:    ${GITHUB_SHA}"
-            echo "tests:    ${TESTS_RED:-unknown} assertion failures at build time"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
