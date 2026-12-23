@@ -52,12 +52,20 @@ class ShiftChip extends StatelessWidget {
   final String? doctor;
   final bool night;
   final bool compact;
-  const ShiftChip({super.key, required this.code, this.doctor, this.night = false, this.compact = false});
+
+  /// The chip's colour, when the screen that draws it has one of its own.
+  ///
+  /// Null on every screen but Today, which passes the shift's colour so the
+  /// code carries it. A chip that decided its own colour here would change
+  /// every other screen at the same time, which is not what was asked for.
+  final Color? base;
+
+  const ShiftChip({super.key, required this.code, this.doctor, this.night = false, this.compact = false, this.base});
 
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
-    final base = night ? p.primary : p.accent;
+    final base = this.base ?? (night ? p.primary : p.accent);
     return Container(
       padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10, vertical: compact ? 5 : 7),
       decoration: BoxDecoration(
