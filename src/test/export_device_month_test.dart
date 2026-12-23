@@ -19,8 +19,8 @@ import 'package:resus_rota/src/model/model.dart';
 
 DepartmentConfig _department() => const DepartmentConfig(
       id: 'export-dept',
-      name: 'Emergency',
-      hospital: 'Export Hospital',
+      name: 'Emergency Department',
+      hospital: 'Example Hospital',
       coverage: {
         1: ['A', 'C'],
         2: ['A', 'B', 'C'],
