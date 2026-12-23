@@ -163,9 +163,15 @@ jobs:
           echo "KEYSTORE_PATH=$KS" >> "$GITHUB_ENV"
           echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
 
+      - name: Build stamp
+        run: |
+          STAMP="${GITHUB_SHA:0:7}-$(date -u +%Y%m%dT%H%MZ)"
+          echo "BUILD_STAMP=$STAMP" >> "$GITHUB_ENV"
+          echo "build stamp: $STAMP"
+
       - name: Build the release APKs
         working-directory: src
-        run: flutter build apk --release --split-per-abi --dart-define=ENGINE_URL=${{ inputs.engine_url }}
+        run: flutter build apk --release --split-per-abi --dart-define=ENGINE_URL=${{ inputs.engine_url }} --dart-define=BUILD_STAMP=$BUILD_STAMP
 
       - name: Launcher class is in the built APKs (post-build)
         working-directory: src
@@ -226,9 +232,21 @@ jobs:
         working-directory: src
         run: |
           set -e
-          flutter build web --release --dart-define=ENGINE_URL=https://engine.resuspass.com
+          flutter build web --release --dart-define=ENGINE_URL=https://engine.resuspass.com --dart-define=BUILD_STAMP=$BUILD_STAMP
           test -f build/web/main.dart.js
-          echo "engine.resuspass.com occurrences: $(grep -c 'engine\.resuspass\.com' build/web/main.dart.js)"
+          COUNT=$(grep -c 'engine\.resuspass\.com' build/web/main.dart.js || true)
+          echo "engine.resuspass.com occurrences: $COUNT"
+          {
+            echo "### web bundle"
+            echo '```'
+            echo "engine.resuspass.com occurrences: $COUNT"
+            echo "build stamp: $BUILD_STAMP"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if ! grep -q "${GITHUB_SHA:0:7}" build/web/main.dart.js; then
+            echo "::error::the build stamp ${GITHUB_SHA:0:7} is not in main.dart.js - the bundle cannot say which build it is"
+            exit 1
+          fi
           if grep -q 'workers\.dev' build/web/main.dart.js; then
             echo "the bundle still carries a workers.dev address"; exit 1
           fi
