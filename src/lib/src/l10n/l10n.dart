@@ -513,6 +513,19 @@ const Map<String, String> _en = {
   'exportNumber': 'Number',
   'exportDifference': 'Difference',
   'exportTotals': 'Totals',
+  // The words the printed sheet fixes in place. They were English constants in
+  // the exporter until 23 December 2026, so an Arabic department signed an
+  // English-headed page; his rule that day: "الطباعه حسب اللغة المختارة من التطبيق".
+  'exportNo': 'No.',
+  'exportRotaTitle': 'DUTY ROTA FOR',
+  'exportLegend': 'LEGEND:',
+  'exportContact': 'Contact info',
+  'exportOnLeave': 'Doctors on leave',
+  'exportFrom': 'From',
+  'exportTo': 'To',
+  'exportType': 'Type',
+  'exportPage': 'page',
+  'exportOf': 'of',
   'capacity': 'Capacity',
   'requirement': 'Requirement',
   'surplus': 'surplus',
@@ -1134,6 +1147,16 @@ const Map<String, String> _ar = {
   'exportNumber': 'العدد',
   'exportDifference': 'الفرق',
   'exportTotals': 'الإجمالي',
+  'exportNo': 'رقم',
+  'exportRotaTitle': 'جدول المناوبات لشهر',
+  'exportLegend': 'الرموز:',
+  'exportContact': 'أرقام التواصل',
+  'exportOnLeave': 'الأطباء في إجازة',
+  'exportFrom': 'من',
+  'exportTo': 'إلى',
+  'exportType': 'النوع',
+  'exportPage': 'صفحة',
+  'exportOf': 'من',
   'capacity': 'السعة',
   'requirement': 'المطلوب',
   'surplus': 'زيادة',
@@ -1545,3 +1568,4 @@ String shortWhyAr(Map<String, String> args) {
       return '';
   }
 }
+
