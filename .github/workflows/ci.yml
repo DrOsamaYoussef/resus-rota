@@ -48,6 +48,14 @@ jobs:
         working-directory: src
         run: flutter pub get
 
+      # Added 23 Dec on main's word: the rules document publishes its own hash and this build must carry it.
+      # The generator was in the tree and the workflow never ran it, so an APK could ship with a stamp that described no
+      # rules text. It runs after pub get (it needs package:crypto) and before anything is built, so a build whose shipped
+      # rules text does not reproduce its declared hash fails instead of shipping.
+      - name: Stamp the rules (the shipped rules text must reproduce its own hash)
+        working-directory: src
+        run: dart run tool/stamp_rules.dart
+
       - name: Launcher class matches the namespace (pre-build)
         working-directory: src
         run: python3 tool/check_launcher.py --tree .
