@@ -13,6 +13,50 @@ import 'analysis_table.dart';
 import 'month_table.dart';
 import 'widgets.dart';
 
+/// Every word the exported sheet prints, taken from the app's own language.
+///
+/// His rule, 23 December 2026: "الطباعه حسب اللغة المختارة من التطبيق" - the print
+/// follows the language chosen in the app. Until then the sheet took eight
+/// labels from the string table and printed the rest as English constants, so
+/// an Arabic department signed an English-headed page. Everything the paper says
+/// comes from here now, and the direction follows the language with it.
+ExportLabels exportLabelsFor(L10n l, DepartmentConfig config) => ExportLabels(
+      date: l.t('exportDate'),
+      day: l.t('exportDay'),
+      post: l.t('exportPost'),
+      doctor: l.t('exportDoctor'),
+      shifts: l.t('exportShifts'),
+      number: l.t('exportNumber'),
+      difference: l.t('exportDifference'),
+      totals: l.t('exportTotals'),
+      open: l.t('emptyCell'),
+      no: l.t('exportNo'),
+      rota: l.t('exportRotaTitle'),
+      legend: l.t('exportLegend'),
+      contact: l.t('exportContact'),
+      onLeave: l.t('exportOnLeave'),
+      from: l.t('exportFrom'),
+      to: l.t('exportTo'),
+      type: l.t('exportType'),
+      page: l.t('exportPage'),
+      of: l.t('exportOf'),
+      months: [for (var m = 1; m <= 12; m++) l.month(m)],
+      weekdays: [for (var w = 1; w <= 7; w++) l.weekdayShort(w)],
+      rtl: l.locale.languageCode == 'ar',
+      // Rule 60: the page signs in the department's own words, with the app's
+      // wording only as the fallback when the department has cleared a line.
+      chiefSign: config.chiefSignature.trim().isEmpty
+          ? l.t('chiefSign')
+          : config.chiefSignature,
+      directorSign: config.directorSignature.trim().isEmpty
+          ? l.t('directorSign')
+          : config.directorSignature,
+      // Rule 60: the names above the two lines. The head's name is already the
+      // department's own; the director's has its own field.
+      chiefSignName: config.headName,
+      directorSignName: config.directorName,
+    );
+
 class MonthPage extends StatefulWidget {
   final MonthSchedule schedule;
   final bool isPreview;
@@ -67,29 +111,7 @@ class _MonthPageState extends State<MonthPage> {
     final config = store.config;
     if (config == null) return;
     final stem = Exporter.fileStem(config, schedule);
-    final labels = ExportLabels(
-      date: l.t('exportDate'),
-      day: l.t('exportDay'),
-      post: l.t('exportPost'),
-      doctor: l.t('exportDoctor'),
-      shifts: l.t('exportShifts'),
-      number: l.t('exportNumber'),
-      difference: l.t('exportDifference'),
-      totals: l.t('exportTotals'),
-      open: l.t('emptyCell'),
-      // Rule 60: the page signs in the department's own words, with the app's
-      // wording only as the fallback when the department has cleared a line.
-      chiefSign: config.chiefSignature.trim().isEmpty
-          ? l.t('chiefSign')
-          : config.chiefSignature,
-      directorSign: config.directorSignature.trim().isEmpty
-          ? l.t('directorSign')
-          : config.directorSignature,
-      // Rule 60: the names above the two lines. The head's name is already the
-      // department's own; the director's has its own field.
-      chiefSignName: config.headName,
-      directorSignName: config.directorName,
-    );
+    final labels = exportLabelsFor(l, config);
     // An export that dies must say what died. A silent failure here looks like
     // a dead button, and the head has no way to tell it from a slow one.
     try {
@@ -1238,3 +1260,4 @@ String approvalLine(
   final head = rule == null || rule == 0 ? '' : '${l.ruleLabel(rule)}: ';
   return '$head$who$when${l.breachText(key, args, detail)}';
 }
+
