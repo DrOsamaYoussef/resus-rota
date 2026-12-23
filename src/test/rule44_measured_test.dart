@@ -58,10 +58,13 @@ DepartmentConfig _department() => const DepartmentConfig(
         // short one. A short month would leave `analysis` empty and the third
         // test below would pass by having nothing to check - a green test that
         // asserts nothing is the failure mode this shape exists to avoid.
-        Doctor(id: 'doc-a', name: 'Dr A', targetShifts: 14),
-        Doctor(id: 'doc-b', name: 'Dr B', targetShifts: 14),
-        Doctor(id: 'doc-c', name: 'Dr C', targetShifts: 14),
-        Doctor(id: 'doc-d', name: 'Dr D', targetShifts: 14),
+        // Invented names only: `fixture_privacy_test.dart` rejects a test that
+        // builds a month with a name a real person could have, and these are the
+        // names already on its invented list.
+        Doctor(id: 'doc-a', name: 'Dr Alpha', targetShifts: 14),
+        Doctor(id: 'doc-b', name: 'Dr Beta', targetShifts: 14),
+        Doctor(id: 'doc-c', name: 'Dr Gamma', targetShifts: 14),
+        Doctor(id: 'doc-d', name: 'Dr One', targetShifts: 14),
       ],
     );
 
@@ -97,6 +100,7 @@ void main() {
         reason: 'doc-a carries two stretches and nobody else carries more than '
             'one, so exactly one doctor is named: $findings');
     expect(findings.first.doctorId, 'doc-a');
+    expect(findings.first.doctorName, 'Dr Alpha');
     expect(findings.first.switches, 2,
         reason: 'D D N N D is two changes of family, counted over the days he '
             'works and not over the calendar');
@@ -104,7 +108,7 @@ void main() {
 
   test('the sentence names the doctor, and says nothing when the rule holds', () {
     expect(rule44Sentence(doctorsAboveOneStretch(_department(), _handBuilt())),
-        'This month has one doctor I could not give one stretch: doc-a');
+        'This month has one doctor I could not give one stretch: Dr Alpha');
     expect(rule44Sentence(const []), '',
         reason: 'an empty list is a satisfied rule; a sentence for it would '
             'report a problem that does not exist');
@@ -118,17 +122,26 @@ void main() {
             'an empty analysis would make the loop below vacuous');
     final findings = doctorsAboveOneStretch(config, schedule);
     for (final finding in findings) {
-      final analysis = schedule.report.analysis[finding.doctorId];
+      // The report's analysis is keyed by NAME in this tree - `generator.dart`
+      // writes `out[doctor.name] = DoctorAnalysis(...)`. The finding is keyed by
+      // id. So the lookup tries the name first and the id second, and the test
+      // is right on either tree: what it is checking is that the two counts
+      // agree, not which key the report happens to use today.
+      final analysis = schedule.report.analysis[finding.doctorName] ??
+          schedule.report.analysis[finding.doctorId];
       expect(analysis, isNotNull,
           reason: 'the report carries an analysis for every doctor, so a '
-              'finding about ${finding.doctorId} must have one to agree with');
+              'finding about ${finding.doctorName} (id ${finding.doctorId}) '
+              'must have one to agree with. Keys in the report: '
+              '${schedule.report.analysis.keys.toList()}');
       expect(finding.switches, analysis!.familySwitches,
           reason: 'the finding and DoctorAnalysis count the same thing and must '
               'not disagree: finding=${finding.switches}, '
               'analysis=${analysis.familySwitches}');
     }
     for (final entry in schedule.report.analysis.entries) {
-      final named = findings.any((f) => f.doctorId == entry.key);
+      final named = findings.any((f) =>
+          f.doctorId == entry.key || f.doctorName == entry.key);
       expect(named, entry.value.familySwitches > 1,
           reason: '${entry.key} is named if and only if his month carries more '
               'than one stretch: switches=${entry.value.familySwitches}, '
