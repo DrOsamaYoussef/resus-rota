@@ -457,3 +457,80 @@ StagedSelection<T> selectByStages<T>(
     steps: steps,
   );
 }
+
+/// Rule 44, measured rather than enforced.
+///
+/// The rule asks for one stretch of each family in a doctor's month. His decision
+/// of 23 December 18:44 («انا موافق رأيك») makes it measured-and-reported, the way
+/// rules 4 and 9 became on «نرخي الاختبارين»: a month that leaves a doctor above
+/// one stretch is a month the app TELLS him about, not a month it refuses.
+///
+/// The count is rule 44's own: walk the month in date order, skip the days the
+/// doctor holds no code, and count a change of family against the last family he
+/// worked. A code with no family is not a family and does not break a stretch.
+/// That is the same count `analyse` writes into `DoctorAnalysis.familySwitches`,
+/// and the two must never disagree - a month whose report says one number and
+/// whose finding says another is worse than no finding at all, so the test beside
+/// this file asserts they agree on every doctor of every month it builds.
+class Rule44Finding {
+  /// The doctor the month left above one stretch.
+  final String doctorId;
+
+  /// How many stretches of a family his month carries, counted the rule's way.
+  final int switches;
+
+  const Rule44Finding(this.doctorId, this.switches);
+
+  @override
+  String toString() => '$doctorId=$switches';
+}
+
+/// Every doctor whose month carries more than one stretch of a family, worst
+/// first, with the count. Empty means the rule is satisfied for every doctor -
+/// which is the normal case and must not be reported as an absence of data.
+///
+/// [config] is needed for [familyOf] and nothing else: a family is a property of
+/// the code, and the month does not carry the department.
+List<Rule44Finding> doctorsAboveOneStretch(
+    DepartmentConfig config, MonthSchedule schedule) {
+  final keys = schedule.days.keys.toList()..sort();
+  final out = <Rule44Finding>[];
+  for (final doctor in config.doctors) {
+    var switches = 0;
+    String? lastFamily;
+    for (final key in keys) {
+      String? code;
+      for (final slot in schedule.days[key]!) {
+        if (slot.doctorId == doctor.id) {
+          code = slot.code;
+          break;
+        }
+      }
+      if (code == null) continue;
+      final family = familyOf(config, code);
+      if (family == null) continue;
+      if (lastFamily != null && family != lastFamily) switches++;
+      lastFamily = family;
+    }
+    if (switches > 1) out.add(Rule44Finding(doctor.id, switches));
+  }
+  // Worst first, then by id, so two runs of the same month print the same order
+  // and a change in the order is a change in the month rather than in a map.
+  out.sort((a, b) {
+    final byCount = b.switches.compareTo(a.switches);
+    return byCount != 0 ? byCount : a.doctorId.compareTo(b.doctorId);
+  });
+  return out;
+}
+
+/// The one sentence the app says when the list is not empty. It is here rather
+/// than in the widget so the wording is testable and so the same sentence is
+/// used wherever it is shown.
+String rule44Sentence(List<Rule44Finding> findings) {
+  if (findings.isEmpty) return '';
+  final names = findings.map((f) => f.doctorId).join(', ');
+  return findings.length == 1
+      ? 'This month has one doctor I could not give one stretch: $names'
+      : 'This month has ${findings.length} doctors I could not give one stretch: '
+          '$names';
+}
