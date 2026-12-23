@@ -9,7 +9,6 @@ import 'generate.dart';
 import 'import_month.dart';
 import 'month.dart';
 import 'month_table.dart';
-import 'requests.dart';
 import 'setup.dart';
 import 'settings.dart';
 import 'today.dart';
@@ -119,10 +118,13 @@ class _HomeShellState extends State<HomeShell> {
     if (error != null) {
       final reason = l.t(error);
       // A key the table does not carry comes back as itself; then the sentence
-      // says only that it failed, rather than printing a key at a doctor.
+      // says only that it failed, rather than printing a key at a doctor. The
+      // reason is appended with a colon, exactly as generate.dart already
+      // appends it, so the one existing key keeps its words and needs no
+      // placeholder.
       _say(reason == error
           ? l.t('generateFailed')
-          : l.t('generateFailed').replaceAll('{reason}', reason));
+          : '${l.t('generateFailed')}: $reason');
       return;
     }
     _say(l.t('generateDone'));
@@ -151,12 +153,9 @@ class _HomeShellState extends State<HomeShell> {
         context,
         title: l.t('appTitle'),
         actions: [
-          IconButton(
-            tooltip: l.t('requests'),
-            icon: const Icon(Icons.mark_email_unread_outlined),
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const RequestsPage())),
-          ),
+          // One action in the header, and it is the gear. Requests are a card
+          // on Today, where the count already is; a second door to the same
+          // room is the duplication he asked me to stop drawing.
           // The gear in the header, as rule 47 says: settings are not a tab.
           IconButton(
             tooltip: l.t('settings'),
@@ -189,11 +188,13 @@ class _HomeShellState extends State<HomeShell> {
               // happening now is what the department has approved, and a draft
               // is not that. Rota reads the same record; Month keeps the draft.
               schedule: _approvedMonth(store),
-              // Today is a view: every action opens another screen. The month
-              // card and a day cell go to the month, the department line to the
-              // department's room - by selecting the destination rather than
-              // pushing a second copy of it.
-              onOpenMonth: () => setState(() => _tab = 3),
+              // The month in hand, so the month card's button builds this one
+              // and no other.
+              month: DateTime(year, month),
+              // Today is a view: every action opens another screen. A day cell
+              // goes to the month, the department line to the department's own
+              // room - by selecting the destination rather than pushing a
+              // second copy of it. The month card builds; it does not navigate.
               onOpenDay: (_) => setState(() => _tab = 3),
             ),
             // Rota shows an approved month and nothing else: a month that has
@@ -643,4 +644,5 @@ class _ExportTab extends StatelessWidget {
     ]);
   }
 }
+
 
