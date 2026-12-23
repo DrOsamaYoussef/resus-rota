@@ -141,6 +141,25 @@ jobs:
             echo "::error::the keystore will not open with the stored password - fix ANDROID_KEYSTORE_PASSWORD before building"
             exit 1
           fi
+          # The Gradle build signs with android/key.properties, and until now
+          # nothing wrote one: the keystore lived in RUNNER_TEMP and the APK was
+          # only re-signed afterwards, so build.gradle.kts saw no keystore and its
+          # release-signing gate refused :app:assembleRelease. Run 106 built for
+          # 19s and stopped there. Writing key.properties here is what makes the
+          # build itself release-signed; it is written into the checkout, never
+          # committed.
+          ALIAS=$(keytool -list -keystore "$KS" -storepass "$KEYSTORE_PASSWORD" \
+                  | awk -F, '/PrivateKeyEntry/ {gsub(/^[ \t]+|[ \t]+$/,"",$1); print $1; exit}')
+          echo "key alias length: ${#ALIAS}"
+          if [ -n "$ALIAS" ]; then
+            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$KS" "$KEYSTORE_PASSWORD" "$ALIAS" "${ANDROID_KEY_PASSWORD:-$KEYSTORE_PASSWORD}" \
+              > src/android/key.properties
+            echo "key.properties written: $(wc -l < src/android/key.properties) lines"
+          else
+            echo "::error::no private key entry alias could be read from the keystore, so the build cannot be release-signed"
+            exit 1
+          fi
           echo "KEYSTORE_PATH=$KS" >> "$GITHUB_ENV"
           echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
 
