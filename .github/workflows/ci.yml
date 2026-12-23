@@ -65,13 +65,22 @@ jobs:
           echo "---- gradle help exit code: $help_code"
           tail -40 /tmp/gradle-help.log
           if [ "$help_code" != "0" ]; then exit "$help_code"; fi
-          if ./gradlew --no-daemon :app:tasks --all --stacktrace | grep -q 'checkReleaseAarMetadata'; then
-            ./gradlew --no-daemon :app:checkReleaseAarMetadata --stacktrace
+          ./gradlew --no-daemon :app:tasks --all --stacktrace > /tmp/gradle-tasks.log 2>&1
+          tasks_code=$?
+          echo "---- gradle tasks exit code: $tasks_code"
+          tail -15 /tmp/gradle-tasks.log
+          if grep -q 'checkReleaseAarMetadata' /tmp/gradle-tasks.log; then
+            ./gradlew --no-daemon :app:checkReleaseAarMetadata --stacktrace > /tmp/gradle-aar.log 2>&1
+            aar_code=$?
+            echo "---- checkReleaseAarMetadata exit code: $aar_code"
+            tail -30 /tmp/gradle-aar.log
+            exit $aar_code
           else
             echo "print: no :app:checkReleaseAarMetadata task on this AGP; resolving the release classpath instead"
             ./gradlew --no-daemon :app:dependencies --configuration releaseRuntimeClasspath --stacktrace > /tmp/gradle-deps.txt 2>&1
             code=$?
-            tail -20 /tmp/gradle-deps.txt
+            echo "---- app:dependencies exit code: $code"
+            tail -30 /tmp/gradle-deps.txt
             exit $code
           fi
 
