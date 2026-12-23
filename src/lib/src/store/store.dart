@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../engine/generator.dart';
 import '../engine/ledger.dart';
 import '../model/model.dart';
 import '../model/review.dart';
@@ -1245,6 +1246,60 @@ class AppStore extends ChangeNotifier implements RosterStore {
     ));
   }
 
+  /// Why the month cannot be built, as one l10n key, or null when it can.
+  ///
+  /// Three things stop a build and nothing else: no active department, a
+  /// department with no doctors, and a month whose coverage asks for no post at
+  /// all. Everything the engine can answer with a month stays a note on that
+  /// month - an unfilled post, a rule warning, a department with no head name,
+  /// a prorated target - because a note is told to the head and a wall refuses
+  /// him without telling him why.
+  String? generationBlockerKey({int? year, int? month}) {
+    final department = activeDepartment;
+    if (department == null) return 'generateBlockedNoDepartment';
+    if (department.doctors.isEmpty) return 'generateBlockedNoDoctors';
+    final now = DateTime.now();
+    final y = year ?? now.year;
+    final m = month ?? now.month;
+    final days = DateTime(y, m + 1, 0).day;
+    var posts = 0;
+    for (var day = 1; day <= days; day++) {
+      posts += department.postsFor(DateTime(y, m, day)).length;
+    }
+    if (posts == 0) return 'generateBlockedNoCover';
+    return null;
+  }
+
+  /// Builds a month with the app's own engine and puts it on screen.
+  ///
+  /// Rule 14: the month is a preview the moment it exists. Rule 13: saving keeps
+  /// it editable. The device solver in ui/generate.dart is a separate route and
+  /// is not touched here - this calls the pure engine the tests use, so the
+  /// button works with no WebView, no server and no network.
+  Future<MonthGeneration> generateMonth({int? year, int? month}) async {
+    final blocked = generationBlockerKey(year: year, month: month);
+    if (blocked != null) return MonthGeneration(blockedKey: blocked);
+    final department = activeDepartment!;
+    final now = DateTime.now();
+    final y = year ?? now.year;
+    final m = month ?? now.month;
+    try {
+      final previous = m == 1 ? monthFor(y - 1, 12) : monthFor(y, m - 1);
+      final engine = RosterEngine(
+        department,
+        seed: y * 100 + m,
+        previousMonth: previous,
+        existing: monthFor(y, m),
+      );
+      final schedule = engine.generate(y, m);
+      setPreview(schedule);
+      await saveMonth(department.id, schedule);
+      return MonthGeneration(schedule: schedule);
+    } on Object catch (error) {
+      return MonthGeneration(errorKey: 'generateFailed', detail: '$error');
+    }
+  }
+
   Future<void> setLanguage(String code) async {
     languageCode = code;
     notifyListeners();
@@ -1267,4 +1322,25 @@ class AppScope extends InheritedNotifier<AppStore> {
 
   static AppStore of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
+}
+
+/// What a build produced: the month, or the reason there is none.
+///
+/// A screen reads one key and shows one sentence - [blockedKey] when the store
+/// refused before building, [errorKey] when the engine failed while building.
+/// Nothing here throws at a screen.
+class MonthGeneration {
+  final MonthSchedule? schedule;
+  final String? blockedKey;
+  final String? errorKey;
+  final String? detail;
+
+  const MonthGeneration({
+    this.schedule,
+    this.blockedKey,
+    this.errorKey,
+    this.detail,
+  });
+
+  bool get ok => schedule != null;
 }
