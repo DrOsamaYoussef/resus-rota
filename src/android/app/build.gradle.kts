@@ -106,8 +106,23 @@ gradle.taskGraph.whenReady {
     // the release tasks it saw beside the tasks that were actually requested.
     // The set searched is the graph's, not the Project's - that is the fix above,
     // and this message must not undo it.
+    // A release BUILD is what this gate is for, and a diagnostic is not one.
+    // The earlier filter matched any task whose name contains "Release", so
+    // `:app:checkReleaseAarMetadata` - the task the CI check step runs to see
+    // the graph before building - tripped the gate and failed the run with
+    // "Release signing is not configured" before the check it was asked to
+    // perform could run. Six runs died on that, and the AAR-metadata question
+    // was never actually asked. Now only a task that assembles, bundles or
+    // packages a release artifact can fire it: `flutter build apk --release`
+    // still hits :app:assembleRelease and still fails here by name, while a
+    // task-graph diagnostic runs without a keystore.
     val releaseTasks = gradle.taskGraph.allTasks
-        .filter { it.project == project && it.name.contains("Release") }
+        .filter {
+            it.project == project && it.name.contains("Release") &&
+                (it.name.startsWith("assemble") ||
+                    it.name.startsWith("bundle") ||
+                    it.name.startsWith("package"))
+        }
         .map { it.path }
     if (releaseTasks.isNotEmpty() && !hasReleaseKeystore) {
         throw GradleException(
