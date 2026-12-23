@@ -17,37 +17,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unpack the project
+      - name: Check the source tree
         run: |
           set -e
           ls -l
-          SRC_ZIP="rota-src.zip"
-          # TEMPORARY SOURCE PIN. rota-src.zip on main is currently the wrong
-          # archive (blob 1b00906, where the repo's own source is blob e683c45),
-          # so the real archive is taken from the last good commit instead of the
-          # working tree. Remove this block, the hash check and the three copies
-          # below, and restore `test -f "$SRC_ZIP"`, as soon as a git credential
-          # lets a normal commit replace the zip.
-          PIN=f4a32051f2d38fc18d1e21665309b69c8a8b32bb
-          if ! git fetch --depth 1 origin "$PIN"; then git fetch --unshallow; fi
-          git show "$PIN":rota-src.zip > "$SRC_ZIP"
-          BLOB=$(git hash-object "$SRC_ZIP")
-          echo "source archive blob: $BLOB"
-          case "$BLOB" in
-            e683c45*) echo "pinned archive is the expected blob" ;;
-            *) echo "::error::the pinned archive is $BLOB, expected e683c45 - stopping rather than building the wrong tree"; exit 1 ;;
-          esac
-          unzip -q -o "$SRC_ZIP" -d src
-          test -f src/pubspec.yaml || { echo "pubspec.yaml not found after unpack"; ls -l; exit 1; }
-          test -d src/lib || { echo "lib missing"; exit 1; }
-          # The three files the pinned archive does not carry yet, kept as text in
-          # patches/ because the web upload cannot replace a binary.
-          cp patches/shell.dart src/lib/src/ui/shell.dart
-          cp patches/today.dart src/lib/src/ui/today.dart
-          cp patches/today_resume_test.dart src/test/today_resume_test.dart
-          echo "files carried over the pinned archive:"
-          sha256sum src/lib/src/ui/shell.dart src/lib/src/ui/today.dart src/test/today_resume_test.dart
-
+          # The app source is committed under src/ now: no archive, no pin, no
+          # patch copies. If this step fails the source is not in the checkout.
+          test -f src/pubspec.yaml || { echo "::error::src/pubspec.yaml missing from the checkout"; ls -l; exit 1; }
+          test -d src/lib || { echo "::error::src/lib missing from the checkout"; exit 1; }
+          grep -n 'url_launcher' src/pubspec.yaml || echo "::warning::url_launcher is not in the pubspec"
       - name: Java 17
         uses: actions/setup-java@v4
         with:
