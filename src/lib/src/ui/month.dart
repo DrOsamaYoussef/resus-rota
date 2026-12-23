@@ -1,0 +1,1240 @@
+import 'package:flutter/material.dart';
+
+import '../export/exporter.dart';
+import '../export/native_print.dart';
+import '../export/sheet_launcher.dart';
+import '../engine/repair.dart';
+import '../l10n/l10n.dart';
+import '../model/model.dart';
+import '../store/roster_store.dart';
+import '../store/store.dart';
+import '../validation/validator.dart';
+import 'analysis_table.dart';
+import 'month_table.dart';
+import 'widgets.dart';
+
+class MonthPage extends StatefulWidget {
+  final MonthSchedule schedule;
+  final bool isPreview;
+
+  /// A doctor to bring into view when the month opens: the Today card taps a
+  /// name and the reader lands on that row, not on the top of the grid.
+  final String? focusDoctorId;
+  const MonthPage({super.key, required this.schedule, this.isPreview = false,
+      this.focusDoctorId});
+
+  @override
+  State<MonthPage> createState() => _MonthPageState();
+}
+
+class _MonthPageState extends State<MonthPage> {
+  bool asList = false;
+
+  MonthSchedule get schedule => widget.schedule;
+
+  /// Rule 50: say how many pages before anything prints.
+  Future<void> _print(BuildContext context, AppStore store, L10n l,
+      MonthSchedule month) async {
+    final pages = Exporter.pageCount(store.config!,
+        month,
+        paperSize: store.config?.paperSize ?? 'A4');
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.t('pageCountTitle')),
+        content: Text(pages == 1
+            ? l.t('onePage')
+            : '${l.t('pagesBefore')} $pages ${l.t('pages')}'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.t('cancel'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l.t('export'))),
+        ],
+      ),
+    );
+    if (proceed == true && context.mounted) {
+      await _export(context, store, false);
+    }
+  }
+
+  Future<void> _export(
+      BuildContext context, AppStore store, bool csv,
+      {bool summary = false}) async {
+    final l = L10n.of(context);
+    final config = store.config;
+    if (config == null) return;
+    final stem = Exporter.fileStem(config, schedule);
+    final labels = ExportLabels(
+      date: l.t('exportDate'),
+      day: l.t('exportDay'),
+      post: l.t('exportPost'),
+      doctor: l.t('exportDoctor'),
+      shifts: l.t('exportShifts'),
+      number: l.t('exportNumber'),
+      difference: l.t('exportDifference'),
+      totals: l.t('exportTotals'),
+      open: l.t('emptyCell'),
+      // Rule 60: the page signs in the department's own words, with the app's
+      // wording only as the fallback when the department has cleared a line.
+      chiefSign: config.chiefSignature.trim().isEmpty
+          ? l.t('chiefSign')
+          : config.chiefSignature,
+      directorSign: config.directorSignature.trim().isEmpty
+          ? l.t('directorSign')
+          : config.directorSignature,
+      // Rule 60: the names above the two lines. The head's name is already the
+      // department's own; the director's has its own field.
+      chiefSignName: config.headName,
+      directorSignName: config.directorName,
+    );
+    // An export that dies must say what died. A silent failure here looks like
+    // a dead button, and the head has no way to tell it from a slow one.
+    try {
+      // `print: !csv` is the whole difference between a saved file and a print
+      // job: without it a CSV went down the print path and the browser was
+      // handed HTML instead of a spreadsheet.
+      // The totals are their own file with their own shape: four columns, one
+      // row per doctor, nothing else in it.
+      final contents = summary
+          ? Exporter.csvSummary(config, schedule, labels: labels)
+          : csv
+              ? Exporter.csv(config, schedule, labels: labels)
+              : Exporter.html(config, schedule,
+                  labels: labels,
+                  summaryLine: l.t('appTitle'),
+                  paperSize: config.paperSize);
+      // A print job on a phone goes to the platform's print sheet; in a browser
+      // and for every file, it goes to the browser's own delivery.
+      final String? path;
+      if (!csv && !summary && canPrintNatively) {
+        await printSheetNative(contents, name: stem);
+        path = null;
+      } else {
+        path = await deliverSheet(
+          summary
+              ? '$stem-totals.csv'
+              : csv
+                  ? '$stem.csv'
+                  : '$stem.html',
+          contents,
+          print: !csv && !summary,
+        );
+      }
+      await store.markExportedActive(schedule);
+      if (!context.mounted) return;
+      // A download names the file it saved; a print job says it went to the
+      // printer, because on the web there is no file to name.
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(path == null
+              ? l.t('sentToPrinter')
+              : '${l.t('downloaded')}: $path')));
+    } catch (error, stack) {
+      // ignore: avoid_print
+      print('export failed: $error\n$stack');
+      if (!context.mounted) return;
+      final said = error is Error && error.toString().isEmpty
+          ? error.runtimeType.toString()
+          : error.toString();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${l.t('exportFailed')}: $said'),
+          duration: const Duration(seconds: 8)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final l = L10n.of(context);
+    final config = store.config;
+    final dates = schedule.orderedDates;
+    final month = store.monthFor(schedule.year, schedule.month) ?? schedule;
+
+    return Scaffold(
+      appBar: titledBar(context,
+          title: '${l.month(schedule.month)} ${l.number(schedule.year)}',
+          actions: [
+          IconButton(
+            tooltip: asList ? l.t('grid') : l.t('list'),
+            icon: Icon(asList ? Icons.grid_view_outlined : Icons.view_list_outlined),
+            onPressed: () => setState(() => asList = !asList),
+          ),
+          // Rule 67: a doctor who leaves the month partway through. Recorded on
+          // the month's own terms, not on the doctor, so an old month keeps the
+          // absence it was built with (rule 8).
+          IconButton(
+            tooltip: l.t('recordAbsence'),
+            icon: const Icon(Icons.person_off_outlined),
+            onPressed: () => _recordAbsence(context, store, l),
+          ),
+          // One menu instead of three icons. At phone width four actions ate
+          // the title and a head could not read which month he was looking at;
+          // a menu costs one tap and gives the title its room back.
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.ios_share_outlined),
+            tooltip: l.t('export'),
+            onSelected: (choice) {
+              if (!month.canExport) {
+                _explainLock(context, l);
+                return;
+              }
+              switch (choice) {
+                case 'csv':
+                  _export(context, store, true);
+                case 'totals':
+                  _export(context, store, true, summary: true);
+                case 'print':
+                  _print(context, store, l, month);
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(value: 'csv', child: Text(l.t('exportCsv'))),
+              PopupMenuItem(value: 'totals', child: Text(l.t('totalsCsv'))),
+              PopupMenuItem(value: 'print', child: Text(l.t('exportHtml'))),
+            ],
+          ),
+        ]),
+      body: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        itemCount: asList ? dates.length + 2 : 2,
+        separatorBuilder: (_, __) => const SizedBox(height: 8),
+        itemBuilder: (context, index) {
+          if (!asList && index == 1) {
+            // The month's own table, and under it the month's own numbers.
+            // Rota's Grid draws this same widget, so the two cannot disagree
+            // about a row height, a column or the CORE row.
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                MonthTable(
+                  schedule: schedule,
+                  config: config,
+                  dates: [for (final key in dates) parseDateKey(key)],
+                ),
+                // v1.12 (main, 22 Dec 21:38): the card sits ON the grid, not ten
+                // pixels under it. The two read as one object - the month and the
+                // numbers that describe it - and a gap between them made the card
+                // look like a separate box about something else.
+                MonthSummaryCard(schedule: schedule, config: config),
+                // Under the grid, not above it: he reads the month, then signs.
+                _MonthActions(
+                  schedule: schedule,
+                  isPreview: widget.isPreview,
+                  onSave: () => store.saveMonthForActive(schedule),
+                  onApprove: () => _approve(context, store, l, month),
+                  onRevert: () => store.revertActive(month),
+                ),
+              ],
+            );
+          }
+          if (index == 0) {
+            return _MonthHeader(
+              schedule: month,
+              config: config,
+              onRepair: () => _repair(context, store, config!),
+              onApproveAnyway: () => _approve(context, store, l, month),
+            );
+          }
+          if (asList && index == dates.length + 1) {
+            return _MonthActions(
+              schedule: schedule,
+              isPreview: widget.isPreview,
+              onSave: () => store.saveMonthForActive(schedule),
+              onApprove: () => _approve(context, store, l, month),
+              onRevert: () => store.revertActive(month),
+            );
+          }
+          final key = dates[index - 1];
+          final date = parseDateKey(key);
+          final slots = schedule.days[key]!;
+          final weekend = config?.weekendDays.contains(date.weekday) ?? false;
+          return _DayRow(
+            date: date,
+            weekend: weekend,
+            slots: slots,
+            config: config,
+          );
+        },
+      ),
+    );
+  }
+
+  /// Rule 67: record an absence on this month. The month is not rebuilt here -
+  /// the head builds it, and the engine reads the absence off the month's own
+  /// terms (plan item 21), so the record and the build cannot disagree.
+  Future<void> _recordAbsence(
+      BuildContext context, AppStore store, L10n l) async {
+    final config = store.config;
+    if (config == null || config.doctors.isEmpty) return;
+    var doctorId = schedule.terms.absences.isNotEmpty
+        ? schedule.terms.absences.first.doctorId
+        : config.doctors.first.id;
+    if (config.doctorById(doctorId) == null) doctorId = config.doctors.first.id;
+    final from = TextEditingController();
+    final to = TextEditingController();
+    final reason = TextEditingController();
+    String? problem;
+
+    final absence = await showDialog<MonthAbsence>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(l.t('recordAbsence')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DropdownButton<String>(
+                  isExpanded: true,
+                  value: doctorId,
+                  items: [
+                    for (final doctor in config.doctors)
+                      DropdownMenuItem(
+                          value: doctor.id, child: Text(doctor.name)),
+                  ],
+                  onChanged: (value) =>
+                      setDialogState(() => doctorId = value ?? doctorId),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: from,
+                  keyboardType: TextInputType.datetime,
+                  decoration: InputDecoration(
+                      labelText: l.t('absenceFrom'),
+                      helperText: l.t('startDateHint')),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: to,
+                  keyboardType: TextInputType.datetime,
+                  decoration: InputDecoration(labelText: l.t('absenceTo')),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: reason,
+                  decoration: InputDecoration(labelText: l.t('absenceReason')),
+                ),
+                if (problem != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(problem!,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: paletteOf(context).warning)),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(l.t('cancel'))),
+            FilledButton(
+              onPressed: () {
+                final start = _dateKey(from.text);
+                if (start == null) {
+                  setDialogState(() => problem = l.t('absenceBad'));
+                  return;
+                }
+                final end = to.text.trim().isEmpty ? null : _dateKey(to.text);
+                if (to.text.trim().isNotEmpty && end == null) {
+                  setDialogState(() => problem = l.t('absenceBad'));
+                  return;
+                }
+                Navigator.pop(
+                  context,
+                  MonthAbsence(
+                    doctorId: doctorId,
+                    from: start,
+                    to: end,
+                    reason: reason.text.trim(),
+                  ),
+                );
+              },
+              child: Text(l.t('save')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (absence == null) return;
+    final next = schedule.copyWith(terms: schedule.terms.withAbsence(absence));
+    await store.saveMonthForActive(next);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l.t('absenceSaved'))));
+  }
+
+  /// Rule 58: move shifts between doctors instead of building the month again.
+  /// What it will do is shown before it is applied, and what it cannot do is
+  /// named with its reason, so the head decides with the facts in front of him.
+  Future<void> _repair(
+      BuildContext context, AppStore store, DepartmentConfig config) async {
+    final l = L10n.of(context);
+    final outcome =
+        repairToNumbers(config, schedule, frozenUntil: DateTime.now());
+    if (outcome.refused) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l.t('repairLocked'))));
+      return;
+    }
+    final reasons = [
+      for (final note in outcome.notes)
+        '${note.params['doctor']} ${note.params['got']}/${note.params['target']}'
+            ' · ${l.repairReason('${note.params['reason']}')}',
+    ];
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.t('repairTitle')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l.t('repairBody'),
+                style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 10),
+            Text(
+                outcome.changed
+                    ? l.count('shift', outcome.moves.length)
+                    : l.t('repairNone'),
+                style: Theme.of(context).textTheme.bodyMedium),
+            for (final line in reasons.take(6))
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child:
+                    Text(line, style: Theme.of(context).textTheme.bodySmall),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.t('cancel'))),
+          if (outcome.changed)
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(l.t('repairApply'))),
+        ],
+      ),
+    );
+    if (apply != true || !context.mounted) return;
+    await store.saveMonthForActive(outcome.month);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l.t('repairDone'))));
+  }
+
+  /// Approval is the head's own act, recorded under the identity the
+  /// department carries. It never borrows a doctor's name, and it asks for the
+  /// head's identity rather than guessing one. Both the card's button and the
+  /// sheet's "approve anyway" come through here.
+  Future<void> _approve(BuildContext context, AppStore store, L10n l,
+      MonthSchedule month) async {
+    var outcome = await store.approveActive(month);
+    if (!context.mounted) return;
+    if (outcome.needsHeadIdentity) {
+      final set = await _askHeadIdentity(context, l, store);
+      if (!set || !context.mounted) return;
+      outcome = await store.approveActive(month);
+      if (!context.mounted) return;
+    }
+    if (outcome.approved) return;
+    if (outcome.warnings.isEmpty) {
+      // Nothing to override and nothing approved: say so, rather than return
+      // as if the head's press had done something.
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l.t('approvalRecordedNothing'))));
+      return;
+    }
+    final reason = await _askOverrideReason(context, l, outcome.warnings);
+    if (reason == null || reason.trim().isEmpty) return;
+    if (!context.mounted) return;
+    await store.approveActive(month, overrideReason: reason);
+  }
+
+  /// The head's own identity, asked for before an approval that has none to
+  /// record. Saved on the department, so it is asked once.
+  Future<bool> _askHeadIdentity(
+      BuildContext context, L10n l, AppStore store) async {
+    final name = TextEditingController();
+    final title = TextEditingController();
+    // A dialog that closes on Save and records nothing tells the head his
+    // decision was taken when it was not. Save is refused in the dialog, with
+    // the reason under the field, until there is a name to record it under.
+    var missingName = false;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+        title: Text(l.t('headIdentityTitle')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l.t('headIdentityBody'),
+                style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 12),
+            TextField(
+              controller: name,
+              autofocus: true,
+              onChanged: (_) {
+                if (missingName) setDialogState(() => missingName = false);
+              },
+              decoration: InputDecoration(
+                labelText: l.t('headName'),
+                errorText: missingName ? l.t('headNameMissing') : null,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: title,
+              decoration: InputDecoration(
+                labelText: l.t('headTitle'),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.t('cancel'))),
+          FilledButton(
+            onPressed: () {
+              if (name.text.trim().isEmpty) {
+                setDialogState(() => missingName = true);
+                return;
+              }
+              Navigator.pop(context, true);
+            },
+            child: Text(l.t('save')),
+          ),
+        ],
+      )),
+    );
+    if (saved != true) return false;
+    if (name.text.trim().isEmpty) return false;
+    final config = store.config;
+    if (config == null) return false;
+    await store.saveConfig(config.copyWith(
+        headName: name.text.trim(), headTitle: title.text.trim()));
+    return true;
+  }
+
+  /// The warning, then the head's reason. Returns null if he backs out; an
+  /// empty reason is not an override and approves nothing, so the dialog stays
+  /// open and says the reason is what is missing. A dialog that closes on an
+  /// empty reason reads as an approval that happened, and it did not.
+  Future<String?> _askOverrideReason(
+      BuildContext context, L10n l, List<ApprovalWarning> warnings) {
+    final controller = TextEditingController();
+    var missing = false;
+    return showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+        title: Text(l.t('approvalRefused')),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // The list scrolls in its own box: the reason field stays in view
+            // and the list opens at its first line, not wherever autofocus
+            // happened to leave it.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 230),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final w in warnings)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(_warningLine(l, w)),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: l.t('overrideReason'),
+                  border: const OutlineInputBorder(),
+                  errorText: missing ? l.t('overrideReasonRequired') : null,
+                ),
+                maxLines: 2,
+                onChanged: (v) {
+                  if (missing && v.trim().isNotEmpty) {
+                    setState(() => missing = false);
+                  }
+                },
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l.t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (controller.text.trim().isEmpty) {
+                setState(() => missing = true);
+                return;
+              }
+              Navigator.pop(context, controller.text);
+            },
+            child: Text(l.t('approveAnyway')),
+          ),
+        ],
+      ),
+      ),
+    );
+  }
+
+  /// One warning, said in the head's language, with the doctor and the date it
+  /// belongs to.
+  String _warningLine(L10n l, ApprovalWarning w) => approvalLine(
+        l,
+        rule: w.rule,
+        doctor: w.doctor,
+        date: w.date,
+        key: w.key,
+        args: w.args,
+        detail: w.detail,
+      );
+
+  void _explainLock(BuildContext context, L10n l) {
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l.t('exportNeedsApproval'))));
+  }
+}
+
+class _MonthHeader extends StatelessWidget {
+  final MonthSchedule schedule;
+  final DepartmentConfig? config;
+
+  /// Rule 58: repair the numbers by moving shifts between doctors.
+  final VoidCallback? onRepair;
+
+  /// Approve from the detail sheet, with a reason, for a head who needs to
+  /// publish a month that still has an open post.
+  final Future<void> Function()? onApproveAnyway;
+  const _MonthHeader({
+    required this.schedule,
+    this.config,
+    this.onRepair,
+    this.onApproveAnyway,
+  });
+
+  /// What was overridden, in one phrase: the rule, the day and the doctor of
+  /// the first override, and how many more there are.
+  String _overrideSummary(L10n l, DepartmentConfig? config) {
+    final first = schedule.overrides.first;
+    final parts = <String>[l.ruleLabel(first.rule)];
+    if (first.date != null) parts.add(l.dateKeyLabel(first.date!));
+    if (first.doctorId != null) {
+      parts.add(config?.doctorById(first.doctorId!)?.name ?? first.doctorId!);
+    }
+    final more = schedule.overrides.length - 1;
+    return '${parts.join(' · ')}${more > 0 ? ' (+$more)' : ''}';
+  }
+
+  void _showOverrides(
+      BuildContext context, L10n l, DepartmentConfig? config) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.5,
+        maxChildSize: 0.92,
+        builder: (context, scroll) => ListView(
+          controller: scroll,
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+          children: [
+            Text(l.t('overrideWhat'),
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            for (final record in schedule.overrides)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // The header is the whole story only for a record that has
+                    // no lines; with lines, each one carries its own rule, day
+                    // and doctor and a second heading would just repeat it.
+                    if (record.lines.isEmpty)
+                      Text(
+                        [
+                          l.ruleLabel(record.rule),
+                          if (record.date != null)
+                            l.dateKeyLabel(record.date!),
+                          if (record.doctorId != null)
+                            config?.doctorById(record.doctorId!)?.name ??
+                                record.doctorId!,
+                        ].join(' · '),
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    // Each accepted warning in the app's own words. The
+                    // engine's identifier ("daysOffInRow") is not a sentence a
+                    // head reads, so the stored parts are rendered through the
+                    // same table the breach lines use.
+                    if (record.lines.isNotEmpty)
+                      for (final line in record.lines)
+                        Text(
+                          approvalLine(
+                            l,
+                            rule: (line['rule'] as num?)?.toInt(),
+                            doctor: line['doctor'] as String?,
+                            date: line['date'] as String?,
+                            key: line['key'] as String?,
+                            args: ((line['args'] as Map?) ?? const {})
+                                .map((k, v) => MapEntry(k.toString(), '$v')),
+                            detail: (line['detail'] as String?) ?? '',
+                          ),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        )
+                    else if (record.detail.isNotEmpty)
+                      Text(record.detail,
+                          style: Theme.of(context).textTheme.bodySmall),
+                    Text('${l.t('overrideReason')}: ${record.reason}',
+                        style: Theme.of(context).textTheme.bodySmall),
+                    Text('${record.by} · ${l.stamp(record.at)}',
+                        style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The rules that stop this month being published, in the head's words. The
+  /// folded line names the first of them, so folding never hides a blocker.
+  List<String> _blockingRules(L10n l, DepartmentConfig config) {
+    final verdict = Validator(config).run(schedule);
+    return [
+      for (final rule in verdict.hardFailures)
+        if (rule.breaches.isNotEmpty)
+          '${l.ruleLabel(rule.rule)}: '
+              '${rule.breaches.first.doctor == null ? '' : '${rule.breaches.first.doctor} \u00b7 '}'
+              '${l.breachText(rule.breaches.first.key, rule.breaches.first.args, rule.breaches.first.detail)}',
+    ];
+  }
+
+  /// Doctors on the department today who hold nothing in this month. A month
+  /// built before a doctor joined is not a month about today's department, and
+  /// the screen has to say so rather than show his row as a row of zeros.
+  int _doctorsNotInMonth(DepartmentConfig config) {
+    final assigned = <String>{
+      for (final slots in schedule.days.values)
+        for (final slot in slots)
+          if (slot.doctorId != null) slot.doctorId!,
+    };
+    return config.doctors.where((d) => !assigned.contains(d.id)).length;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L10n.of(context);
+    final p = paletteOf(context);
+    final state = schedule.state;
+    final approved = state == MonthState.approved;
+    final label = switch (state) {
+      MonthState.draft => l.t('draft'),
+      MonthState.saved => l.t('savedDraft'),
+      MonthState.approved => l.t('approved'),
+    };
+    final tint = approved ? p.accent : p.warning;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: tint.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: tint.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    approved ? Icons.verified_outlined : Icons.edit_note_outlined,
+                    size: 18,
+                    color: tint,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(label,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(color: tint)),
+                  const Spacer(),
+                  Text('rev ${schedule.revision}',
+                      style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+              const SizedBox(height: 8),
+              // One line, tappable. The month shows the month; the detail opens
+              // when a head asks for it.
+              if (config != null) ...[
+                const SizedBox(height: 10),
+                WarningBar(
+                  report: BreachReport.of(config!, schedule),
+                  config: config,
+                  schedule: schedule,
+                  blocking: _blockingRules(l, config!),
+                  onApproveAnyway: approved ? null : onApproveAnyway,
+                  notes: [
+                    if (_doctorsNotInMonth(config!) > 0)
+                      '${l.count('doctor', _doctorsNotInMonth(config!))} '
+                          '${l.t('notInThisMonth')}',
+                    // Rule 67: who is away this month, and from when.
+                    for (final absence in schedule.terms.absences)
+                      absenceLine(l, config!, absence),
+                    // Item 7: a post nobody holds, and the smallest single
+                    // change that would fill it.
+                    for (final change in schedule.report.smallestChanges)
+                      smallestChangeLine(l, config!, change),
+                  ],
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+              // The card's central claim, always on the card: capacity, the
+              // rule's requirement, the surplus if the roster holds one, and
+              // the doctors' numbers against cover. A line that only appears
+              // when something is wrong is a line nobody has seen work.
+              if (config != null) ...[
+                const SizedBox(height: 10),
+                PlanLine(
+                  report: schedule.report,
+                  breaches: BreachReport.of(config!, schedule),
+                  config: config,
+                  schedule: schedule,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                // Rule 51: what the engine reported, in the reader's language.
+                // The generator has always emitted these facts and the widget
+                // to write them has always existed; no screen mounted it, so a
+                // month that was short, over a ceiling or refused its overtime
+                // looked exactly like a month that was fine. Small on purpose:
+                // one line per fact, above the month, where a head decides
+                // whether to trust it.
+                if (schedule.report.notes.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final note in schedule.report.notes)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: NoteLine(
+                            note: note,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+                // Rule 49: every doctor against every shift code, with the
+                // count he has of each, each cell a number starting from zero.
+                // The card keeps its one line and the table opens from it: a
+                // head reads the month on the card and asks for the numbers
+                // when he wants them. The counts come from the month's own
+                // days, never from the year's ledger.
+                const SizedBox(height: 2),
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: Text(l.t('analysisTable')),
+                      // v1.12 (main, 22 Dec 22:16): 520 WAS A HARD WIDTH INSIDE A
+                      // DIALOG ON A PAGE THAT CAN BE 344 dp WIDE. Folded, the table
+                      // was 176 dp wider than the page and it is the first thing
+                      // that breaks visibly. It now takes the page's width less the
+                      // dialog's own insets, and only reaches 520 when there is room
+                      // for it - so folded it reflows, unfolded it reads as designed.
+                      content: SizedBox(
+                        width: (MediaQuery.sizeOf(context).width - 96)
+                            .clamp(240.0, 520.0),
+                        child: SingleChildScrollView(
+                          child: AnalysisTable(
+                            config: config,
+                            schedule: schedule,
+                          ),
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: Text(l.t('done')),
+                        ),
+                      ],
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(l.t('analysisTable'),
+                              style: Theme.of(context).textTheme.bodySmall),
+                        ),
+                        Icon(Icons.expand_more, size: 18, color: p.muted),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              if (schedule.overrides.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                // A line a head signs may not say "1 override" and stop: it
+                // names what was overridden, and opens to every one of them.
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _showOverrides(context, l, config),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${l.t('overridesCarried')}: '
+                            '${l.count('override', schedule.overrides.length, englishPlural: 'overrides')}'
+                            ' · ${_overrideSummary(l, config)}',
+                            maxLines: 2,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: p.warning),
+                          ),
+                        ),
+                        Icon(Icons.expand_more, size: 18, color: p.warning),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              // The seed and the solver version stay in the month's own record
+              // so a month can be rebuilt exactly; they are engine terms and a
+              // head never needs them on screen.
+              if (isSampleDepartment(config)) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SampleDataChip(
+                      style: Theme.of(context).textTheme.bodySmall),
+                ),
+              ],
+              // Which engine made this month, said on the month itself. The
+              // device path warns; the engine path names the solver, because
+              // silence there reads as "the good one" without evidence.
+              if (schedule.provisional) ...[
+                const SizedBox(height: 6),
+                Text(l.t('provisional'),
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: p.warning)),
+              ] else ...[
+                const SizedBox(height: 6),
+                Text('${l.t('builtByEngine')} · ${schedule.solverVersion}',
+                    style: Theme.of(context).textTheme.bodySmall),
+              ],
+              // Rules 8 and 66, on the month itself: which settings version it
+              // was built under, and whether the verdict beside it was read
+              // against that version or against today's settings. A head who
+              // changed a limit yesterday needs to know which of the two he is
+              // looking at.
+              if (schedule.terms.settingsVersion > 0) ...[
+                const SizedBox(height: 6),
+                Text(
+                    '${l.t('builtWithSettings')} · v${schedule.terms.settingsVersion}',
+                    style: Theme.of(context).textTheme.bodySmall),
+              ] else ...[
+                const SizedBox(height: 6),
+                Text(l.t('builtWithSettingsUnknown'),
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: p.muted)),
+              ],
+              if (approved && schedule.approvedBy != null) ...[
+                const SizedBox(height: 6),
+                Text('${l.t('approvedBy')}: ${schedule.approvedBy}',
+                    style: Theme.of(context).textTheme.bodySmall),
+              ],
+              if (schedule.exportSuperseded) ...[
+                const SizedBox(height: 6),
+                Text(l.t('previousVersion'),
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: p.warning)),
+              ],
+              const SizedBox(height: 12),
+              // Rule 58: a month right in total and wrong per doctor is repaired
+              // by moving shifts, not by building it again. The action appears
+              // only when there is a number to repair, and never on an approved
+              // month - that one is locked (rule 13).
+              if (!approved &&
+                  onRepair != null &&
+                  config != null &&
+                  BreachReport.of(config!, schedule).numberGaps.isNotEmpty) ...[
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.swap_horiz_outlined, size: 18),
+                  label: Text(l.t('repairNumbers')),
+                  onPressed: onRepair,
+                ),
+                const SizedBox(height: 10),
+              ],
+              // The approve action, its cover line, Save and the approved hint
+              // are NOT here: he reads the month and then signs it, so they sit
+              // under the grid as a footer (_MonthActions) rather than above it
+              // as the first thing on the page.
+            ],
+          ),
+        ),
+        // The breach lines above are the authority; the raw notes are not
+        // repeated underneath them.
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+/// The month's actions, under the grid: the cover numbers, Save, Approve and
+/// the approved-state hint.
+///
+/// They used to sit in the header, above the grid, so the first thing on the
+/// page was a button to sign something he had not read yet. He reads the month
+/// and then signs it, so they are the last thing on the page instead.
+class _MonthActions extends StatelessWidget {
+  final MonthSchedule schedule;
+  final bool isPreview;
+  final VoidCallback onSave;
+  final VoidCallback onApprove;
+  final VoidCallback onRevert;
+
+  const _MonthActions({
+    required this.schedule,
+    required this.isPreview,
+    required this.onSave,
+    required this.onApprove,
+    required this.onRevert,
+  });
+
+  /// Capacity against requirement, and the signed difference, on one line.
+  String _coverLineText() {
+    final cap = schedule.report.capacity;
+    final req = schedule.report.required;
+    final d = cap - req;
+    return '$cap / $req \u00b7 ${d == 0 ? '0' : d > 0 ? '+$d' : '$d'}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L10n.of(context);
+    final p = paletteOf(context);
+    final state = schedule.state;
+    final approved = state == MonthState.approved;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!approved) ...[
+          const SizedBox(height: 10),
+          Text(
+            _coverLineText(),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: schedule.report.capacity == schedule.report.required
+                    ? p.text
+                    : p.warning),
+          ),
+        ],
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            if (!approved && (isPreview || state == MonthState.draft))
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onSave,
+                  child: Text(l.t('saveMonth')),
+                ),
+              ),
+            if (!approved && (isPreview || state == MonthState.draft))
+              const SizedBox(width: 10),
+            Expanded(
+              child: approved
+                  ? OutlinedButton(
+                      onPressed: onRevert,
+                      child: Text(l.t('revertToDraft')),
+                    )
+                  : FilledButton(
+                      onPressed: onApprove,
+                      child: Text(l.t('approve')),
+                    ),
+            ),
+          ],
+        ),
+        if (approved) ...[
+          const SizedBox(height: 8),
+          Text(l.t('lockedHint'),
+              style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ],
+    );
+  }
+}
+
+class _DayRow extends StatelessWidget {
+  final DateTime date;
+  final bool weekend;
+  final List<Slot> slots;
+  final DepartmentConfig? config;
+  const _DayRow(
+      {required this.date, required this.weekend, required this.slots, this.config});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L10n.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 70,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.number(date.day),
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontSize: 20)),
+                  Text(l.weekday(date.weekday),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(fontSize: 11.5)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final slot in slots)
+                    if (slot.doctorId == null)
+                      OpenPostCell(code: slot.code, compact: true)
+                    else
+                      ShiftChip(
+                        code: slot.code,
+                        doctor: config == null
+                            ? slot.doctorId
+                            : doctorShortName(config!, slot.doctorId!),
+                        night: config?.isNightShift(slot.code) ?? false,
+                        compact: true,
+                      ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A typed date as the record's yyyy-MM-dd, or null when it cannot be read.
+String? _dateKey(String text) {
+  final parsed = DateTime.tryParse(text.trim());
+  if (parsed == null) return null;
+  return '${parsed.year.toString().padLeft(4, '0')}-'
+      '${parsed.month.toString().padLeft(2, '0')}-'
+      '${parsed.day.toString().padLeft(2, '0')}';
+}
+
+/// Rule 67: one doctor recorded away for part of this month, as a person reads
+/// it. The month's own record, so what the screen says is what the engine was
+/// given.
+String absenceLine(L10n l, DepartmentConfig config, MonthAbsence absence) {
+  final doctor = config.doctorById(absence.doctorId);
+  final who = doctor?.name ?? absence.doctorId;
+  final from = l.dateKeyLabel(absence.from);
+  final to = absence.to == null || absence.to!.isEmpty
+      ? l.t('toEndOfMonth')
+      : l.dateKeyLabel(absence.to!);
+  return '$who · ${l.t('absenceLine')} $from → $to';
+}
+
+/// Item 7: one post nobody holds and the smallest single change that would fill
+/// it. The engine hands over the kind and the numbers; the sentence is here.
+String smallestChangeLine(
+    L10n l, DepartmentConfig config, SmallestChange change) {
+  final doctor = config.doctorById(change.doctorId ?? '');
+  final who = doctor?.name ?? change.doctorId ?? '';
+  final when = l.dateKeyLabel(change.date);
+  switch (change.kind) {
+    case SmallestChange.addShift:
+      return l
+          .t('changeAddShift')
+          .replaceAll('{doctor}', who)
+          .replaceAll('{date}', when)
+          .replaceAll('{code}', change.code);
+    case SmallestChange.allowCode:
+      return l
+          .t('changeAllowCode')
+          .replaceAll('{doctor}', who)
+          .replaceAll('{date}', when)
+          .replaceAll('{code}', change.code);
+    default:
+      return l
+          .t('changeLowerCover')
+          .replaceAll('{date}', when)
+          .replaceAll('{code}', change.code);
+  }
+}
+
+/// One accepted warning as a person reads it: the rule, the doctor, the day,
+/// and the sentence from the app's own table. The approval dialog and the
+/// stored override both go through here, so neither can show a field name.
+String approvalLine(
+  L10n l, {
+  int? rule,
+  String? doctor,
+  String? date,
+  String? key,
+  Map<String, String> args = const {},
+  String detail = '',
+}) {
+  final who = doctor == null || doctor.isEmpty ? '' : '$doctor · ';
+  final when = date == null || date.isEmpty ? '' : '${l.dateKeyLabel(date)} · ';
+  final head = rule == null || rule == 0 ? '' : '${l.ruleLabel(rule)}: ';
+  return '$head$who$when${l.breachText(key, args, detail)}';
+}

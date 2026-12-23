@@ -1,0 +1,877 @@
+/// The independent validator.
+///
+/// It deliberately shares no code with the generator: it reads the finished
+/// month and the department's settings and works each rule out again from
+/// scratch. A bug in the placement code cannot hide behind the same bug in the
+/// check, because the check is different code.
+///
+/// Every one of the 72 rules is reported, with how many times it was evaluated
+/// and every breach it found. A rule that is not implemented yet says so in its
+/// own row instead of quietly passing.
+library;
+
+import '../build_stamp.dart';
+import '../model/model.dart';
+
+/// What a rule's row means. [notEvaluated] is its own kind and not a shade of
+/// [hard]: a rule that ran on nothing has not passed, and a report that lets "no
+/// breaches" stand in for "checked" is how a rule reads as covered when nobody
+/// looked (the defect the plan names).
+enum RuleKind { hard, soft, notEvaluated, notImplemented }
+
+/// A date key as a person reads it: 2026-12-03 becomes 3 December. Used only
+/// for the leave clause on a rule-23 breach, where the dates are the reason.
+String shortDate(String key) {
+  const months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+  final p = key.split('-');
+  if (p.length != 3) return key;
+  final m = int.tryParse(p[1]) ?? 0;
+  final d = int.tryParse(p[2]) ?? 0;
+  if (m < 1 || m > 12 || d < 1) return key;
+  return '$d ${months[m - 1]}';
+}
+
+class RuleBreach {
+  final String? doctor;
+  final String? date;
+  final String detail;
+
+  /// [key] and [args] let a screen say the same breach in the reader's
+  /// language; [detail] stays the English record of what was measured.
+  final String? key;
+  final Map<String, String> args;
+  const RuleBreach(this.detail,
+      {this.doctor, this.date, this.key, this.args = const {}});
+}
+
+class RuleResult {
+  final int rule;
+  final String title;
+  final RuleKind kind;
+  final int evaluated;
+  final List<RuleBreach> breaches;
+  const RuleResult({
+    required this.rule,
+    required this.title,
+    required this.kind,
+    required this.evaluated,
+    required this.breaches,
+  });
+
+  bool get clean => breaches.isEmpty;
+}
+
+class ValidationReport {
+  final List<RuleResult> rules;
+
+  /// Rule 66: the settings version the month was judged against. 0 means the
+  /// month carries no record of its own, and the live settings were used.
+  final int settingsVersion;
+
+  /// True when the month was judged against its own snapshot rather than the
+  /// department's current settings (rule 8). A screen that shows a verdict says
+  /// which of the two it is.
+  final bool againstSnapshot;
+
+  const ValidationReport(this.rules,
+      {this.settingsVersion = 0, this.againstSnapshot = false});
+
+  Iterable<RuleResult> get hard => rules.where((r) => r.kind == RuleKind.hard);
+  Iterable<RuleResult> get soft => rules.where((r) => r.kind == RuleKind.soft);
+  Iterable<RuleResult> get missing =>
+      rules.where((r) => r.kind == RuleKind.notImplemented);
+
+  /// Rules that ran but had nothing to run on. Reported, never counted as a
+  /// pass.
+  Iterable<RuleResult> get notEvaluated =>
+      rules.where((r) => r.kind == RuleKind.notEvaluated);
+
+  List<RuleResult> get hardFailures =>
+      hard.where((r) => r.breaches.isNotEmpty).toList();
+
+  /// A month is publishable only when no hard rule has a breach.
+  bool get publishable => hardFailures.isEmpty;
+
+  int get hardEvaluations =>
+      hard.fold(0, (sum, r) => sum + r.evaluated);
+  int get hardBreaches =>
+      hard.fold(0, (sum, r) => sum + r.breaches.length);
+}
+
+class Validator {
+  final DepartmentConfig config;
+
+  /// The month's own record of the numbers and settings it was built with
+  /// (rules 18, 8 and 66). When it is present the month is judged against it,
+  /// not against today's settings: a limit tightened after the month was built
+  /// does not re-judge it.
+  final MonthTerms? terms;
+
+  const Validator(this.config, {this.terms});
+
+  /// The settings this month is judged against: its own snapshot when it has
+  /// one, otherwise the live department settings.
+  DepartmentConfig get effectiveConfig {
+    final snap = terms?.settings;
+    if (snap == null) return config;
+    final fromSnapshot = DepartmentConfig.fromJson(snap);
+    // The numbers are the month's own even when the snapshot is older than the
+    // doctor rows it names, so they are applied over the snapshot.
+    final numbers = terms!.numbers;
+    final startDates = terms!.startDates;
+    if (numbers.isEmpty && startDates.isEmpty) return fromSnapshot;
+    // Plan item 21: the month carries its own copy of the start dates too, so
+    // the snapshot the check judges against covers them - a department edited
+    // later must not move a joiner's first day in an old month.
+    return fromSnapshot.copyWith(
+      doctors: [
+        for (final d in fromSnapshot.doctors)
+          d.copyWith(
+            targetShifts: numbers.containsKey(d.id) ? numbers[d.id] : null,
+            startDate: startDates.containsKey(d.id) ? startDates[d.id] : null,
+          ),
+      ],
+    );
+  }
+
+  static const Map<int, String> _titles = {
+    1: 'Any department, any codes, any numbers',
+    2: 'Nothing of a department is inherited by a new user',
+    3: 'The code carries no department',
+    4: 'Every number that decides where a shift lands lives in the panel',
+    5: 'A saved config carries the settings and the operating rules',
+    6: 'No future month is computed in advance',
+    7: 'A month is planned before it is distributed',
+    8: 'A month is judged by the settings it was built with',
+    9: 'The check reads the same numbers the plan used',
+    10: 'A technical boundary is not a rule',
+    11: 'A month is reported short, not relaxed',
+    12: 'Fairness outranks gathering when the two collide',
+    13: 'A generated month is a draft until saved or approved',
+    14: 'A month shows a preview before it is committed',
+    15: "The month's five inputs",
+    16: 'The month before is read, not typed',
+    17: 'The number is fixed, fairness is in the kind of shifts',
+    18: "A month's numbers belong to that month",
+    19: 'Each shift code is a record',
+    20: 'The cover per day',
+    21: 'A day may set its own posts',
+    22: 'The cover of a day is his',
+    23: 'The doctors and their numbers',
+    24: "A doctor's restrictions are a record of that doctor",
+    25: 'Leave and holidays',
+    26: 'The overtime card, its candidates and its refusals',
+    27: 'The lock freezes the days that have passed',
+    28: "A code's length is its own, and every number counted in shifts follows from it",
+    29: 'Hours: the floor and the ceilings the department sets',
+    30: 'Capacity is the sum of the numbers',
+    31: 'Requirement is the cover summed over the days',
+    32: 'The comparison, and the month size',
+    33: 'توزيع الفايض',
+    34: 'The least-covered pass',
+    35: 'The short month and overtime',
+    36: 'Fairness: the same count, the shared families',
+    37: 'Blocks: a ceiling that is reported',
+    38: 'Consecutive-work and consecutive-night limits',
+    39: 'Days off come in blocks',
+    40: 'The block limits are his, and the app proposes the number',
+    41: 'Rest: the gap between two shifts',
+    42: 'The night definition',
+    43: 'Gathering: blocks of one family sit together, and the month before is read',
+    44: 'One stretch of each family, and the month turns on the family he ended on',
+    45: 'Precedence when rules collide',
+    46: 'The mid-month loss of a doctor',
+    47: 'What he sees',
+    48: 'The panel and its defaults',
+    49: 'The analysis table',
+    50: 'Print, export and share',
+    51: 'The search before a month is declared short',
+    52: 'A month that arrives as a workbook',
+    53: 'An imported month opens as the month being built',
+    54: 'An imported record teaches the next month',
+    55: "The whole of a device's work is one file",
+    56: 'The same month, the same version, the same rota',
+    57: 'A cell is changed by hand, and the check decides',
+    58: 'A month wrong per doctor is repaired, not rebuilt',
+    59: "A month's inputs are a file",
+    60: "The department's own leave types, contacts and signatures",
+    61: "A doctor's title and preferences are his row's",
+    62: 'Who is on duty today and this week',
+    63: 'A sheet may suggest the numbers, and only suggest',
+    64: 'The guided path a new department starts with',
+    65: 'A simple design, held to what the check can measure',
+    66: 'Department settings versions',
+    67: 'A doctor absent mid-month',
+    68: 'A doctor joining mid-month',
+    69: 'Overtime',
+    70: 'Importing an old roster',
+    71: 'The house logo',
+    72: 'A doctor whose contract ends',
+  };
+
+  ValidationReport run(MonthSchedule schedule) {
+    // Rule 8: judge the month by the settings it was built with. The month's
+    // own record wins; the live config is only the fallback for a month written
+    // before that record existed.
+    final config = effectiveConfig;
+    final dates = schedule.orderedDates.map(parseDateKey).toList();
+    final results = <RuleResult>[];
+
+    // Rule 20: every day carries the cover the department asked for.
+    var evaluated = 0;
+    final cover = <RuleBreach>[];
+    for (final date in dates) {
+      final asked = config.postsFor(date);
+      final placed = schedule.days[dateKey(date)] ?? const <Slot>[];
+      // The count demanded, not "more than zero": a Sunday that asks for two A
+      // posts is not covered by one, and a check against zero would pass it.
+      final demanded = <String, int>{};
+      for (final code in asked) {
+        demanded[code] = (demanded[code] ?? 0) + 1;
+      }
+      demanded.forEach((code, want) {
+        evaluated++;
+        // v848 (main, 22 Dec): A CODE ON THE COVER THAT NO DOCTOR MAY WORK IS NAMED, NOT
+        // COUNTED. Measured 21 Dec: a cover containing A* with nobody allowed to work A*
+        // gives 124 filled, every doctor short, and every screen looking reasonable. The
+        // row here is the join between the cover and the allowed codes; when nobody may
+        // work the code the short row below is not repeated, because this row is the
+        // reason for it and two rows for one fact is how a head stops reading the list.
+        final anyoneMay = config.doctors.any((d) => d.allows(code));
+        if (!anyoneMay) {
+          cover.add(RuleBreach(
+              '$code is on the cover and no doctor may work it',
+              date: dateKey(date),
+              key: 'coverNoOneAllowed',
+              args: {'code': code}));
+          return;
+        }
+        // Rule 20: the cover is clinical posts. A supervision, administrative or
+        // educational shift fills a cell and counts in the month's number, and
+        // it does not cover a day - so it is never counted here, whatever the
+        // department's cover settings say.
+        final shift = config.shiftByCode(code);
+        if (shift != null && !shift.isClinical) {
+          cover.add(RuleBreach(
+              '$code is a ${shift.kind} shift and does not cover a day '
+              '(0 of $want)',
+              date: dateKey(date),
+              key: 'coverNonClinical',
+              args: {'code': code, 'kind': shift.kind, 'want': '$want'}));
+          return;
+        }
+        final placedCount = placed
+            .where((s) =>
+                s.code == code &&
+                s.doctorId != null &&
+                (config.shiftByCode(s.code)?.isClinical ?? true))
+            .length;
+        if (placedCount < want) {
+          final short = want - placedCount;
+          cover.add(RuleBreach(
+              '$short $code post${short == 1 ? '' : 's'} short '
+              '($placedCount of $want)',
+              date: dateKey(date),
+              key: 'coverShort',
+              args: {
+                'n': '$short',
+                'code': code,
+                'placed': '$placedCount',
+                'want': '$want',
+              }));
+        }
+      });
+    }
+    results.add(RuleResult(
+      rule: 20,
+      title: _titles[20]!,
+      kind: RuleKind.hard,
+      evaluated: evaluated,
+      breaches: cover,
+    ));
+
+    // Rule 67: a doctor absent mid-month is not on the rota on a day he is away,
+    // and the month records the absence it was built with rather than deriving
+    // it from today's department (plan items 21 and 22).
+    final absences = terms?.absences ?? const <MonthAbsence>[];
+    var awayEvaluated = 0;
+    final awayBreaches = <RuleBreach>[];
+    for (final absence in absences) {
+      for (final key in schedule.orderedDates) {
+        if (!absence.covers(key)) continue;
+        awayEvaluated++;
+        final held = schedule.days[key]
+                ?.any((slot) => slot.doctorId == absence.doctorId) ??
+            false;
+        if (held) {
+          awayBreaches.add(RuleBreach(
+              '${absence.doctorId} is on the rota on $key, a day of his absence',
+              doctor: absence.doctorId,
+              date: key,
+              key: 'awayShift',
+              args: {'doctorId': absence.doctorId, 'date': key}));
+        }
+      }
+    }
+    results.add(RuleResult(
+      rule: 67,
+      title: _titles[67]!,
+      kind: RuleKind.hard,
+      evaluated: awayEvaluated,
+      breaches: awayBreaches,
+    ));
+
+    // Rule 68: a doctor joining mid-month is not on the rota before his start
+    // date, and the start date is the month's own copy.
+    var startEvaluated = 0;
+    final startBreaches = <RuleBreach>[];
+    for (final doctor in config.doctors) {
+      final start = terms?.startDateFor(doctor.id) ?? doctor.startDate;
+      if (start == null || start.isEmpty) continue;
+      for (final key in schedule.orderedDates) {
+        if (key.compareTo(start) >= 0) continue;
+        startEvaluated++;
+        final held = schedule.days[key]
+                ?.any((slot) => slot.doctorId == doctor.id) ??
+            false;
+        if (held) {
+          startBreaches.add(RuleBreach(
+              '${doctor.name} is on the rota on $key, before his start date $start',
+              doctor: doctor.name,
+              date: key,
+              key: 'beforeStart',
+              args: {'doctorId': doctor.id, 'start': start}));
+        }
+      }
+    }
+    results.add(RuleResult(
+      rule: 68,
+      title: _titles[68]!,
+      kind: RuleKind.hard,
+      evaluated: startEvaluated,
+      breaches: startBreaches,
+    ));
+
+    // Rule 23/30: every doctor achieves the number set for the month.
+    final counts = schedule.countByDoctor();
+    final numbers = <RuleBreach>[];
+    var numbersEvaluated = 0;
+    for (final doctor in config.doctors) {
+      numbersEvaluated++;
+      final got = counts[doctor.id] ?? 0;
+      if (got != doctor.targetShifts) {
+        // v848 (main, 22 Dec): A SHORT DOCTOR IS TOLD WHICH CONSTRAINT MADE HIM SHORT.
+        // "8 against 18" says he is short and never says why, and the three reasons read
+        // identically on the screen. All three are already in the model; this counts the
+        // days each one accounts for and attaches ONE clause naming the one that accounts
+        // for most - never a fixed order of precedence, because a fixed order makes the
+        // screen lie whenever the second one accounts for more.
+        final leaveDays = <String>[];
+        final codeDays = <String>[];
+        var unplaced = 0;
+        for (final date in dates) {
+          final key = dateKey(date);
+          if (doctor.unavailableDates.contains(key)) {
+            leaveDays.add(key);
+            continue;
+          }
+          final slots = schedule.days[key] ?? const <Slot>[];
+          final open = slots.where((s) => s.doctorId == null).toList();
+          unplaced += open.where((s) => doctor.allows(s.code)).length;
+          final usedAllowed = slots.any((s) =>
+              s.doctorId != null &&
+              doctor.allows(s.code) &&
+              (config.shiftByCode(s.code)?.isClinical ?? true));
+          if (!usedAllowed && open.isEmpty) codeDays.add(key);
+        }
+        String why = '';
+        if (leaveDays.length > 0 &&
+            leaveDays.length >= codeDays.length &&
+            leaveDays.length >= unplaced) {
+          why = 'leave';
+        } else if (codeDays.length > 0 && codeDays.length >= unplaced) {
+          why = 'codes';
+        } else if (unplaced > 0) {
+          why = 'engine';
+        }
+        final args = <String, String>{
+          'got': '$got',
+          'target': '${doctor.targetShifts}',
+          if (why.isNotEmpty) 'why': why,
+          if (why == 'leave')
+            'dates': leaveDays.length == 1
+                ? shortDate(leaveDays.first)
+                : '${shortDate(leaveDays.first)}-${shortDate(leaveDays.last)}',
+          if (why == 'codes') 'codes': doctor.allowedCodes.join(' and '),
+          if (why == 'engine') 'n': '$unplaced',
+        };
+        numbers.add(RuleBreach(
+            '$got shifts against a number of ${doctor.targetShifts}'
+            '${why.isEmpty ? '' : ' ($why)'}',
+            doctor: doctor.name,
+            key: 'numberOff',
+            args: args));
+      }
+    }
+    results.add(RuleResult(
+      rule: 23,
+      title: _titles[23]!,
+      kind: RuleKind.hard,
+      evaluated: numbersEvaluated,
+      breaches: numbers,
+    ));
+
+    // Rule 25: nobody works a day they are on leave for, or a code they may not.
+    final leave = <RuleBreach>[];
+    var leaveEvaluated = 0;
+    for (final date in dates) {
+      final key = dateKey(date);
+      for (final slot in schedule.days[key] ?? const <Slot>[]) {
+        final id = slot.doctorId;
+        if (id == null) continue;
+        final doctor = config.doctorById(id);
+        if (doctor == null) continue;
+        leaveEvaluated++;
+        if (doctor.unavailableDates.contains(key)) {
+          leave.add(RuleBreach('worked ${slot.code} on leave',
+              doctor: doctor.name,
+              date: key,
+              key: 'leaveOnLeave',
+              args: {'code': slot.code}));
+        }
+        if (!doctor.allows(slot.code)) {
+          leave.add(RuleBreach('worked ${slot.code}, which is not allowed',
+              doctor: doctor.name,
+              date: key,
+              key: 'leaveNotAllowed',
+              args: {'code': slot.code}));
+        }
+        if (!doctor.worksWeekends && config.weekendDays.contains(date.weekday)) {
+          leave.add(RuleBreach('worked a weekend day',
+              doctor: doctor.name, date: key, key: 'weekend'));
+        }
+      }
+    }
+    results.add(RuleResult(
+      rule: 25,
+      title: _titles[25]!,
+      kind: RuleKind.hard,
+      evaluated: leaveEvaluated,
+      breaches: leave,
+    ));
+
+    // Rule 38: the consecutive-work and consecutive-night limits.
+    final runs = <RuleBreach>[];
+    var runEvaluated = 0;
+    for (final doctor in config.doctors) {
+      var work = 0;
+      var nights = 0;
+      for (final date in dates) {
+        final key = dateKey(date);
+        final slot = (schedule.days[key] ?? const <Slot>[])
+            .where((s) => s.doctorId == doctor.id)
+            .toList();
+        if (slot.isEmpty) {
+          work = 0;
+          nights = 0;
+          continue;
+        }
+        work++;
+        runEvaluated++;
+        if (work > config.rules.maxConsecutiveShifts) {
+          runs.add(RuleBreach('$work days in a row',
+              doctor: doctor.name,
+              date: key,
+              key: 'runDays',
+              args: {'n': '$work'}));
+        }
+        if (config.isNightShift(slot.first.code)) {
+          nights++;
+          if (nights > config.rules.maxConsecutiveNights) {
+            runs.add(RuleBreach('$nights nights in a row',
+                doctor: doctor.name,
+                date: key,
+                key: 'runNights',
+                args: {'n': '$nights'}));
+          }
+        } else {
+          nights = 0;
+        }
+      }
+    }
+    results.add(RuleResult(
+      rule: 38,
+      title: _titles[38]!,
+      kind: RuleKind.hard,
+      evaluated: runEvaluated,
+      breaches: runs,
+    ));
+
+    // Rule 41: the rest between two shifts on consecutive days.
+    final rest = <RuleBreach>[];
+    var restEvaluated = 0;
+    for (final doctor in config.doctors) {
+      for (var i = 1; i < dates.length; i++) {
+        final yesterday = (schedule.days[dateKey(dates[i - 1])] ?? const <Slot>[])
+            .where((s) => s.doctorId == doctor.id)
+            .toList();
+        final today = (schedule.days[dateKey(dates[i])] ?? const <Slot>[])
+            .where((s) => s.doctorId == doctor.id)
+            .toList();
+        if (yesterday.isEmpty || today.isEmpty) continue;
+        final a = config.shiftByCode(yesterday.first.code);
+        final b = config.shiftByCode(today.first.code);
+        if (a == null || b == null) continue;
+        restEvaluated++;
+        final gap = 1440 + b.startMin - (a.startMin + a.durationMinutes);
+        if (gap < config.rules.minRestHours * 60) {
+          rest.add(RuleBreach(
+              '${(gap / 60).toStringAsFixed(1)}h rest after ${a.code}',
+              doctor: doctor.name,
+              date: dateKey(dates[i]),
+              key: 'restGap',
+              args: {'h': (gap / 60).toStringAsFixed(1), 'code': a.code}));
+        }
+        if (config.rules.noBackwardShiftWithoutDayOff && b.startMin < a.startMin) {
+          rest.add(RuleBreach('${a.code} then ${b.code} without a day off',
+              doctor: doctor.name,
+              date: dateKey(dates[i]),
+              key: 'noDayOff',
+              args: {'a': a.code, 'b': b.code}));
+        }
+      }
+    }
+    results.add(RuleResult(
+      rule: 41,
+      title: _titles[41]!,
+      kind: RuleKind.hard,
+      evaluated: restEvaluated,
+      breaches: rest,
+    ));
+
+    // Rule 29: hours. The floor and the ceilings are the department's own
+    // numbers; when one is set it is a hard rule, and when it is not set it is
+    // not checked. No article number and no claim about any country's law.
+    final hours = <RuleBreach>[];
+    var hoursEvaluated = 0;
+    final rules = config.rules;
+    for (final doctor in config.doctors) {
+      var monthHours = 0;
+      final weekHours = <int, int>{};
+      for (final date in dates) {
+        final key = dateKey(date);
+        final slots = (schedule.days[key] ?? const <Slot>[])
+            .where((s) => s.doctorId == doctor.id)
+            .toList();
+        if (slots.isEmpty) continue;
+        var dayHours = 0;
+        for (final slot in slots) {
+          // A supervision code carries no hours: counting it would distort the
+          // caps it is exempt from.
+          final shift = config.shiftByCode(slot.code);
+          if (shift != null && !shift.noHours) {
+            dayHours += shift.durationMinutes ~/ 60;
+          }
+        }
+        monthHours += dayHours;
+        // Monday-based week index, so a week is a week whatever the month.
+        final week = ((date.difference(DateTime(date.year, date.month, 1)).inDays +
+                    DateTime(date.year, date.month, 1).weekday - 1) ~/
+                7)
+            .floor();
+        weekHours[week] = (weekHours[week] ?? 0) + dayHours;
+        if (rules.maxHoursPerDay != null) {
+          hoursEvaluated++;
+          if (dayHours > rules.maxHoursPerDay!) {
+            hours.add(RuleBreach(
+                '$dayHours hours in one day against a ceiling of '
+                '${rules.maxHoursPerDay}',
+                key: 'hoursDay',
+                args: {'h': '$dayHours', 'cap': '${rules.maxHoursPerDay}'},
+                doctor: doctor.name,
+                date: key));
+          }
+        }
+      }
+      if (rules.maxHoursPerWeek != null) {
+        weekHours.forEach((week, total) {
+          hoursEvaluated++;
+          if (total > rules.maxHoursPerWeek!) {
+            hours.add(RuleBreach(
+                '$total hours in week ${week + 1} against a ceiling of '
+                '${rules.maxHoursPerWeek}',
+                key: 'hoursWeek',
+                args: {
+                  'h': '$total',
+                  'w': '${week + 1}',
+                  'cap': '${rules.maxHoursPerWeek}',
+                },
+                doctor: doctor.name));
+          }
+        });
+      }
+      // The month's hours are worked out for every doctor whether or not a
+      // limit is set, so the count says the rule was evaluated.
+      hoursEvaluated++;
+      if (rules.maxHoursPerMonth != null) {
+        hoursEvaluated++;
+        if (monthHours > rules.maxHoursPerMonth!) {
+          hours.add(RuleBreach(
+              '$monthHours hours in the month against a ceiling of '
+              '${rules.maxHoursPerMonth}',
+              key: 'hoursMonthOver',
+              args: {'h': '$monthHours', 'cap': '${rules.maxHoursPerMonth}'},
+              doctor: doctor.name));
+        }
+      }
+      if (rules.minHoursPerMonth != null) {
+        hoursEvaluated++;
+        if (monthHours < rules.minHoursPerMonth!) {
+          hours.add(RuleBreach(
+              '$monthHours hours in the month against a floor of '
+              '${rules.minHoursPerMonth}',
+              key: 'hoursMonthUnder',
+              args: {'h': '$monthHours', 'cap': '${rules.minHoursPerMonth}'},
+              doctor: doctor.name));
+        }
+      }
+    }
+    results.add(RuleResult(
+      rule: 29,
+      title: _titles[29]!,
+      kind: RuleKind.hard,
+      evaluated: hoursEvaluated,
+      breaches: hours,
+    ));
+
+    // Rule 37 and 39: the ceilings are measured and reported, never enforced.
+    final ceilings = <RuleBreach>[];
+    var ceilingEvaluated = 0;
+    schedule.report.analysis.forEach((doctor, analysis) {
+      for (final hit in analysis.overCeilings) {
+        ceilingEvaluated++;
+        ceilings.add(RuleBreach(
+            '${hit.measure} ${hit.value} over a ceiling of ${hit.cap}',
+            doctor: doctor,
+            key: 'ceiling',
+            args: {
+              'measure': hit.measure,
+              'value': '${hit.value}',
+              'cap': '${hit.cap}',
+            }));
+      }
+    });
+    results.add(RuleResult(
+      rule: 37,
+      title: _titles[37]!,
+      kind: RuleKind.soft,
+      evaluated: ceilingEvaluated,
+      breaches: ceilings,
+    ));
+
+    // Rule 69: overtime. Overtime is not a shift; it is the hours a doctor is
+    // made to work above his own monthly quota, and the quota is his number
+    // converted to hours. The conversion is rule 29's - each shift by the
+    // length of its own code - and rule 28 says a doctor's codes need not be
+    // the same length, so the quota is converted at the mix he actually
+    // worked: his hours divided by his count, times his number. That is the
+    // only conversion that uses no shift length the department did not set.
+    // It is reported, not failed: a doctor above his quota is the overtime the
+    // month was built with (rule 35), and the head needs the number, not a
+    // red line.
+    final overtime = <RuleBreach>[];
+    var overtimeEvaluated = 0;
+    for (final doctor in config.doctors) {
+      var monthHours = 0;
+      var shifts = 0;
+      for (final date in dates) {
+        final key = dateKey(date);
+        for (final slot in (schedule.days[key] ?? const <Slot>[])) {
+          if (slot.doctorId != doctor.id) continue;
+          shifts++;
+          final shift = config.shiftByCode(slot.code);
+          if (shift != null && !shift.noHours) {
+            monthHours += shift.durationMinutes ~/ 60;
+          }
+        }
+      }
+      overtimeEvaluated++;
+      if (shifts == 0) continue;
+      final quota = (monthHours / shifts) * doctor.targetShifts;
+      final above = monthHours - quota;
+      if (above > 0.5) {
+        final whole = above.round();
+        overtime.add(RuleBreach(
+            '$monthHours hours against a quota of ${quota.round()}: '
+            '$whole hour(s) above it',
+            doctor: doctor.name,
+            key: 'overtimeHours',
+            args: {
+              'hours': '$monthHours',
+              'quota': '${quota.round()}',
+              'above': '$whole',
+            }));
+      }
+    }
+    results.add(RuleResult(
+      rule: 69,
+      title: _titles[69]!,
+      kind: RuleKind.soft,
+      evaluated: overtimeEvaluated,
+      breaches: overtime,
+    ));
+
+    // Rule 51: a post left open carries the reason it is open, and the month
+    // says how many arrangements were tried before it was called short. A month
+    // that reports itself short without saying why is the failure the rule
+    // names.
+    final found = BreachReport.of(config, schedule);
+    final open = <RuleBreach>[];
+    var openEvaluated = 0;
+    for (final post in found.unfilledPosts) {
+      openEvaluated += post.count;
+      if (post.reason.isEmpty || post.reason == openForFree) {
+        open.add(RuleBreach(
+            '${post.code} on ${post.date} is open with '
+            '${post.reason.isEmpty ? 'no reason given' : 'a doctor free to take it'}',
+            date: post.date,
+            key: post.reason.isEmpty ? 'openNoReason' : 'openFreeDoctor',
+            args: {'code': post.code}));
+      }
+    }
+    results.add(RuleResult(
+      rule: 51,
+      title: _titles[51]!,
+      kind: RuleKind.soft,
+      evaluated: openEvaluated,
+      breaches: open,
+    ));
+
+    // Rule 58: a month wrong per doctor is repaired by moving shifts, and what
+    // cannot be repaired is named. A doctor off his number with nothing saying
+    // why is the failure the rule names.
+    final repairs = <RuleBreach>[];
+    var repairEvaluated = 0;
+    // Rule 58's words are "named with the reason". A note that carries only a
+    // doctor's id is a name with no reason, and the gap stays reported.
+    final named = <String>{
+      for (final note in schedule.report.notes)
+        if (note.code == 'repairShort' &&
+            '${note.params['reason'] ?? ''}'.trim().isNotEmpty)
+          '${note.params['doctorId']}',
+    };
+    for (final gap in found.numberGaps) {
+      repairEvaluated++;
+      if (named.contains(gap.doctorId)) continue;
+      repairs.add(RuleBreach(
+          '${gap.actual} against a number of ${gap.target}, '
+          'and nothing says why it could not be repaired',
+          doctor: config.doctorById(gap.doctorId)?.name,
+          key: 'numberUnrepaired',
+          args: {'got': '${gap.actual}', 'target': '${gap.target}'}));
+    }
+    results.add(RuleResult(
+      rule: 58,
+      title: _titles[58]!,
+      kind: RuleKind.soft,
+      evaluated: repairEvaluated,
+      breaches: repairs,
+    ));
+
+    // Rule 60: the leave the department states is in the department's own words,
+    // and the page that prints it carries its contact lines and signatures.
+    final types = <RuleBreach>[];
+    var typesEvaluated = 0;
+    final known = <String>{
+      for (final name in config.leaveTypes) name.trim().toLowerCase(),
+    };
+    var leaveStated = false;
+    for (final doctor in config.doctors) {
+      for (final range in doctor.leave) {
+        leaveStated = true;
+        typesEvaluated++;
+        final type = range.type.trim();
+        if (type.isEmpty) {
+          types.add(RuleBreach(
+              'leave ${range.from} to ${range.to} carries no type',
+              doctor: doctor.name,
+              date: range.from,
+              key: 'leaveTypeMissing',
+              args: {'from': range.from, 'to': range.to}));
+        } else if (known.isNotEmpty && !known.contains(type.toLowerCase())) {
+          types.add(RuleBreach(
+              'leave type "$type" is not one the department names',
+              doctor: doctor.name,
+              date: range.from,
+              key: 'leaveTypeUnknown',
+              args: {'type': type}));
+        }
+      }
+    }
+    // The page signs with the department's own two lines (rule 60): a line the
+    // department cleared prints nothing, and the check says so.
+    for (final line in [config.chiefSignature, config.directorSignature]) {
+      typesEvaluated++;
+      if (line.trim().isEmpty) {
+        types.add(const RuleBreach(
+            'the printed page has a signature line with no words',
+            key: 'signatureMissing'));
+      }
+    }
+    // A department that states leave without naming a single type has not said
+    // what its leaves are called, and the sheet prints a blank column for them.
+    if (leaveStated && known.isEmpty) {
+      typesEvaluated++;
+      types.add(const RuleBreach(
+          'the department states leave but names no leave type',
+          key: 'leaveTypesUnnamed'));
+    }
+    results.add(RuleResult(
+      rule: 60,
+      title: _titles[60]!,
+      kind: RuleKind.soft,
+      evaluated: typesEvaluated,
+      breaches: types,
+    ));
+
+    // Everything else: named, counted as not implemented, never quietly passed.
+    //
+    // The bound is the build stamp's rule count, which tool/stamp_rules.dart
+    // derives from the shipped rules text and refuses to write unless the text
+    // and the document agree. A number typed here went stale the hour rule 72
+    // was written: the report stopped at 71 and rule 72 appeared nowhere at all,
+    // not even as unimplemented.
+    for (var rule = 1; rule <= BuildStamp.ruleCount; rule++) {
+      if (results.any((r) => r.rule == rule)) continue;
+      results.add(RuleResult(
+        rule: rule,
+        title: _titles[rule] ?? 'rule $rule',
+        kind: RuleKind.notImplemented,
+        evaluated: 0,
+        breaches: const [],
+      ));
+    }
+    // A rule that evaluated nothing is reported as not evaluated. This is the
+    // last pass on purpose: every rule above states its own evaluations, and no
+    // rule may leave this function claiming to have passed on none.
+    final judged = <RuleResult>[
+      for (final r in results)
+        (r.kind == RuleKind.hard || r.kind == RuleKind.soft) && r.evaluated == 0
+            ? RuleResult(
+                rule: r.rule,
+                title: r.title,
+                kind: RuleKind.notEvaluated,
+                evaluated: 0,
+                breaches: r.breaches,
+              )
+            : r,
+    ];
+    judged.sort((a, b) => a.rule.compareTo(b.rule));
+    return ValidationReport(judged,
+        settingsVersion: config.settingsVersion,
+        againstSnapshot: terms?.settings != null);
+  }
+}

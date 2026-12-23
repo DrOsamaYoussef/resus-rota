@@ -1,0 +1,105 @@
+# Rule 50 says one page. This job measures it instead of trusting the constant:
+# the app's own Exporter.html is written for 6 to 20 doctors, each file is
+# printed by headless Chrome at A4 landscape, and the page count of the PDF is
+# what decides. The table it prints is the measurement doctorsPerPage should be
+# set from.
+#
+# Dispatch only. This file also travels inside the tree archive, and GitHub runs
+# only the copy in the repo's .github/workflows - so a push trigger here would
+# spend a run every time the archive is committed.
+name: print-fit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The same unpack the APK workflow does: this repo's root holds the tree
+      # archive, not the tree. One mechanism, not two.
+      - name: Unpack the project
+        run: |
+          set -e
+          ls -l
+          archive=""
+          for candidate in resus-rota-src.zip rota-src.zip; do
+            if [ -f "$candidate" ]; then archive="$candidate"; break; fi
+          done
+          if [ -z "$archive" ]; then
+            archive=$(ls -1 *.zip 2>/dev/null | head -1 || true)
+          fi
+          if [ -z "$archive" ]; then
+            echo "::error::no tree archive at the repo root - expected resus-rota-src.zip"
+            exit 1
+          fi
+          echo "unpacking $archive"
+          unzip -q "$archive" -d src
+          test -f src/pubspec.yaml || { echo "::error::pubspec.yaml not found after unpack"; exit 1; }
+          test -d src/lib || { echo "::error::lib missing after unpack"; exit 1; }
+          test -f src/tool/print_fit.dart || { echo "::error::tool/print_fit.dart missing - this archive predates the print-fit tool"; exit 1; }
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          cache: true
+
+      - name: Dependencies
+        working-directory: src
+        run: flutter pub get
+
+      - name: Poppler, for counting the pages of a PDF
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+
+      - name: Find a browser, or fail here rather than pass silently
+        run: |
+          set -e
+          for b in google-chrome google-chrome-stable chromium chromium-browser; do
+            if command -v "$b" >/dev/null 2>&1; then
+              echo "CHROME=$b" >> "$GITHUB_ENV"
+              echo "using $b"
+              exit 0
+            fi
+          done
+          echo "::error::no headless browser on this runner, so this job cannot measure anything"
+          exit 1
+
+      - name: Write a page for each department size
+        working-directory: src
+        run: dart run tool/print_fit.dart /tmp/printfit
+
+      - name: Print each one and count the pages
+        run: |
+          set -e
+          fail=0
+          for n in $(seq 6 20); do
+            "$CHROME" --headless --disable-gpu --no-sandbox \
+              --no-pdf-header-footer \
+              --print-to-pdf="/tmp/printfit/$n.pdf" \
+              "/tmp/printfit/doctors-$n.html" >/dev/null 2>&1
+            pages=$(pdfinfo "/tmp/printfit/$n.pdf" | awk '/^Pages:/{print $2}')
+            echo "$n doctors -> $pages page(s)"
+            if [ "$n" -le 12 ] && [ "$pages" -ne 1 ]; then
+              echo "::error::$n doctors printed on $pages pages; 12 must fit"
+              fail=1
+            fi
+          done
+          exit $fail
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: print-fit-pdfs
+          path: /tmp/printfit/*.pdf

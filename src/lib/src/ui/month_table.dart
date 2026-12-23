@@ -1,0 +1,810 @@
+import 'package:flutter/material.dart';
+
+import '../l10n/l10n.dart';
+import '../model/model.dart';
+import 'coverage.dart';
+import 'widgets.dart';
+
+/// The month's own table: doctors down the side, days across, the code each
+/// doctor works in the cell, the totals column at the far side and the CORE row
+/// as the last row of the table itself.
+///
+/// One widget draws it for Month, for Rota's Grid and for Rota's Week, so those
+/// three cannot drift apart: the same row height, the same columns, the same
+/// marks. Rota adds nothing to it and Month adds nothing to it.
+class MonthTable extends StatefulWidget {
+  final MonthSchedule schedule;
+  final DepartmentConfig? config;
+  final List<DateTime> dates;
+
+  /// How tall the rows may grow before they scroll inside the table.
+  ///
+  /// v1.12: null means two thirds of the page (main, 22 Dec 21:38 - "the
+  /// grid's 470 px cap becomes two thirds of the page rather than a
+  /// constant"). A constant is a number that fits the phone it was measured
+  /// on and nothing else; a share of the page fits every screen and keeps the
+  /// grid in proportion to what the reader actually holds.
+  final double? maxBodyHeight;
+
+  const MonthTable({
+    super.key,
+    required this.schedule,
+    this.config,
+    required this.dates,
+    this.maxBodyHeight,
+  });
+
+  @override
+  State<MonthTable> createState() => _MonthTableState();
+}
+
+class _MonthTableState extends State<MonthTable> {
+  /// The day cell is a square and it comes in exactly two sizes. On a folded
+  /// phone it is 27, because seven whole days have to fit beside the name and
+  /// total columns; anywhere wider it is 34. It is never stretched to fill the
+  /// width and never shrunk below 27 to avoid a sideways drag: the width
+  /// decides HOW MANY days are shown, the cell decides how big a day is.
+  ///
+  /// His rule, 22 December 2026: "حجم الخلايا ثابت والمساحة لو زادة عدد
+  /// الخلايا المعروضة يزيد" - the cell is fixed and more width means more
+  /// columns. And "والجدول بيتحرك بالسحب" - the grid drags.
+  static const double cellOpen = 34;
+  static const double cellFolded = 27;
+  static const double nameMax = 104;
+  static const double nameMin = 72;
+  static const double totalOpen = 56;
+  static const double totalFolded = 54;
+
+  /// The three measurements this table draws with, decided once per layout by
+  /// [_measure] from the width the table is actually given. They are fields
+  /// rather than constants because the width decides them, and every place in
+  /// this file that used to read the constants reads these instead.
+  double cell = cellOpen;
+  double nameWidth = nameMax;
+  double totalWidth = totalOpen;
+  double get _rowH => cell;
+  double get _headH => cell;
+  double get _coreH => cell;
+
+  final ScrollController _body = ScrollController();
+  final ScrollController _head = ScrollController();
+  final ScrollController _core = ScrollController();
+
+  /// Seven whole days are the floor. When 34-pixel cells cannot fit seven
+  /// beside the name and total columns the cell drops to 27 and the name column
+  /// gives up what it must, down to [nameMin]; below that the seven days drag
+  /// sideways at 27 rather than shrink into unreadable cells.
+  void _measure(double available) {
+    if (!available.isFinite) {
+      cell = cellOpen;
+      nameWidth = nameMax;
+      totalWidth = totalOpen;
+      return;
+    }
+    if (available >= 7 * cellOpen + nameMax + totalOpen) {
+      cell = cellOpen;
+      nameWidth = nameMax;
+      totalWidth = totalOpen;
+      return;
+    }
+    cell = cellFolded;
+    totalWidth = totalFolded;
+    final room = available - 7 * cellFolded - totalFolded;
+    nameWidth = room < nameMin ? nameMin : (room > nameMax ? nameMax : room);
+  }
+
+  bool _snapping = false;
+
+  /// A drag ends on a whole day column, never halfway through one. The offset
+  /// is taken to the nearest multiple of the cell, and the end of the month is
+  /// left flush: the last resting place puts the final day against the total
+  /// column instead of a half column past it.
+  void _snapToDay() {
+    if (!_body.hasClients || _snapping) return;
+    final position = _body.position;
+    final max = position.maxScrollExtent;
+    var target = (_body.offset / cell).roundToDouble() * cell;
+    if (target > max) target = max;
+    if (target < position.minScrollExtent) target = position.minScrollExtent;
+    if ((target - _body.offset).abs() < 0.5) return;
+    _snapping = true;
+    _body
+        .animateTo(target,
+            duration: const Duration(milliseconds: 160), curve: Curves.easeOut)
+        .whenComplete(() => _snapping = false);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _body.addListener(_follow);
+  }
+
+  @override
+  void dispose() {
+    _body.removeListener(_follow);
+    _body.dispose();
+    _head.dispose();
+    _core.dispose();
+    super.dispose();
+  }
+
+  /// The header and the CORE row are the same columns as the body: they follow
+  /// it rather than scrolling on their own, so a day column never sits under
+  /// the wrong header.
+  void _follow() {
+    final offset = _body.offset;
+    for (final c in [_head, _core]) {
+      if (!c.hasClients) continue;
+      if ((c.offset - offset).abs() < 0.5) continue;
+      final max = c.position.maxScrollExtent;
+      c.jumpTo(offset > max ? max : offset);
+    }
+  }
+
+  List<Doctor> _doctors() {
+    final config = widget.config;
+    final out = <Doctor>[];
+    if (config != null) {
+      for (final d in config.doctors) {
+        out.add(d);
+      }
+    }
+    // A doctor the month still holds who has left the department: an approved
+    // month is a record, so his row is drawn and named rather than counted
+    // away.
+    for (final entry in widget.schedule.departedNames.entries) {
+      if (out.any((d) => d.id == entry.key)) continue;
+      out.add(Doctor(id: entry.key, name: entry.value, targetShifts: 0));
+    }
+    if (out.isEmpty) {
+      final seen = <String>{};
+      for (final slots in widget.schedule.days.values) {
+        for (final s in slots) {
+          final id = s.doctorId;
+          if (id == null || !seen.add(id)) continue;
+          out.add(Doctor(id: id, name: id, targetShifts: 0));
+        }
+      }
+    }
+    return out;
+  }
+
+  String? _codeFor(Doctor doctor, DateTime date) {
+    final slots = widget.schedule.days[dateKey(date)] ?? const <Slot>[];
+    final codes = <String>[
+      for (final s in slots)
+        if (s.doctorId == doctor.id) s.code
+    ];
+    if (codes.isEmpty) return null;
+    return codes.join(' ');
+  }
+
+  int _numberFor(Doctor doctor) =>
+      widget.schedule.terms.numberFor(doctor.id) ?? doctor.targetShifts;
+
+  bool _weekend(DateTime date) =>
+      widget.config?.weekendDays.contains(date.weekday) ?? false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L10n.of(context);
+    final p = paletteOf(context);
+    final doctors = _doctors();
+    final core = CoreCoverage.of(widget.config, widget.schedule);
+    final worked = widget.schedule.countByDoctor();
+
+    final cap = widget.maxBodyHeight ?? MediaQuery.sizeOf(context).height * 2 / 3;
+
+    // The width the table is given decides the cell size and, through it, how
+    // many day columns a screen holds. Measured here rather than read from
+    // MediaQuery: the table is one card on a page, not the whole screen, and
+    // the fold changes the width without changing the device.
+    return LayoutBuilder(builder: (context, constraints) {
+      _measure(constraints.maxWidth);
+      final bodyHeight = (doctors.length * _rowH).clamp(_rowH, cap);
+      return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: _headH,
+          child: Row(
+            children: [
+              Container(
+                width: nameWidth,
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.only(left: 6),
+                decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: p.border))),
+                child: Text(l.t('rotaDoctorHeader').toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontSize: 10,
+                        letterSpacing: 0.6,
+                        fontWeight: FontWeight.w700,
+                        color: p.muted)),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: _head,
+                  scrollDirection: Axis.horizontal,
+                  physics: const NeverScrollableScrollPhysics(),
+                  child: Row(children: [
+                    for (final date in widget.dates)
+                      _dayHeader(context, date, core.forDate(date)),
+                  ]),
+                ),
+              ),
+              Container(
+                width: totalWidth,
+                height: _headH,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    border: Border(
+                        bottom: BorderSide(color: p.border),
+                        left: BorderSide(color: p.border))),
+                child: Text(l.t('rotaTotal'),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontSize: 10,
+                        letterSpacing: 0.6,
+                        fontWeight: FontWeight.w700,
+                        color: p.muted)),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: bodyHeight,
+          child: SingleChildScrollView(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Column(
+                  children: [
+                    for (final doctor in doctors) _nameCell(context, doctor),
+                  ],
+                ),
+                Expanded(
+                  child: NotificationListener<ScrollEndNotification>(
+                    onNotification: (_) {
+                      _snapToDay();
+                      return false;
+                    },
+                    child: SingleChildScrollView(
+                    controller: _body,
+                    scrollDirection: Axis.horizontal,
+                    child: Column(
+                      children: [
+                        for (final doctor in doctors)
+                          Row(
+                            children: [
+                              for (final date in widget.dates)
+                                _codeCell(context, doctor, date),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                  ),
+                ),
+                Column(
+                  children: [
+                    for (final doctor in doctors) _totalCell(context, doctor, worked),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        SizedBox(
+          height: _coreH,
+          child: Row(
+            children: [
+              Container(
+                width: nameWidth,
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.only(left: 6),
+                decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: p.border))),
+                child: Text(l.t('rotaCore'),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontSize: 11,
+                        letterSpacing: 0.8,
+                        fontWeight: FontWeight.w700,
+                        color: p.muted)),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: _core,
+                  scrollDirection: Axis.horizontal,
+                  physics: const NeverScrollableScrollPhysics(),
+                  child: Row(children: [
+                    for (final date in widget.dates)
+                      _coreCell(context, core.forDate(date)),
+                  ]),
+                ),
+              ),
+              Container(
+                width: totalWidth,
+                height: _coreH,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    border: Border(
+                        top: BorderSide(color: p.border),
+                        left: BorderSide(color: p.border))),
+                child: Text('${core.filled}/${core.needed}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: core.daysShort > 0 ? p.warning : p.muted)),
+              ),
+            ],
+          ),
+        ),
+      ],
+      );
+    });
+  }
+
+  Widget _dayHeader(
+      BuildContext context, DateTime date, DayCoreCoverage? day) {
+    final p = paletteOf(context);
+    final l = L10n.of(context);
+    final weekend = _weekend(date);
+    // v1.12 (main, 22 Dec 21:38): the day a core code is missing says so in the
+    // HEADER, not only in the CORE row under the grid and in the card below it.
+    // A reader scanning the calendar reads the header row; a short day that only
+    // marks itself two rows down is a day that looks covered from the top.
+    final short = day?.isShort ?? false;
+    final mark = short ? day!.missing.join() : null;
+    return Container(
+      width: cell,
+      height: _headH,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: weekend ? p.surfaceAlt : null,
+        border: Border(
+            bottom: BorderSide(color: p.border),
+            left: BorderSide(color: p.border)),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text('${date.day}',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: short ? p.warning : null)),
+          Text(l.weekdayShort(date.weekday).toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(fontSize: 9, color: p.muted)),
+        ],
+      ),
+          if (short)
+            Positioned(
+              top: 2,
+              right: 2,
+              child: Tooltip(
+                message: mark ?? '',
+                child: Container(
+                  width: 5,
+                  height: 5,
+                  decoration:
+                      BoxDecoration(color: p.warning, shape: BoxShape.circle),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _nameCell(BuildContext context, Doctor doctor) {
+    final p = paletteOf(context);
+    // Rule 72: a doctor whose contract ended says so, in words, beside his
+    // name. Without it the row reads as a doctor with nothing on those days,
+    // which is the failure the rule exists to prevent - a month that looks
+    // like it lost cover rather than like a doctor left.
+    final left = doctor.leftDate;
+    return Container(
+      width: nameWidth,
+      height: _rowH,
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.only(left: 6),
+      decoration: BoxDecoration(
+          border: Border(
+              bottom: BorderSide(color: p.border.withValues(alpha: 0.6)))),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(displayName(doctor.name),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(fontSize: 12.5)),
+          if (left != null && left.isNotEmpty)
+            Text('left ${_shortDate(left)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(fontSize: 9, color: p.muted)),
+        ],
+      ),
+    );
+  }
+
+  /// The day and month a contract ended, as a head reads it on the row.
+  String _shortDate(String iso) {
+    final parsed = DateTime.tryParse(iso);
+    if (parsed == null) return iso;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug',
+      'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${parsed.day} ${months[parsed.month - 1]}';
+  }
+
+  Widget _codeCell(BuildContext context, Doctor doctor, DateTime date) {
+    final p = paletteOf(context);
+    final weekend = _weekend(date);
+    final code = _codeFor(doctor, date);
+    final shift = code == null ? null : widget.config?.shiftByCode(code);
+    // Rule 72: after his last day the row is one band, not a series of empty
+    // cells. Filled and unbroken, the eye reads a single event - he left -
+    // where nineteen hairline boxes read as nineteen missing shifts.
+    final left = doctor.leftDate;
+    if (left != null &&
+        left.isNotEmpty &&
+        widget.schedule.orderedDates.contains(left) &&
+        date.isAfter(DateTime.parse(left))) {
+      return Container(
+        width: cell,
+        height: _rowH,
+        decoration: BoxDecoration(
+          color: p.surfaceAlt,
+          border: Border(
+              bottom: BorderSide(color: p.border.withValues(alpha: 0.6))),
+        ),
+      );
+    }
+    return Container(
+      width: cell,
+      height: _rowH,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: weekend ? p.surfaceAlt : null,
+        border: Border(
+            bottom: BorderSide(color: p.border.withValues(alpha: 0.6)),
+            left: BorderSide(color: p.border.withValues(alpha: 0.6))),
+      ),
+      child: code == null
+          ? const SizedBox.shrink()
+          : Text(code,
+              maxLines: 1,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: codeColour(context, shift, widget.config))),
+    );
+  }
+
+  Widget _totalCell(
+      BuildContext context, Doctor doctor, Map<String, int> counts) {
+    final p = paletteOf(context);
+    final worked = counts[doctor.id] ?? 0;
+    final number = _numberFor(doctor);
+    final off = number > 0 && worked != number;
+    return Container(
+      width: totalWidth,
+      height: _rowH,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+          border: Border(
+              bottom: BorderSide(color: p.border.withValues(alpha: 0.6)),
+              left: BorderSide(color: p.border))),
+      // v1.12 (main, 22 Dec 21:41): two numbers and a signed difference, and the
+      // difference is the ONLY thing that carries red. Red then means one thing
+      // everywhere on the screen - off your number - and the sign says which way,
+      // so over and under never paint the same and a colour-blind reader still
+      // gets the direction. On target reads plain: 15 / 15 · 0.
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text('$worked',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontSize: 11.5, fontWeight: FontWeight.w700, color: p.text)),
+          Text(' / ',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 10.5, color: p.muted)),
+          Text('$number',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontSize: 11.5, fontWeight: FontWeight.w700, color: p.text)),
+          Text(' · ',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 10.5, color: p.muted)),
+          Text(off ? (worked > number ? '+${worked - number}' : '${worked - number}') : '0',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: off ? p.warning : p.text)),
+        ],
+      ),
+    );
+  }
+
+  Widget _coreCell(BuildContext context, DayCoreCoverage? day) {
+    final p = paletteOf(context);
+    if (day == null) {
+      return Container(
+        width: cell,
+        height: _coreH,
+        decoration: BoxDecoration(
+            border: Border(
+                top: BorderSide(color: p.border),
+                left: BorderSide(color: p.border.withValues(alpha: 0.6)))),
+      );
+    }
+    final short = day.isShort;
+    final colour = short ? p.warning : p.text;
+    return Container(
+      width: cell,
+      height: _coreH,
+      decoration: BoxDecoration(
+          border: Border(
+              top: BorderSide(color: p.border),
+              left: BorderSide(color: p.border.withValues(alpha: 0.6)))),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text('${day.filled}/${day.needed}',
+              style: TextStyle(
+                  fontFamily: 'Tajawal',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: colour)),
+          if (short)
+            Text(day.missing.join(),
+                maxLines: 1,
+                style: TextStyle(
+                    fontFamily: 'Tajawal',
+                    fontSize: 9.5,
+                    height: 1.1,
+                    fontWeight: FontWeight.w700,
+                    color: p.warning)),
+        ],
+      ),
+    );
+  }
+}
+
+/// The colour a code is drawn in, everywhere: the same mark in the table, the
+/// day list and the code view. It follows the shift the department described -
+/// its clock times and whether it carries hours - never a code's letter.
+Color codeColour(
+    BuildContext context, ShiftCode? code, DepartmentConfig? config) {
+  final p = paletteOf(context);
+  if (code == null) return p.text;
+  if (code.noHours) return p.muted;
+  if (config?.isNightShift(code.code) ?? false) return p.primary;
+  if (code.startMin < 12 * 60) return const Color(0xFFB45309);
+  return p.accent;
+}
+
+/// The card under the month's table: the month's own numbers, counted per code
+/// exactly as the table's CORE row counts them, and naming the rule it counts
+/// against.
+class MonthSummaryCard extends StatelessWidget {
+  final MonthSchedule schedule;
+  final DepartmentConfig? config;
+  const MonthSummaryCard({super.key, required this.schedule, this.config});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L10n.of(context);
+    final p = paletteOf(context);
+    final core = CoreCoverage.of(config, schedule);
+    final doctors = config?.doctors ?? const <Doctor>[];
+    final worked = schedule.countByDoctor();
+    final under = <String>[];
+    final over = <String>[];
+    final exact = <String>[];
+    for (final d in doctors) {
+      final number = schedule.terms.numberFor(d.id) ?? d.targetShifts;
+      final mine = worked[d.id] ?? 0;
+      if (number <= 0) continue;
+      if (mine < number) {
+        under.add('${displayName(d.name)} $mine/$number');
+      } else if (mine > number) {
+        over.add('${displayName(d.name)} $mine/$number');
+      } else {
+        exact.add(displayName(d.name));
+      }
+    }
+    final shortByCode = [
+      for (final code in core.codes)
+        if (core.daysShortOf(code) > 0) '$code ${core.daysShortOf(code)}'
+    ].join(', ');
+    final rule = l
+        .t('rotaCoreRule')
+        .replaceAll('{codes}', core.codes.join(' · '));
+    final filledLine = l
+        .t('rotaCoreFilledLine')
+        .replaceAll('{filled}', '${core.filled}')
+        .replaceAll('{needed}', '${core.needed}');
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(l.t('rotaThisMonth'),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontSize: 11,
+                          letterSpacing: 1,
+                          fontWeight: FontWeight.w700,
+                          color: p.muted)),
+                ),
+                Flexible(
+                  child: Text(rule,
+                      textAlign: TextAlign.right,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: p.muted)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _big(context, '${core.daysShort}', l.t('rotaDaysShort'),
+                core.daysShort > 0 ? p.warning : p.text),
+            const SizedBox(height: 4),
+            Text(
+                shortByCode.isEmpty
+                    ? filledLine
+                    : '$filledLine · ${l.t('rotaShortOn').replaceAll('{detail}', shortByCode)}',
+                style:
+                    Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted)),
+            Divider(height: 24, color: p.border),
+            _big(context, '${under.length}', l.t('rotaDoctorsUnder'),
+                under.isEmpty ? p.text : p.warning),
+            const SizedBox(height: 4),
+            Text(
+                [
+                  if (under.isNotEmpty) under.join(' · '),
+                  if (over.isEmpty)
+                    l.t('rotaNoneOver')
+                  else
+                    over.join(' · '),
+                ].join(' · '),
+                style:
+                    Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted)),
+            Divider(height: 24, color: p.border),
+            _big(context, '${exact.length}', l.t('rotaDoctorsAt'), p.text),
+            const SizedBox(height: 4),
+            Text(l.t('rotaEachAt'),
+                style:
+                    Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted)),
+            // v1.12 (main, 22 Dec 21:41): THE PULL-UP SENTENCE IS OUT until there
+            // is a capacity sheet behind it. It told the head to pull up a thing
+            // that has no screen, and a gesture opening nothing would be the same
+            // fault with a handler. The sheet is a new surface - a plan item, not
+            // a defect - and the sentence returns with it.
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _big(BuildContext context, String number, String label, Color colour) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(number,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontSize: 28, fontWeight: FontWeight.w700, color: colour)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(label,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.w700)),
+        ),
+      ],
+    );
+  }
+}
+
+/// The week's card: the same count as the month's, over the seven days in hand.
+class WeekSummaryCard extends StatelessWidget {
+  final CoreCoverage core;
+  const WeekSummaryCard({super.key, required this.core});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L10n.of(context);
+    final p = paletteOf(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${core.filled}',
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineSmall
+                            ?.copyWith(fontSize: 28, fontWeight: FontWeight.w700)),
+                    Text(l.t('rotaWeekFilled'),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w700)),
+                    Text(
+                        l
+                            .t('rotaWeekFilledOf')
+                            .replaceAll('{needed}', '${core.needed}'),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: p.muted)),
+                  ],
+                ),
+              ),
+              Container(width: 1, color: p.border, margin: const EdgeInsets.symmetric(horizontal: 14)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${core.daysShort}',
+                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w700,
+                            color: core.daysShort > 0 ? p.warning : p.text)),
+                    Text(l.t('rotaWeekShort'),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w700)),
+                    Text(
+                        l
+                            .t('rotaWeekShortOf')
+                            .replaceAll('{days}', '${core.days.length}'),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: p.muted)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

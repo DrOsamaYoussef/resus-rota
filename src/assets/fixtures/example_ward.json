@@ -1,0 +1,88 @@
+{
+  "id": "example-ward",
+  "name": "Medical Ward",
+  "hospital": "Example Hospital",
+  "weekendDays": [],
+  "coverage": {
+    "1": [
+      "A"
+    ],
+    "2": [
+      "A"
+    ],
+    "3": [
+      "A"
+    ],
+    "4": [
+      "A"
+    ],
+    "5": [
+      "A"
+    ],
+    "6": [
+      "A"
+    ],
+    "7": [
+      "A"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Day",
+      "start": "08:00",
+      "end": "20:00"
+    },
+    {
+      "code": "B",
+      "label": "Night",
+      "start": "20:00",
+      "end": "08:00"
+    },
+    {
+      "code": "C",
+      "label": "Late",
+      "start": "14:00",
+      "end": "22:00"
+    }
+  ],
+  "rules": {
+    "maxConsecutiveShifts": 5,
+    "maxConsecutiveNights": 3,
+    "minRestHours": 11,
+    "noBackwardShiftWithoutDayOff": true,
+    "targetTolerance": 0,
+    "blockTarget": 3,
+    "nightStart": "20:00",
+    "nightEnd": "08:00",
+    "lookBackDays": 5
+  },
+  "doctors": [
+    {
+      "id": "w1",
+      "name": "Dr. Maya Rahal",
+      "targetShifts": 8,
+      "role": "Consultant"
+    },
+    {
+      "id": "w2",
+      "name": "Dr. Tarek Nassif",
+      "targetShifts": 8,
+      "role": "Specialist"
+    },
+    {
+      "id": "w3",
+      "name": "Dr. Huda Kamal",
+      "targetShifts": 7,
+      "role": "Registrar"
+    },
+    {
+      "id": "w4",
+      "name": "Dr. Fadi Qasim",
+      "targetShifts": 7,
+      "role": "Resident"
+    }
+  ],
+  "headName": "Dr. Salma Al-Rashid",
+  "headTitle": "Head of Department"
+}

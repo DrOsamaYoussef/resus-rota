@@ -1,0 +1,573 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../model/model.dart';
+import 'generator.dart';
+import 'ledger.dart';
+
+/// Where a month comes from. The screens ask this, not a particular engine, so
+/// the engine can be replaced without touching them.
+abstract class MonthEngine {
+  String get name;
+
+  Future<MonthSchedule> generate(DepartmentConfig config, int year, int month,
+      {int seed = 0,
+      MonthSchedule? existing,
+      YearLedger? ledger,
+      DateTime? frozenUntil});
+}
+
+/// The offline fallback. It is a scaffold: it fills the grid greedily and
+/// repairs it, and its months are marked provisional so nobody mistakes one for
+/// the department's record.
+class LocalGreedyEngine implements MonthEngine {
+  const LocalGreedyEngine();
+
+  @override
+  String get name => solverVersion;
+
+  @override
+  Future<MonthSchedule> generate(DepartmentConfig config, int year, int month,
+      {int seed = 0,
+      MonthSchedule? existing,
+      YearLedger? ledger,
+      DateTime? frozenUntil}) async {
+    final effective = seed == 0 ? year * 100 + month : seed;
+    return RosterEngine(config,
+            seed: effective,
+            existing: existing,
+            frozenUntil: frozenUntil,
+            // Plan item 4: the fairness stages read the year's ledger when the
+            // department has one, and the month alone when it does not.
+            ledger: ledger)
+        .generate(year, month);
+  }
+}
+
+/// The real engine: CP-SAT on the server, pinned and seeded. It returns the
+/// month in the app's own shape, so a month it makes is not provisional.
+///
+/// A solve is a job, not one long request: the client hands the month in, gets
+/// an id back, and collects the answer when it is ready. A proxied zone cuts a
+/// request at 125 seconds and a hard month can take minutes, so the shape of
+/// the call is the difference between "slow" and "broken".
+class RemoteEngine implements MonthEngine {
+  final Uri endpoint;
+  final Duration timeout;
+
+  /// How often the client asks whether the solve is finished.
+  final Duration pollInterval;
+  final http.Client _client;
+
+  /// Told the elapsed time on each poll, so a screen can say it is working.
+  final void Function(Duration elapsed)? onProgress;
+
+  RemoteEngine(this.endpoint,
+      {this.timeout = const Duration(minutes: 10),
+      this.pollInterval = const Duration(milliseconds: 700),
+      this.onProgress,
+      http.Client? client})
+      : _client = client ?? http.Client();
+
+  @override
+  String get name => 'server';
+
+  /// The service's base address, with the job API's own path on the end. The
+  /// owner hands in the base (`https://host`), and an address that already
+  /// names /solve - as the deploy note first wrote it - still resolves here.
+  Uri get _solveUri {
+    final base = endpoint.toString().replaceAll(RegExp(r'/+$'), '');
+    return Uri.parse(base.endsWith('/solve') ? base : '$base/solve');
+  }
+
+  /// The job lives beside the solve address: /solve/<id>.
+  Uri _jobUri(String id) => Uri.parse('${_solveUri.toString()}/$id');
+
+  @override
+  Future<MonthSchedule> generate(DepartmentConfig config, int year, int month,
+      {int seed = 0,
+      MonthSchedule? existing,
+      YearLedger? ledger,
+      DateTime? frozenUntil}) async {
+    final effective = seed == 0 ? year * 100 + month : seed;
+    final carried = ledger == null
+        ? null
+        : {
+            for (final doctor in config.doctors)
+              doctor.id: ledger.of(doctor.id).nights,
+          };
+    // A fixed shift is a real thing a head sets: this doctor always takes the
+    // first Friday, and the days already worked are fixed by rule 27. The
+    // engine honours both as hard constraints under `fixedAssignments`, so one
+    // department produces one month whichever engine ran.
+    final fixed = <String, Map<String, String>>{};
+    void pin(String date, String code, String doctorId) {
+      fixed['$date|$code|$doctorId'] = {
+        'date': date,
+        'code': code,
+        'doctorId': doctorId,
+      };
+    }
+
+    for (final doctor in config.doctors) {
+      for (final p in doctor.pins) {
+        final parsed = DateTime.tryParse(p.date);
+        if (parsed == null || parsed.year != year || parsed.month != month) {
+          continue;
+        }
+        pin(dateKey(parsed), p.code, doctor.id);
+      }
+    }
+    if (existing != null && frozenUntil != null) {
+      final stop = DateTime(frozenUntil.year, frozenUntil.month, frozenUntil.day);
+      for (final entry in existing.days.entries) {
+        final parsed = DateTime.tryParse(entry.key);
+        if (parsed == null || !parsed.isBefore(stop)) continue;
+        for (final slot in entry.value) {
+          final id = slot.doctorId;
+          if (id == null) continue;
+          pin(entry.key, slot.code, id);
+        }
+      }
+    }
+
+    String describeFixed() {
+      if (fixed.isEmpty) return '';
+      final first = fixed.values.first;
+      final name = config.doctorById(first['doctorId'] ?? '')?.name ??
+          first['doctorId'] ??
+          '';
+      return '${first['date']} · ${first['code']} · $name';
+    }
+
+    // Rule 33 as the department amended it: the flag on each code and the
+    // ranked list of shift-and-day pairs travel to the engine as one object,
+    // in the engine's own shape - distributable, order, weekday 1 = Monday to
+    // 7 = Sunday. The app reshapes nothing.
+    final distributable = [
+      for (final c in config.shiftCodes)
+        if (c.distributable) c.code,
+    ];
+    final order = [
+      for (final row in config.rules.surplusOrder)
+        {'code': row.code, 'weekday': row.weekday},
+    ];
+    final surplus = (distributable.isEmpty && order.isEmpty)
+        ? null
+        : {'distributable': distributable, 'order': order};
+
+    // Rule 26, in his own shape: the card's DAYS win when they are set, and the
+    // per-doctor availability applies only when the card names no days - "unless
+    // the days there are already set". The two are alternatives, so when days is
+    // non-empty perDoctor is not sent at all: sending both would invite a merge
+    // the rule does not describe. The acceptance percentage travels unread - the
+    // rules file says what it is a percentage of is not established, so neither
+    // side decides its base.
+    // Rule 35: the engine adds that overtime to a short month, so the ceiling
+    // rises to meet the requirement while the requirement itself stays put.
+    final overtimeDays = config.rules.overtimeDays;
+    final overtimePerDoctor = <String, int>{
+      for (final d in config.doctors)
+        if (d.overtimeShifts > 0) d.id: d.overtimeShifts,
+    };
+    final overtime = (overtimeDays.isEmpty &&
+            overtimePerDoctor.isEmpty &&
+            config.rules.overtimeAcceptPercent == null)
+        ? null
+        : {
+            if (overtimeDays.isNotEmpty)
+              'days': overtimeDays
+            else
+              'perDoctor': overtimePerDoctor,
+            if (config.rules.overtimeAcceptPercent != null)
+              'acceptPercent': config.rules.overtimeAcceptPercent,
+          };
+
+    final started = DateTime.now();
+    var resubmits = 0;
+    Future<http.Response> postSolve() => _client
+        .post(_solveUri,
+            headers: const {'content-type': 'application/json'},
+            body: jsonEncode({
+              // Item 9: the numbers the solver is asked to hold the month to
+              // are THIS month's, not the department's. A doctor whose contract
+              // covers part of the month works the part, so his target is his
+              // own number over the days he is here (his rule, 22 December
+              // 2026 00:55:41). This path was un-pro-rated: it posted the flat
+              // numbers, so the same department got one number from the server
+              // and another from the offline fallback.
+              //
+              // Nothing in the solver model changes. It takes the number as
+              // data and holds the month to it (`rota_model.js`: sum(terms) +
+              // short - over == target), and rule 4 puts the numbers that
+              // decide where a shift lands in the panel rather than in the
+              // code. The app is the side that knows which month it is and who
+              // has a contract.
+              'config': config
+                  .copyWith(doctors: [
+                    for (final d in config.doctors)
+                      d.copyWith(
+                        targetShifts: d.targetFor(year, month,
+                            prorate: config.prorateTarget),
+                      ),
+                  ])
+                  .toJson(),
+              'year': year,
+              'month': month,
+              'seed': effective,
+              if (carried != null) 'carriedNights': carried,
+              if (fixed.isNotEmpty)
+                'fixedAssignments': fixed.values.toList(),
+              if (surplus != null) 'surplus': surplus,
+              if (overtime != null) 'overtime': overtime,
+            }))
+        .timeout(const Duration(seconds: 30));
+
+    var accepted = await postSolve();
+    // A host that is not ready says so: 503 with the engine's own
+    // {"status":"waking"} and the interval to wait. That is the engine asking
+    // to be asked again, not a failure - treating it as one dropped a cold
+    // department onto the offline scaffold and saved a provisional month where
+    // a real one was seconds away.
+    var waking = 0;
+    while (accepted.statusCode == 503 && waking < 5) {
+      waking++;
+      await Future<void>.delayed(
+          _retryAfter(accepted) ?? const Duration(seconds: 5));
+      accepted = await postSolve();
+    }
+    if (accepted.statusCode == 400) {
+      final why = accepted.body.length > 400
+          ? accepted.body.substring(0, 400)
+          : accepted.body;
+      // A 400 is the engine answering and refusing this request, not a host
+      // that could not be reached: the route ends here and the head reads the
+      // engine's own sentence. The fixed shift is named only when the request
+      // carried one. With none, the old text claimed a fixed shift that did not
+      // exist, and building that sentence threw on the empty map - so the
+      // engine's reason was lost and the month was quietly built offline.
+      throw EngineRefused(fixed.isEmpty
+          ? why
+          : 'a fixed shift cannot hold: ${describeFixed()} ($why)');
+    }
+    if (accepted.statusCode != 200 && accepted.statusCode != 202) {
+      throw EngineUnavailable('server said ${accepted.statusCode}');
+    }
+    var handedIn = jsonDecode(accepted.body) as Map<String, dynamic>;
+    var jobId = handedIn['jobId'] as String?;
+    if (jobId == null) {
+      // A server that answers the solve in one request is still accepted.
+      return scheduleFromServer(config, year, month, handedIn);
+    }
+    while (DateTime.now().difference(started) < timeout) {
+      await Future<void>.delayed(pollInterval);
+      onProgress?.call(DateTime.now().difference(started));
+      final http.Response poll;
+      try {
+        poll = await _client
+            .get(_jobUri(jobId!))
+            .timeout(const Duration(seconds: 30));
+      } on Object {
+        // A dropped poll is not a failed solve: ask again until the deadline.
+        continue;
+      }
+      if (poll.statusCode == 404) {
+        // The container keeps jobs in memory for ten minutes and a restart
+        // drops them: hand the same month in again, once, rather than calling
+        // a lost job a failed solve.
+        if (resubmits >= 1) {
+          throw const EngineUnavailable('the server lost the job twice');
+        }
+        resubmits++;
+        accepted = await _client
+            .post(_solveUri,
+                headers: const {'content-type': 'application/json'},
+                body: jsonEncode({
+                  'config': config.toJson(),
+                  'year': year,
+                  'month': month,
+                  'seed': effective,
+                  if (carried != null) 'carriedNights': carried,
+                  if (fixed.isNotEmpty)
+                    'fixedAssignments': fixed.values.toList(),
+                  if (surplus != null) 'surplus': surplus,
+                  if (overtime != null) 'overtime': overtime,
+                }))
+            .timeout(const Duration(seconds: 30));
+        if (accepted.statusCode != 200 && accepted.statusCode != 202) {
+          throw EngineUnavailable('server said ${accepted.statusCode} on resubmit');
+        }
+        handedIn = jsonDecode(accepted.body) as Map<String, dynamic>;
+        jobId = handedIn['jobId'] as String?;
+        if (jobId == null) {
+          return scheduleFromServer(config, year, month, handedIn);
+        }
+        continue;
+      }
+      if (poll.statusCode != 200) continue;
+      final body = jsonDecode(poll.body) as Map<String, dynamic>;
+      final status = body['status'];
+      if (status == 'running') continue;
+      if (status == 'error') {
+        final why = body['error'] ?? 'the solve failed';
+        throw EngineUnavailable(fixed.isEmpty
+            ? '$why'
+            : '$why · a fixed shift was set at ${describeFixed()}');
+      }
+      final result = body['result'];
+      if (result is! Map) {
+        throw const EngineUnavailable('the server sent no month');
+      }
+      return scheduleFromServer(
+          config, year, month, result.cast<String, dynamic>());
+    }
+    throw const EngineUnavailable('the solve did not finish in time');
+  }
+}
+
+/// How long the engine asked to be left alone, from its Retry-After header or
+/// its own {"retryAfterSeconds": n} body. Null when it said neither, and the
+/// caller waits its own default.
+Duration? _retryAfter(http.Response response) {
+  final header = response.headers['retry-after'];
+  final seconds = header == null ? null : int.tryParse(header.trim());
+  if (seconds != null && seconds >= 0) return Duration(seconds: seconds);
+  try {
+    final body = jsonDecode(response.body);
+    if (body is Map) {
+      final n = body['retryAfterSeconds'];
+      if (n is num && n >= 0) return Duration(seconds: n.round());
+    }
+  } on Object {
+    // a body that is not json says nothing about when to come back
+  }
+  return null;
+}
+
+/// Thrown when the server cannot be reached or refuses. The caller falls back to
+/// the provisional engine and says so, rather than failing the department.
+class EngineUnavailable implements Exception {
+  final String message;
+  const EngineUnavailable(this.message);
+  @override
+  String toString() => message;
+}
+
+/// The engine answered and refused this request: the month contradicts itself,
+/// so no other engine is asked to invent one. Carries the engine's own words,
+/// which are what the head is shown.
+class EngineRefused implements Exception {
+  final String message;
+  const EngineRefused(this.message);
+  @override
+  String toString() => message;
+}
+
+/// Builds the app's month from the server's answer: the assignments, the solver
+/// version, the status and the seed travel with it.
+MonthSchedule scheduleFromServer(
+    DepartmentConfig config, int year, int month, Map<String, dynamic> body) {
+  final assignments =
+      (body['assignments'] as List? ?? const []).cast<Map<String, dynamic>>();
+  final days = <String, List<Slot>>{};
+  final n = DateTime(year, month + 1, 0).day;
+  for (var d = 1; d <= n; d++) {
+    final key = dateKey(DateTime(year, month, d));
+    final posts = config.postsFor(DateTime(year, month, d));
+    days[key] = [for (final code in posts) Slot(code: code)];
+  }
+  for (final a in assignments) {
+    final key = a['date'] as String;
+    final code = a['code'] as String;
+    final doctorId = a['doctorId'] as String?;
+    final slots = days[key];
+    if (slots == null) continue;
+    var placed = false;
+    for (final s in slots) {
+      if (s.code == code && s.doctorId == null) {
+        s.doctorId = doctorId;
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) slots.add(Slot(code: code, doctorId: doctorId));
+  }
+  final counts = <String, int>{};
+  for (final d in config.doctors) {
+    counts[d.id] = 0;
+  }
+  var filled = 0;
+  var required = 0;
+  for (final slots in days.values) {
+    for (final s in slots) {
+      required++;
+      if (s.doctorId != null) {
+        filled++;
+        counts[s.doctorId!] = (counts[s.doctorId!] ?? 0) + 1;
+      }
+    }
+  }
+  // Item 9: the numbers this month was solved to are the month's, not the
+  // department's - a doctor whose contract covers part of it is asked for the
+  // part. The server is handed the same numbers by the request; this is the
+  // local reading of the month it sent back.
+  final targets = {
+    for (final d in config.doctors)
+      d.id: d.targetFor(year, month, prorate: config.prorateTarget)
+  };
+  final capacity = config.doctors.fold<int>(0,
+      (s, d) => s + d.targetFor(year, month, prorate: config.prorateTarget));
+  final ruleCover = coverageRequirement(config, year, month);
+  // The engine reports where the surplus went and how evenly; when it does, its
+  // numbers are the record, because it placed the posts.
+  final engineSurplus = body['surplusPerDay'];
+  var placedSurplus = required > ruleCover ? required - ruleCover : 0;
+  if (engineSurplus is Map) {
+    var total = 0;
+    for (final v in engineSurplus.values) {
+      if (v is num) total += v.toInt();
+    }
+    placedSurplus = total;
+  }
+  final unplacedSurplus = (body['surplusUnplaced'] as num?)?.toInt() ?? 0;
+  // Rev d: what each row of the order placed, and what the fallback placed.
+  // The engine's numbers are the record; nothing here is recomputed from the
+  // grid, because two calculations that disagree are worse than one missing.
+  final rowPlaced = <int>[];
+  final rawRows = body['surplusOrder'];
+  if (rawRows is List) {
+    for (final row in rawRows) {
+      if (row is Map) {
+        final n = row['placed'] ?? row['count'] ?? row['posts'] ?? 0;
+        rowPlaced.add(n is num ? n.toInt() : 0);
+      }
+    }
+  }
+  final fallbackPlaced = (body['surplusFallback'] as num?)?.toInt() ?? 0;
+  // Rules 26 and 35: what the engine did with the overtime card. Its numbers
+  // are the record - the app does not recount the placements from the grid,
+  // because two calculations that disagree are worse than one missing.
+  final overtimeBlock = body['overtime'];
+  var overtimePlaced = 0;
+  var overtimeGap = 0;
+  var overtimeUnfilled = 0;
+  final overtimeRefusals = <String>[];
+  if (overtimeBlock is Map) {
+    final placed = overtimeBlock['placed'];
+    if (placed is List) {
+      overtimePlaced = placed.length;
+    } else if (placed is num) {
+      overtimePlaced = placed.toInt();
+    }
+    overtimeGap = (overtimeBlock['gap'] as num?)?.toInt() ?? 0;
+    overtimeUnfilled = (overtimeBlock['unfilled'] as num?)?.toInt() ?? 0;
+    final refused = overtimeBlock['refused'];
+    if (refused is List) {
+      for (final r in refused) {
+        if (r is! Map) continue;
+        final id = r['doctorId'] as String?;
+        final name = config.doctorById(id ?? '')?.name ?? (id ?? '');
+        final reason = (r['reason'] ?? r['why'] ?? 'no reason given').toString();
+        overtimeRefusals.add('$name: $reason');
+      }
+    }
+  }
+  // HIS LOUDEST COMPLAINT, CHECKED RATHER THAN TRUSTED: a number he set must not
+  // come back as a different number. The engine's numbers are the record for
+  // what it placed, but the app does not accept them silently when they exceed
+  // the doctors' own numbers - a month that over-assigns says so instead of
+  // looking finished. This is a report, never a correction: nothing is trimmed.
+  final overTargets = <String>[];
+  for (final doctor in config.doctors) {
+    final got = counts[doctor.id] ?? 0;
+    // Against the month's number, the same one the month was solved to: a
+    // joiner measured against the flat number is reported over his number for
+    // doing the part he was asked for.
+    final number = targets[doctor.id] ?? doctor.targetShifts;
+    if (got > number) {
+      overTargets.add('${doctor.name}: $got against $number');
+    }
+  }
+  final engineOver = body['over'];
+  var overPosts = 0;
+  if (engineOver is Map) {
+    for (final v in engineOver.values) {
+      if (v is num) overPosts += v.toInt();
+    }
+  } else if (engineOver is num) {
+    overPosts = engineOver.toInt();
+  }
+  final notes = <ReportNote>[];
+  for (final line in overTargets) {
+    notes.add(ReportNote('overTarget', {'detail': line}));
+  }
+  if (overPosts > 0) {
+    notes.add(ReportNote('overPosts', {'value': overPosts}));
+  }
+  // Rule 26's first clause: the warning states how many shifts are missing, and
+  // the number is the engine's, not a recount of the grid.
+  if (overtimeGap > 0) {
+    notes.add(ReportNote('overtimeGap', {'value': overtimeGap}));
+  }
+  if (overtimePlaced > 0) {
+    notes.add(ReportNote('overtimePlaced', {'value': overtimePlaced}));
+  }
+  // Rule 32: what no card could cover is reported and left empty, never taken
+  // out of the requirement.
+  if (overtimeUnfilled > 0) {
+    notes.add(ReportNote('overtimeUnfilled', {'value': overtimeUnfilled}));
+  }
+  // Rule 26: a doctor who cannot take one is refused with the reason, not
+  // silently skipped - so every refusal the engine reports becomes a note.
+  for (final refusal in overtimeRefusals) {
+    notes.add(ReportNote('overtimeRefused', {'detail': refusal}));
+  }
+  final gap = body['surplusFairnessGap'];
+  if (gap is Map) {
+    final days = (gap['days'] as num?)?.toInt() ?? 0;
+    final shifts = (gap['shifts'] as num?)?.toInt() ?? 0;
+    if (days > 1 || shifts > 1) {
+      notes.add(ReportNote('surplusFairness', {'days': days, 'shifts': shifts}));
+    }
+  }
+  if (unplacedSurplus > 0) {
+    notes.add(ReportNote('shortOfNumbers', {'value': unplacedSurplus}));
+  }
+  return MonthSchedule(
+    year: year,
+    month: month,
+    days: days,
+    report: GenerationReport(
+      required: required,
+      filled: filled,
+      perDoctor: counts,
+      targets: targets,
+      capacity: capacity,
+      baseRequirement: ruleCover,
+      requirement: ruleCover,
+      notes: notes,
+      surplusPlaced: placedSurplus,
+      surplus: capacity > ruleCover ? capacity - ruleCover : 0,
+      surplusUnplaced: unplacedSurplus,
+      surplusRowPlaced: rowPlaced,
+      surplusFallback: fallbackPlaced,
+      shortfall: ruleCover > capacity ? ruleCover - capacity : 0,
+    ),
+    seed: (body['seed'] as num?)?.toInt() ?? 0,
+    solverVersion: (body['solverVersion'] as String?) ?? 'server',
+    provisional: false,
+    // Rules 18, 8 and 66 travel with a server-built month exactly as they do
+    // with a local one: the numbers it was given, the settings it was solved
+    // against, and the version those settings were.
+    terms: MonthTerms(
+      numbers: {
+        for (final d in config.doctors)
+          d.id: d.targetFor(year, month, prorate: config.prorateTarget)
+      },
+      settings: config.toJson(),
+      settingsVersion: config.settingsVersion,
+      takenAt: DateTime.now().toIso8601String(),
+    ),
+  );
+}
