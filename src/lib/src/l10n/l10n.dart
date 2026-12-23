@@ -616,13 +616,6 @@ const Map<String, String> _en = {
   // The Month tab's two empty states, his design of 21 December and the build
   // lane's keys: one sentence per reason, so the screen shows a key and never
   // composes a sentence of its own.
-  'monthNotGenerated': '{month} has not been generated yet.',
-  'generateAction': 'Generate',
-  'generateBlockedNoDepartment': '{month} cannot be generated yet: no department is set up.',
-  'generateBlockedNoDoctors': '{month} cannot be generated yet: the department has no doctors.',
-  'generateBlockedNoCover': '{month} cannot be generated yet: no cover is set.',
-  'generateDone': 'The month is built.',
-  'openSettings': 'Open settings',
   'missingForGeneration': 'The department is missing',
   'notFeasible': 'This month cannot be fully covered',
   'generateAnyway': 'Generate anyway',
@@ -1255,13 +1248,6 @@ const Map<String, String> _ar = {
   'lockedMonth': 'مقفول: أعد الشهر إلى مسودة للتعديل',
   'paperSize': 'حجم الورق',
   'cannotGenerate': 'لا يمكن توليد الشهر بعد',
-  'monthNotGenerated': '{month} لم يُولَّد بعد.',
-  'generateAction': 'توليد',
-  'generateBlockedNoDepartment': '{month} لا يمكن توليده بعد: لا يوجد قسم مُعدّ.',
-  'generateBlockedNoDoctors': '{month} لا يمكن توليده بعد: القسم ليس فيه أطباء.',
-  'generateBlockedNoCover': '{month} لا يمكن توليده بعد: لم تُحدَّد تغطية.',
-  'generateDone': 'تم توليد الشهر.',
-  'openSettings': 'افتح الإعدادات',
   'missingForGeneration': 'ناقص في القسم',
   'notFeasible': 'لن تُغطى كل الشيفتات في هذا الشهر',
   'generateAnyway': 'ولّد على أي حال',
