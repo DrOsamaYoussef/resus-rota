@@ -59,6 +59,12 @@ jobs:
           # tail print can run. +e here so every command's exit code is captured
           # and printed, and the step then exits with the real one.
           set +e
+          # The step's own log is an artifact, not a hope: the Actions log
+          # viewer renders lines lazily, so a failing Gradle step showed the
+          # step list and nothing else, and the one line that names the
+          # problem was unreachable. Everything this step writes is collected
+          # into /tmp/gradle.log on exit and uploaded below.
+          trap 'cat /tmp/gradle-help.log /tmp/gradle-tasks.log /tmp/gradle-aar.log /tmp/gradle-deps.txt 2>/dev/null > /tmp/gradle.log' EXIT
           flutter build apk --release --config-only
           cd android
           # A Gradle distribution download can die without ever printing why:
@@ -87,6 +93,16 @@ jobs:
             tail -30 /tmp/gradle-deps.txt
             exit $code
           fi
+
+      - name: Upload the Gradle log
+        # Runs even when the check above failed, which is the only case that
+        # matters: the artifact is how the failure text becomes readable.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-log
+          path: /tmp/gradle.log
+          if-no-files-found: warn
 
       - name: Analyze (reporting only, never fails the run)
         working-directory: src
