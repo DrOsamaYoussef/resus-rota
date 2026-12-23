@@ -84,6 +84,53 @@ class _HomeShellState extends State<HomeShell> {
 
   String _label(L10n l) => '${l.month(month)} $year';
 
+  /// Why this month cannot be built, as the key the screen shows, or null when
+  /// it can. Three facts and no others, each named: no department at all, no
+  /// doctors, no cover.
+  ///
+  /// The cover question goes through the department's own `postsInMonth`, which
+  /// reads both the weekday default and a single day's own entry (rule 21), so
+  /// a department whose cover is all per-day is not refused for having an empty
+  /// weekday map. That is the same call `canBuild` makes below; this is the
+  /// narrower question the Month tab asks, because the design names these
+  /// reasons and the tab has to say which one it is.
+  String? _blockerFor(DepartmentConfig? config) {
+    if (config == null) return 'generateBlockedNoDepartment';
+    if (config.doctors.isEmpty) return 'generateBlockedNoDoctors';
+    if (config.postsInMonth(year, month) <= 0) return 'generateBlockedNoCover';
+    return null;
+  }
+
+  /// Builds the month through the store, which owns the path, and says what it
+  /// answered. No exception reaches the screen: the store answers with a key -
+  /// blocked, or failed - and this reads it. The month itself arrives by the
+  /// store's own notification, so nothing here puts it on the screen.
+  Future<void> _generate() async {
+    final store = AppScope.of(context);
+    final l = L10n.of(context);
+    final result = await store.generateMonth(year: year, month: month);
+    if (!mounted) return;
+    final blocked = result.blockedKey;
+    if (blocked != null) {
+      _say(l.t(blocked));
+      return;
+    }
+    final error = result.errorKey;
+    if (error != null) {
+      final reason = l.t(error);
+      // A key the table does not carry comes back as itself; then the sentence
+      // says only that it failed, rather than printing a key at a doctor.
+      _say(reason == error
+          ? l.t('generateFailed')
+          : l.t('generateFailed').replaceAll('{reason}', reason));
+      return;
+    }
+    _say(l.t('generateDone'));
+  }
+
+  void _say(String text) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(text)));
+
   /// The month in hand, but only when it is approved: Rota reads a record, not
   /// a draft.
   MonthSchedule? _approvedMonth(AppStore store) {
@@ -157,8 +204,17 @@ class _HomeShellState extends State<HomeShell> {
                 label: _label(l),
                 onShiftMonth: _shiftMonth),
             _CheckTab(config: config, schedule: schedule, label: _label(l)),
-            _MonthTab(config: config, schedule: schedule, label: _label(l),
-                onShiftMonth: _shiftMonth),
+            _MonthTab(
+                config: config,
+                schedule: schedule,
+                label: _label(l),
+                onShiftMonth: _shiftMonth,
+                blocker: _blockerFor(config),
+                onGenerate: _generate,
+                // The department's own room: the blocked sentence names what
+                // the department has not answered, so the door beside it goes
+                // there and not to the app's settings.
+                onOpenSettings: () => setState(() => _tab = 5)),
             _ExportTab(config: config, schedule: schedule, label: _label(l)),
             // The department's own room, as a destination of its own. His
             // later word overrides the earlier bar: department settings is a
@@ -377,8 +433,21 @@ class _MonthTab extends StatelessWidget {
   final MonthSchedule? schedule;
   final String label;
   final void Function(int) onShiftMonth;
+
+  /// Why the month cannot be built, as a string key, or null when it can. The
+  /// shell decides it, because the shell is what holds the month under the bar.
+  final String? blocker;
+
+  /// The build itself. It goes through the store, which owns the path and the
+  /// engine behind it; this screen only presses it and reads the answer.
+  final Future<void> Function()? onGenerate;
+
+  /// The blocked state's one door: the department's own room.
+  final VoidCallback? onOpenSettings;
+
   const _MonthTab({required this.config, required this.schedule,
-      required this.label, required this.onShiftMonth});
+      required this.label, required this.onShiftMonth, this.blocker,
+      this.onGenerate, this.onOpenSettings});
 
   @override
   Widget build(BuildContext context) {
@@ -387,11 +456,11 @@ class _MonthTab extends StatelessWidget {
     if (schedule == null) {
       return _TabBody(children: [
         _MonthBar(label: label, onShiftMonth: onShiftMonth),
-        const SizedBox(height: 10),
-        SectionCard(
-          title: l.t('month'),
-          child: Text(l.t('notGenerated'),
-              style: Theme.of(context).textTheme.bodyMedium),
+        _MonthEmpty(
+          label: label,
+          blocker: blocker,
+          onGenerate: onGenerate,
+          onOpenSettings: onOpenSettings,
         ),
       ]);
     }
@@ -446,6 +515,85 @@ class _MonthTab extends StatelessWidget {
   }
 }
 
+/// The Month tab with no month in it, as he designed it on 21 December: one
+/// sentence in the middle of the screen, and one action under it.
+///
+/// Two states, and the difference is the blocker. Ready: the sentence says the
+/// month has not been generated yet and the action is Generate. Blocked: the
+/// sentence names the one thing the department has not answered, and the action
+/// is the door to the department's room instead. A Generate button on a
+/// department with no doctors is a button that cannot work, which is what the
+/// screen showed him before this.
+class _MonthEmpty extends StatelessWidget {
+  final String label;
+  final String? blocker;
+  final Future<void> Function()? onGenerate;
+  final VoidCallback? onOpenSettings;
+
+  const _MonthEmpty({required this.label, this.blocker, this.onGenerate,
+      this.onOpenSettings});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L10n.of(context);
+    final p = paletteOf(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final key = blocker ?? 'monthNotGenerated';
+    final sentence = l.t(key).replaceAll('{month}', label);
+    final canGenerate = blocker == null && onGenerate != null;
+
+    return SizedBox(
+      // The sentence sits in the middle of what is left of the screen, the way
+      // the design draws it, and the column still scrolls if the text wraps to
+      // four lines at a narrow width.
+      height: MediaQuery.sizeOf(context).height * 0.55,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28),
+              child: Text(
+                sentence,
+                textAlign: TextAlign.center,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyLarge
+                    ?.copyWith(color: p.muted, height: 1.5),
+              ),
+            ),
+            const SizedBox(height: 26),
+            if (canGenerate)
+              FilledButton(
+                onPressed: () => onGenerate!(),
+                style: FilledButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 34, vertical: 16),
+                ),
+                child: Text(l.t('generateAction')),
+              )
+            else if (blocker != null)
+              TextButton(
+                onPressed: onOpenSettings,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(l.t('openSettings')),
+                    const SizedBox(width: 4),
+                    // A direction glyph is drawn, never mirrored: it points the
+                    // way the reader reads, in either language.
+                    Icon(rtl ? Icons.chevron_left : Icons.chevron_right,
+                        size: 18),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The export: what the month can be handed out as, and whether it may.
 class _ExportTab extends StatelessWidget {
   final DepartmentConfig? config;
@@ -495,3 +643,4 @@ class _ExportTab extends StatelessWidget {
     ]);
   }
 }
+
