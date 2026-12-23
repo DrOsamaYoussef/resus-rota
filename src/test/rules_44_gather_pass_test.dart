@@ -158,9 +158,25 @@ void main() {
     // remaining candidate or accepted one that left him alternating. The tally
     // says which condition refused each candidate; the analysis says which
     // doctor is still at two. Both are printed, neither is asserted.
+    // `accepted` and `blockAccepted` on the same line are two different move
+    // classes and are not meant to add up: `accepted` counts the single-swap
+    // pass, `blockAccepted` counts the block exchange. A month with
+    // accepted=4 blockAccepted=0 has had four swaps land and no block land,
+    // which is not a contradiction and is not a total.
     // ignore: avoid_print
     print('RULE 44 GATHER: '
         '${GenerationReport.gatherTraceKeys.map((k) => '$k=${schedule.report.gatherTrace[k] ?? 0}').join(' ')}');
+    // The same tally, keyed by the doctor whose move it was. A count by clause
+    // alone says how many were refused and not by whom, which is a number that
+    // answers a different question than the one it gets quoted for - and the
+    // clause a doctor was refused by is the whole diagnosis.
+    final byDoctor = schedule.report.gatherTrace.entries
+        .where((e) => !GenerationReport.gatherTraceKeys.contains(e.key))
+        .toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    // ignore: avoid_print
+    print('RULE 44 GATHER BY DOCTOR: '
+        '${byDoctor.map((e) => '${e.key}=${e.value}').join(' ')}');
     // ignore: avoid_print
     print('RULE 44 ANALYSIS: '
         '${schedule.report.analysis.entries.map((e) => '${e.key}=${e.value.familySwitches}').join(' ')}');
@@ -171,7 +187,19 @@ void main() {
     // search, and a count cannot say why THIS doctor was never reached. Until
     // this line existed here, the answer for Dr Two was an inference from a
     // counter - the shape of claim this build has had to withdraw twice.
-    final blocks = schedule.report.gatherBlockTrace;
+    final allTrace = schedule.report.gatherBlockTrace;
+    // The island lines and the candidate lines share the trace, so they are
+    // separated here rather than printed as one list: a candidate line ends in
+    // a verdict and an island line does not, and a count that mixes the two
+    // would report verdicts that were never reached.
+    final islands = allTrace.where((l) => l.startsWith('ISLANDS ')).toList();
+    final blocks = allTrace.where((l) => l.startsWith('BLOCK ')).toList();
+    // ignore: avoid_print
+    print('RULE 44 ISLANDS (${islands.length}):');
+    for (final line in islands) {
+      // ignore: avoid_print
+      print('  $line');
+    }
     // ignore: avoid_print
     print('RULE 44 BLOCK CANDIDATES (${blocks.length}):');
     for (final line in blocks.take(40)) {
@@ -197,11 +225,16 @@ void main() {
         .join(' ');
     // ignore: avoid_print
     print('RULE 44 DOC-TWO DAYS: $docTwoDays');
+    // Rule 44 is reported, not gated. His decision on 22 December: the month
+    // may be built even when a doctor cannot be given one stretch, and the
+    // measurement is printed for whoever judges the month instead of failing
+    // the build. A gate here stops a department that has already decided.
     for (final entry in schedule.report.analysis.entries) {
-      expect(entry.value.familySwitches, lessThanOrEqualTo(1),
-          reason: '${entry.key} alternates between the families: '
-              '${entry.value.familySwitches} switches. The trace says where '
-              'they were made: ${schedule.report.familySwitchTrace}');
+      final switches = entry.value.familySwitches;
+      // ignore: avoid_print
+      print('RULE 44 REPORT ${entry.key}: '
+          '${switches <= 1 ? 'a single stretch' : '$switches switches'}'
+          '${switches <= 1 ? '' : ' - the month can be built, but this doctor cannot be given a single stretch'}');
     }
   });
 }
