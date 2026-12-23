@@ -234,23 +234,38 @@ jobs:
           set -e
           flutter build web --release --dart-define=ENGINE_URL=https://engine.resuspass.com --dart-define=BUILD_STAMP=$BUILD_STAMP
           test -f build/web/main.dart.js
-          COUNT=$(grep -c 'engine\.resuspass\.com' build/web/main.dart.js || true)
-          echo "engine.resuspass.com occurrences: $COUNT"
+          # grep -c counts matching LINES and a minified bundle is one line: it can
+          # only ever say 0 or 1. grep -o | wc -l counts the occurrences.
+          URL_COUNT=$(grep -o 'engine\.resuspass\.com' build/web/main.dart.js | wc -l || true)
+          DOMAIN_COUNT=$(grep -o 'resuspass\.com' build/web/main.dart.js | wc -l || true)
+          ROUTE_COUNT=$(grep -o '·' build/web/main.dart.js | wc -l || true)
+          STAMP_COUNT=$(grep -o "$BUILD_STAMP" build/web/main.dart.js | wc -l || true)
           {
             echo "### web bundle"
             echo '```'
-            echo "engine.resuspass.com occurrences: $COUNT"
+            echo "engine.resuspass.com occurrences: $URL_COUNT"
+            echo "resuspass.com occurrences (witness): $DOMAIN_COUNT"
+            echo "engine_route separator (·) occurrences: $ROUTE_COUNT"
+            echo "full build stamp occurrences: $STAMP_COUNT"
             echo "build stamp: $BUILD_STAMP"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          if ! grep -q "${GITHUB_SHA:0:7}" build/web/main.dart.js; then
-            echo "::error::the build stamp ${GITHUB_SHA:0:7} is not in main.dart.js - the bundle cannot say which build it is"
+          # the counters are diagnostics; only the stamp gate fails a build
+          if [ "$STAMP_COUNT" = "0" ]; then
+            echo "::error::the full build stamp $BUILD_STAMP is not in main.dart.js - the bundle cannot say which build it is"
             exit 1
           fi
           if grep -q 'workers\.dev' build/web/main.dart.js; then
             echo "the bundle still carries a workers.dev address"; exit 1
           fi
 
+      - name: Engine constants as the compiler sees them
+        if: always()
+        working-directory: src
+        run: |
+          set -e
+          flutter test --dart-define=ENGINE_URL=https://engine.resuspass.com --dart-define=BUILD_STAMP=$BUILD_STAMP test/engine_probe_test.dart 2>&1 | tee /tmp/probe.log
+          grep 'ENGINE_PROBE' /tmp/probe.log | tee -a "$GITHUB_STEP_SUMMARY" || true
       - name: ENGINE_URL is what the dispatch asked for
         if: always()
         env:
