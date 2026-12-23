@@ -600,3 +600,43 @@ Future<MonthSchedule?> _inBackground(
     return null;
   }
 }
+
+/// Builds the month through the store, with the progress dialog over it.
+///
+/// The dialog is the one the server route already uses - title, bar and live
+/// counter - and the work is [AppStore.generateMonth], so the Generate button
+/// has one path and one set of tests. It never throws at a screen: the result
+/// carries either the month or the key of the sentence to show.
+Future<MonthGeneration> generateMonthWithProgress(
+  BuildContext context,
+  AppStore store, {
+  int? year,
+  int? month,
+}) async {
+  final elapsed = ValueNotifier<Duration>(Duration.zero);
+  final watch = Stopwatch()..start();
+  final ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
+    elapsed.value = watch.elapsed;
+  });
+  BuildContext? dialogContext;
+  final dialog = showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (inner) {
+      dialogContext = inner;
+      return GenerationProgressDialog(elapsed: elapsed);
+    },
+  );
+  try {
+    return await store.generateMonth(year: year, month: month);
+  } finally {
+    ticker.cancel();
+    watch.stop();
+    final ctx = dialogContext;
+    if (ctx != null && ctx.mounted) {
+      Navigator.of(ctx, rootNavigator: true).pop();
+    }
+    await dialog;
+    elapsed.dispose();
+  }
+}
