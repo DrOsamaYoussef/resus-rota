@@ -60,24 +60,24 @@ jobs:
           # A Gradle distribution download can die without ever printing why:
           # the whole output is captured here and the tail printed, so the step
           # names its own failure instead of leaving a wall of dots.
-          ./gradlew --no-daemon help --stacktrace > /tmp/gradle-help.log 2>&1
+          ./gradlew --no-daemon --quiet --console=plain help > /tmp/gradle-help.log 2>&1
           help_code=$?
           echo "---- gradle help exit code: $help_code"
           tail -40 /tmp/gradle-help.log
           if [ "$help_code" != "0" ]; then exit "$help_code"; fi
-          ./gradlew --no-daemon :app:tasks --all --stacktrace > /tmp/gradle-tasks.log 2>&1
+          ./gradlew --no-daemon --quiet --console=plain :app:tasks --all > /tmp/gradle-tasks.log 2>&1
           tasks_code=$?
           echo "---- gradle tasks exit code: $tasks_code"
           tail -15 /tmp/gradle-tasks.log
           if grep -q 'checkReleaseAarMetadata' /tmp/gradle-tasks.log; then
-            ./gradlew --no-daemon :app:checkReleaseAarMetadata --stacktrace > /tmp/gradle-aar.log 2>&1
+            ./gradlew --no-daemon --quiet --console=plain :app:checkReleaseAarMetadata > /tmp/gradle-aar.log 2>&1
             aar_code=$?
             echo "---- checkReleaseAarMetadata exit code: $aar_code"
             tail -30 /tmp/gradle-aar.log
             exit $aar_code
           else
             echo "print: no :app:checkReleaseAarMetadata task on this AGP; resolving the release classpath instead"
-            ./gradlew --no-daemon :app:dependencies --configuration releaseRuntimeClasspath --stacktrace > /tmp/gradle-deps.txt 2>&1
+            ./gradlew --no-daemon --quiet --console=plain :app:dependencies --configuration releaseRuntimeClasspath > /tmp/gradle-deps.txt 2>&1
             code=$?
             echo "---- app:dependencies exit code: $code"
             tail -30 /tmp/gradle-deps.txt
