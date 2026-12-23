@@ -359,3 +359,50 @@ jobs:
           git commit -qm "apk $STAMP $NAME bytes=$SIZE sha256=$SHA engine_url='${ENGINE_URL_INPUT}'"
           git push -q origin HEAD:artifacts
           echo "published to branch artifacts: $OUT"
+
+      - name: Attach the APK to a GitHub release
+        # v1.13 (23 Dec 00:10): the phone route. A release asset opens on the phone and
+        # installs; nothing new is created and no secret is used. The repo is private, so
+        # the phone browser has to be signed in as him to fetch the asset.
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ENGINE_URL_INPUT: ${{ inputs.engine_url }}
+        run: |
+          set -e
+          shopt -s nullglob
+          cand=(src/signed/*arm64-v8a*.apk)
+          if [ ${#cand[@]} -eq 0 ]; then cand=(src/signed/*.apk); fi
+          if [ ${#cand[@]} -eq 0 ]; then cand=(src/build/app/outputs/flutter-apk/*arm64-v8a*.apk); fi
+          if [ ${#cand[@]} -eq 0 ]; then cand=(src/build/app/outputs/flutter-apk/*.apk); fi
+          if [ ${#cand[@]} -eq 0 ]; then echo "::error::no APK to attach to a release"; exit 1; fi
+          APK="${cand[0]}"
+          SIZE=$(stat -c%s "$APK")
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          STAMP=$(date -u +%Y%m%dT%H%MZ)
+          TAG="apk-$STAMP"
+          ASSET="resus-rota-arm64-release.apk"
+          NOTES="APK built from ${GITHUB_SHA}.
+          bytes: ${SIZE}
+          sha256: ${SHA}
+          tests at build time: ${TESTS_RED:-unknown} assertion failures, see the flutter test step
+          engine_url input: '${ENGINE_URL_INPUT}', compiled value see the ENGINE_URL gate step"
+          gh release create "$TAG" "${APK}#${ASSET}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --notes "$NOTES"
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          echo "released: $URL asset=$ASSET bytes=$SIZE sha256=$SHA"
+          {
+            echo "### release"
+            echo '```'
+            echo "tag:      $TAG"
+            echo "url:      $URL"
+            echo "asset:    $ASSET"
+            echo "bytes:    $SIZE"
+            echo "sha256:   $SHA"
+            echo "built:    ${GITHUB_SHA}"
+            echo "tests:    ${TESTS_RED:-unknown} assertion failures at build time"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
