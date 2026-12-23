@@ -3,7 +3,7 @@
          server engine talks to its own host: both need the network. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="resus_rota"
+        android:label="Resus-Rota"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:networkSecurityConfig="@xml/network_security_config">
