@@ -32,6 +32,18 @@ class ExportLabels {
   final String chiefSignName;
   final String directorSignName;
 
+  /// The month names and the weekday short names, Monday first, because
+  /// DateTime.weekday is. Lists and not a function so the label set stays const
+  /// and so the caller can hand in the app's own language without the exporter
+  /// importing the string table.
+  final List<String> months;
+  final List<String> weekdays;
+
+  /// Whether the sheet reads right to left. It is the document's direction and
+  /// not one block's: the day columns, the totals column and the two signature
+  /// boxes all follow it.
+  final bool rtl;
+
   const ExportLabels({
     this.date = 'Date',
     this.day = 'Day',
@@ -57,8 +69,22 @@ class ExportLabels {
     this.directorSign = 'Director, Medical Administration',
     this.chiefSignName = '',
     this.directorSignName = '',
+    this.months = _monthsEn,
+    this.weekdays = _weekdaysEn,
+    this.rtl = false,
   });
 }
+
+/// The words a sheet falls back to when the caller supplies none. They are the
+/// English sheet, which is what every export printed before the language rule
+/// of 23 December 2026; a caller that has the app's language passes its own.
+const List<String> _monthsEn = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+const List<String> _weekdaysEn = [
+  'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'
+];
 
 /// One printed page: the doctors whose rows it carries.
 class _SheetPage {
@@ -257,7 +283,10 @@ class Exporter {
     final pages = paginate(config, schedule, paperSize);
     final counts = schedule.countByDoctor();
     final b = StringBuffer();
-    b.writeln('<!doctype html><html><head><meta charset="utf-8">');
+    // The direction is the document's, set once here: an Arabic sheet lays its
+    // day columns out from the right and the two signatures swap sides with it.
+    b.writeln('<!doctype html><html dir="${labels.rtl ? 'rtl' : 'ltr'}" '
+        'lang="${labels.rtl ? 'ar' : 'en'}"><head><meta charset="utf-8">');
     b.writeln('<title>$title - ${_esc(config.name)}</title>');
     b.writeln('<style>');
     b.writeln('@page { size: $paperSize landscape; margin: 5mm; }');
@@ -339,15 +368,19 @@ class Exporter {
       b.writeln('<div class="l1">${_esc(config.hospital)}</div>');
       b.writeln('<div class="l2">${_esc(config.name)}</div>');
       b.writeln('<div class="l3">${labels.rota} '
-          '${_monthName(schedule.month).toUpperCase()} ${schedule.year}</div>');
+          '${labels.months[schedule.month - 1].toUpperCase()} '
+          '${schedule.year}</div>');
       b.writeln('</div>');
       b.writeln('<table class="grid"><thead>');
+      // The second column carries doctor names. It was headed with the days
+      // label, so the sheet said "Days" over a column of names; the doctor
+      // label is the one that says what the column holds, in either language.
       b.writeln('<tr><th class="no" rowspan="2">${labels.no}</th>'
-          '<th class="days" rowspan="2">${labels.days}</th>');
+          '<th class="days" rowspan="2">${labels.doctor}</th>');
       for (final key in dates) {
         final date = parseDateKey(key);
         final wk = config.weekendDays.contains(date.weekday) ? ' wk' : '';
-        b.write('<th class="wd$wk">${_weekdayShort(date.weekday)}</th>');
+        b.write('<th class="wd$wk">${labels.weekdays[date.weekday - 1]}</th>');
       }
       b.writeln('<th class="tot" rowspan="2">${labels.shifts}</th>');
       b.writeln('</tr><tr>');
@@ -525,11 +558,5 @@ class Exporter {
   static String _esc(String v) =>
       v.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-  static const _months = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December'
-  ];
-  static const _daysShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  static String _monthName(int m) => _months[m - 1];
-  static String _weekdayShort(int w) => _daysShort[w - 1];
 }
+
