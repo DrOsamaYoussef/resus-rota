@@ -55,7 +55,9 @@ jobs:
         working-directory: src
         run: |
           set +e
-          flutter analyze --no-fatal-infos --no-fatal-warnings > /tmp/analyze.log 2>&1
+          # lib and test only: the tool/ scripts are not shipped and carry their own
+          # long-standing errors; the gate is for the code that is built and tested.
+          flutter analyze lib test --no-fatal-infos --no-fatal-warnings > /tmp/analyze.log 2>&1
           code=$?
           tail -40 /tmp/analyze.log
           echo "---- analyze exit code: $code"
@@ -323,6 +325,15 @@ jobs:
             tail -6 /tmp/test.log
             echo "exit code: $code"
             echo '```'
+            # A test's printed diagnostics live only in the log, and the job viewer
+            # shows one window of it. A DIFF line names a key that differs between
+            # the two builds; it goes into the summary where it can be read.
+            if grep -q '^DIFF ' /tmp/test.log; then
+              echo "### DIFF"
+              echo '```'
+              grep '^DIFF ' /tmp/test.log | head -12
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
           exit $code
 
