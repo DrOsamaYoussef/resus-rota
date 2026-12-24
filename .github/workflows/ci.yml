@@ -490,6 +490,7 @@ jobs:
         working-directory: src
         run: |
           set -e
+          set -o pipefail
           echo "installing wrangler"
           npm i -g wrangler@4 >/dev/null 2>&1
           wrangler --version
@@ -499,11 +500,15 @@ jobs:
           export CLOUDFLARE_ACCOUNT_ID="$ACCOUNT"
           echo "account: $ACCOUNT"
 
+          # An absolute path: wrangler resolves a relative assets.directory from
+          # the config file's own directory, and the config lives in $RUNNER_TEMP.
+          # Run 122 failed on exactly that ("does not exist:
+          # /home/runner/work/_temp/build/web"), so the path is written out.
           cat > "$RUNNER_TEMP/wrangler.jsonc" <<JSON
           {
             "name": "resus-rota",
             "compatibility_date": "2025-11-01",
-            "assets": { "directory": "build/web" }
+            "assets": { "directory": "${GITHUB_WORKSPACE}/src/build/web" }
           }
           JSON
 
