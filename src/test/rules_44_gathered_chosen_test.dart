@@ -95,7 +95,7 @@ void main() {
     expect(schedule.report.analysis.length, _department().doctors.length,
         reason: 'every doctor in the department has an entry');
     for (final doctor in _department().doctors) {
-      final analysis = schedule.report.analysis[doctor.name];
+      final analysis = schedule.report.analysis[doctor.id];
       expect(analysis, isNotNull,
           reason: '${doctor.name} is missing from the analysis, so his switch '
               'count is not being reported at all');
@@ -126,7 +126,7 @@ void main() {
     for (final doctor in _department().doctors) {
       targets.add('${doctor.id}=${doctor.targetShifts}');
       shifts.add('${doctor.id}=${schedule.report.perDoctor[doctor.id] ?? 0}');
-      final analysis = schedule.report.analysis[doctor.name];
+      final analysis = schedule.report.analysis[doctor.id];
       switches.add('${doctor.id}=${analysis?.familySwitches ?? -1}');
     }
     targets.sort();
