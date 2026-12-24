@@ -7,7 +7,7 @@ import 'package:resus_rota/src/engine/generator.dart';
 import 'package:resus_rota/src/engine/ledger.dart';
 import 'package:resus_rota/src/model/model.dart';
 import 'package:resus_rota/src/store/store.dart';
-import 'package:resus_rota/src/ui/today.dart';
+import 'package:resus_rota/src/ui/shell.dart';
 
 /// The head's complaint: press Generate, the screen freezes for seconds, and
 /// the only sign the work is happening arrives after it has finished.
@@ -17,6 +17,10 @@ import 'package:resus_rota/src/ui/today.dart';
 /// screen while the build is still running, and it is gone when the build
 /// answers. The engine below is a stand-in that takes a known time, so the test
 /// measures the wait instead of hoping for one.
+///
+/// Where: the month screen. The button left Today on 24 December (it is a link
+/// there now), and it lives on the month card, which is where a rebuild belongs.
+/// The behaviour is the same one; only its address changed.
 class _SlowGeneration extends BackgroundGeneration {
   _SlowGeneration({required this.waits});
 
@@ -77,38 +81,38 @@ void main() {
   }
 
 
-  testWidgets('the card says it is building while the build is still running',
+  testWidgets('the month card says it is building while the build still runs',
       (tester) async {
     final store = await readyStore();
+    // A month already built, so the month screen shows the card and its
+    // rebuild button rather than the empty state.
+    await store.saveMonthForActive(
+        RosterEngine(department(), seed: 202612).generate(2026, 12));
     store.generation = _SlowGeneration(waits: const [
       Duration(seconds: 1),
       Duration(seconds: 1),
       Duration(seconds: 1),
     ]);
-    final schedule =
-        RosterEngine(department(), seed: 202612).generate(2026, 12);
 
     await tester.pumpWidget(AppScope(
       store: store,
       child: MaterialApp(
-        home: Scaffold(
-          body: TodayScreen(
-            header: const SizedBox.shrink(),
-            store: store,
-            config: department(),
-            schedule: schedule,
-            // The card's button builds this month and no other; without it the
-            // press returns before anything is handed to the engine.
-            month: DateTime(2026, 12),
-            now: () => DateTime(2026, 12, 15, 9, 0),
-          ),
-        ),
+        home: const HomeShell(),
       ),
     ));
     await tester.pump();
 
-    final button = find.widgetWithText(FilledButton, 'Generate again');
-    expect(button, findsOneWidget, reason: 'the card has no generate button');
+    // The month destination, by its own label on the bar.
+    await tester.tap(find.text('Month').last);
+    // pump, not pumpAndSettle: the shell owns a clock and the month table
+    // animates, so settling is not guaranteed and this test is not about it.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final button = find.byKey(const Key('regenerate-month'));
+    expect(button, findsOneWidget,
+        reason: 'the month screen has no rebuild button for a month that '
+            'exists, so there is no way to build it a second time');
     await tester.ensureVisible(button);
     await tester.pump();
 
@@ -127,3 +131,4 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 }
+
