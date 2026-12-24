@@ -1097,6 +1097,11 @@ class MonthReviewPanel extends StatelessWidget {
   /// rather than dropped so the count and the list cannot disagree, and a
   /// person the app can name nowhere is still somebody the month waits on.
   String _nameFor(String doctorId) {
+    // First the name recorded at the send, because that is what the notice
+    // said. Everything below it is a reconstruction of that name, and a
+    // reconstruction is the second-best answer, not the first.
+    final sent = review.sentNames[doctorId];
+    if (sent != null && sent.isNotEmpty) return sent;
     final departed = departedNames[doctorId];
     if (departed != null && departed.isNotEmpty) return departed;
     for (final d in config?.doctors ?? const []) {
