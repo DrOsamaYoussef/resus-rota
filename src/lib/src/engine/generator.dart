@@ -18,8 +18,28 @@ import 'repair.dart';
 class _Lcg {
   int _state;
   _Lcg(int seed) : _state = seed & 0x7fffffff;
+
+  /// The same sequence the naive multiply gives, computed so every
+  /// intermediate stays under 2^53.
+  ///
+  /// The naive line was `_state * 1103515245 + 12345`: a state up to 2^31 times
+  /// a constant near 2^30 is about 2^61. On the Dart VM an int is 64-bit and
+  /// that is exact. On the web an int is a double and it is not, so dart2js
+  /// silently rounded and the same seed built a different month in the browser
+  /// than in the APK - the deployed site and the app disagreeing about the
+  /// department's rota.
+  ///
+  /// The product is split into a high and a low half, each multiplied
+  /// separately: the high half is at most 2^45, the low half at most 2^46, both
+  /// exact in a double. Only the low 31 bits of the high half can survive the
+  /// final mask, so the high half is masked before it is shifted back up. The
+  /// result is the same number the 64-bit line produced, on both platforms.
+  static const int _a = 1103515245;
+
   double next() {
-    _state = (_state * 1103515245 + 12345) & 0x7fffffff;
+    final hi = (_state >> 16) * _a;
+    final lo = (_state & 0xFFFF) * _a;
+    _state = (((hi & 0x7FFF) * 65536) + lo + 12345) & 0x7fffffff;
     return _state / 0x7fffffff;
   }
 }
@@ -3080,3 +3100,4 @@ class _Attempt {
     return open;
   }
 }
+
