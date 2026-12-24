@@ -821,14 +821,22 @@ class AppStore extends ChangeNotifier implements RosterStore {
       // happened and starts being a guess about who is still employed. His name
       // is kept with the cells so the grid can draw his row and mark it.
       //
-      // Rule 72's refinement is separate and still owed: a doctor whose contract
-      // ended BEFORE this month began should not be drawn as having worked it,
-      // and that needs Doctor.contractEnd, which arrives with rules 67 and 68.
+      // Rule 72, in the words the generator uses (generator.dart:152): a doctor
+      // whose contract ended BEFORE this month began is not shown in it at all,
+      // because he cannot have worked a month that starts after he left. The
+      // date is Doctor.leftDate, the field the engine reads, so the store and
+      // the engine cannot disagree about who was here. In the month he left he
+      // is still named: he worked part of it, and that part is a fact.
+      final firstDay = dateKey(DateTime(schedule.year, schedule.month, 1));
       final gone = <String, String>{};
       for (final day in schedule.days.values) {
         for (final slot in day) {
           final id = slot.doctorId;
           if (id == null || ids.contains(id)) continue;
+          final left = previous?.doctorById(id)?.leftDate;
+          if (left != null && left.isNotEmpty && left.compareTo(firstDay) < 0) {
+            continue;
+          }
           gone[id] = previous?.doctorById(id)?.name ??
               schedule.departedNames[id] ??
               id;
