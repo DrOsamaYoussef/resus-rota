@@ -65,6 +65,10 @@ class L10n {
 
   String weekdayShort(int w) => t('weekday_short_$w');
 
+  /// One letter, as the design draws the seven-day strip: M T W T F S S. The
+  /// three-letter form is still used where there is room for it.
+  String weekdayLetter(int w) => t('weekday_letter_$w');
+
   /// A count with its noun. Arabic counts a noun four ways (one, two, three to
   /// ten, eleven and more) and a bare noun beside a number reads as a mistake,
   /// so the noun changes with the count. English needs only the number.
@@ -488,6 +492,13 @@ const Map<String, String> _en = {
   'weekday_short_5': 'Fri',
   'weekday_short_6': 'Sat',
   'weekday_short_7': 'Sun',
+  'weekday_letter_1': 'M',
+  'weekday_letter_2': 'T',
+  'weekday_letter_3': 'W',
+  'weekday_letter_4': 'T',
+  'weekday_letter_5': 'F',
+  'weekday_letter_6': 'S',
+  'weekday_letter_7': 'S',
   'note_unfilledDay': 'unfilled on day',
   'note_ceiling': 'against a ceiling of',
   // The engine's report, one sentence per code it emits. A code with no line
@@ -1137,6 +1148,13 @@ const Map<String, String> _ar = {
   'weekday_short_5': 'جمعة',
   'weekday_short_6': 'سبت',
   'weekday_short_7': 'أحد',
+  'weekday_letter_1': 'ن',
+  'weekday_letter_2': 'ث',
+  'weekday_letter_3': 'ر',
+  'weekday_letter_4': 'خ',
+  'weekday_letter_5': 'ج',
+  'weekday_letter_6': 'س',
+  'weekday_letter_7': 'ح',
   'note_unfilledDay': 'بدون تغطية في يوم',
   'note_ceiling': 'مقابل حد',
   'note_shortfall': 'التغطية ناقصة',
