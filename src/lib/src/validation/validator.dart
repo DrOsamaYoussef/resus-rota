@@ -650,7 +650,11 @@ class Validator {
     // Rule 37 and 39: the ceilings are measured and reported, never enforced.
     final ceilings = <RuleBreach>[];
     var ceilingEvaluated = 0;
-    schedule.report.analysis.forEach((doctor, analysis) {
+    // The analysis is keyed by doctor id; every other breach in this file names
+    // the doctor, so the id is resolved to his name here rather than the report
+    // carrying an id into a field the screen shows.
+    schedule.report.analysis.forEach((doctorId, analysis) {
+      final doctor = config.doctorById(doctorId)?.name ?? doctorId;
       for (final hit in analysis.overCeilings) {
         ceilingEvaluated++;
         ceilings.add(RuleBreach(
