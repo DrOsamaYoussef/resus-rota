@@ -93,6 +93,39 @@ void main() {
   });
 
 
+  test('the send records the names, and they survive storage', () {
+    final sent = const MonthReview(revision: 1).sendForReview(
+      headId: 'head-1',
+      at: '2026-12-10T09:00:00.000',
+      hours: 72,
+      to: ['doc-alpha', 'doc-beta'],
+      names: {'doc-alpha': 'Dr Alpha', 'doc-beta': 'Dr Beta'},
+    );
+
+    expect(sent.sentNames, {'doc-alpha': 'Dr Alpha', 'doc-beta': 'Dr Beta'},
+        reason: 'the send writes the names as they stand at that moment');
+
+    final back = MonthSchedule.fromJson(
+      _month(review: sent).toJson(),
+    ).review!;
+    expect(back.sentNames, sent.sentNames,
+        reason: 'a name recorded at the send is part of the record, not a '
+            'lookup done later');
+    expect(back.sentTo, ['doc-alpha', 'doc-beta'],
+        reason: 'the ids stay, because they are what a response is keyed by');
+  });
+
+  test('a review with no names writes no sentNames key', () {
+    final wire = _month(review: _review()).toJson()['review']
+        as Map<String, dynamic>;
+    expect(wire.containsKey('sentNames'), isFalse,
+        reason: 'no name recorded is not the same as a name; an absent key '
+            'and an empty map both read as "none", and the absent one is what '
+            'a review written before this field existed carries');
+    final back = MonthSchedule.fromJson(_month(review: _review()).toJson()).review!;
+    expect(back.sentNames, isEmpty);
+  });
+
   test('copyWith keeps the review when it is not named', () {
     final month = _month(review: _review());
     final revised = month.copyWith(revision: 3);
