@@ -21,6 +21,7 @@ class BackgroundGeneration {
   /// Runs one month. Returns null when the head stopped it.
   Future<MonthSchedule?> run(DepartmentConfig config, int year, int month,
       {int seed = 0,
+      MonthSchedule? previousMonth,
       MonthSchedule? existing,
       DateTime? frozenUntil,
       YearLedger? ledger,
@@ -33,6 +34,7 @@ class BackgroundGeneration {
       'month': month,
       'seed': seed,
       'attempts': attempts,
+      if (previousMonth != null) 'previousMonth': previousMonth.toJson(),
       'existing': existing?.toJson(),
       'frozenUntil': frozenUntil?.toIso8601String(),
       if (ledger != null) 'ledger': ledger.toJson(),
@@ -65,6 +67,10 @@ class BackgroundGeneration {
     try {
       final config = DepartmentConfig.fromJson(
           (payload['config'] as Map).cast<String, dynamic>());
+      final previous = payload['previousMonth'] == null
+          ? null
+          : MonthSchedule.fromJson(
+              (payload['previousMonth'] as Map).cast<String, dynamic>());
       final existing = payload['existing'] == null
           ? null
           : MonthSchedule.fromJson(
@@ -79,6 +85,7 @@ class BackgroundGeneration {
       final schedule = RosterEngine(config,
               seed: (payload['seed'] as num?)?.toInt() ?? 0,
               attempts: (payload['attempts'] as num?)?.toInt() ?? 600,
+              previousMonth: previous,
               existing: existing,
               frozenUntil: frozen,
               ledger: ledger)
