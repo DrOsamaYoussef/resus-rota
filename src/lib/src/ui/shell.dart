@@ -104,11 +104,19 @@ class _HomeShellState extends State<HomeShell> {
   /// answered. No exception reaches the screen: the store answers with a key -
   /// blocked, or failed - and this reads it. The month itself arrives by the
   /// store's own notification, so nothing here puts it on the screen.
+  /// True while the month is being built. The build runs off this thread, so
+  /// this flag reaches the screen and the button can say it is working instead
+  /// of looking dead for the seconds a big department takes.
+  bool _generating = false;
+
   Future<void> _generate() async {
+    if (_generating) return;
     final store = AppScope.of(context);
     final l = L10n.of(context);
+    setState(() => _generating = true);
     final result = await store.generateMonth(year: year, month: month);
     if (!mounted) return;
+    setState(() => _generating = false);
     final blocked = result.blockedKey;
     if (blocked != null) {
       _say(l.t(blocked));
@@ -212,6 +220,7 @@ class _HomeShellState extends State<HomeShell> {
                 onShiftMonth: _shiftMonth,
                 blocker: _blockerFor(config),
                 onGenerate: _generate,
+                generating: _generating,
                 // The department's own room: the blocked sentence names what
                 // the department has not answered, so the door beside it goes
                 // there and not to the app's settings.
@@ -443,12 +452,15 @@ class _MonthTab extends StatelessWidget {
   /// engine behind it; this screen only presses it and reads the answer.
   final Future<void> Function()? onGenerate;
 
+  /// Whether that build is running now.
+  final bool generating;
+
   /// The blocked state's one door: the department's own room.
   final VoidCallback? onOpenSettings;
 
   const _MonthTab({required this.config, required this.schedule,
       required this.label, required this.onShiftMonth, this.blocker,
-      this.onGenerate, this.onOpenSettings});
+      this.onGenerate, this.onOpenSettings, this.generating = false});
 
   @override
   Widget build(BuildContext context) {
@@ -462,6 +474,7 @@ class _MonthTab extends StatelessWidget {
           blocker: blocker,
           onGenerate: onGenerate,
           onOpenSettings: onOpenSettings,
+          generating: generating,
         ),
       ]);
     }
@@ -530,9 +543,10 @@ class _MonthEmpty extends StatelessWidget {
   final String? blocker;
   final Future<void> Function()? onGenerate;
   final VoidCallback? onOpenSettings;
+  final bool generating;
 
   const _MonthEmpty({required this.label, this.blocker, this.onGenerate,
-      this.onOpenSettings});
+      this.onOpenSettings, this.generating = false});
 
   @override
   Widget build(BuildContext context) {
@@ -571,7 +585,20 @@ class _MonthEmpty extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 34, vertical: 16),
                 ),
-                child: Text(l.t('generateAction')),
+                child: generating
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(l.t('generating')),
+                        ],
+                      )
+                    : Text(l.t('generateAction')),
               )
             else if (blocker != null)
               TextButton(
