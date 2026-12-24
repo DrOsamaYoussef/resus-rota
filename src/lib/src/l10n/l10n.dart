@@ -281,6 +281,7 @@ const Map<String, String> _en = {
   'home': 'Home',
   'setup': 'Department setup',
   'month': 'Month',
+  'openMonth': 'Open the month',
   'settings': 'Settings',
   'appSettings': 'App settings',
   'aboveTheMinimum': 'The month carries {n} shifts above the minimum.',
@@ -949,6 +950,7 @@ const Map<String, String> _ar = {
   'home': 'الرئيسية',
   'setup': 'إعداد القسم',
   'month': 'الشهر',
+  'openMonth': 'افتح الشهر',
   'settings': 'الإعدادات',
   'appSettings': 'إعدادات التطبيق',
   'aboveTheMinimum': 'الشهر فيه {n} شيفت زيادة عن الحد الأدنى.',
@@ -1605,5 +1607,6 @@ String shortWhyAr(Map<String, String> args) {
       return '';
   }
 }
+
 
 
