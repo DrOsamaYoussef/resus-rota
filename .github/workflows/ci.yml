@@ -471,3 +471,82 @@ jobs:
             echo "built:    ${GITHUB_SHA}"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy the site to rota.resuspass.com
+        # 24 Dec, on the owner's word ("اعمله"): the site is a Cloudflare Worker
+        # named resus-rota on the Resuspass account, reached as a custom domain.
+        # Not Pages, and there is no publish step anywhere else - this is the
+        # only path, and it runs here so the bytes that go live are the bytes
+        # this run built and tested.
+        #
+        # Same rule as the tag and the APK: a red build publishes nothing. And
+        # main only: a branch or a pull request never reaches the live site.
+        #
+        # R136: the step logs its own deployment id, version, bundle hash and
+        # build stamp, and it fails if the live bundle is not the one it built.
+        if: success() && github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        working-directory: src
+        run: |
+          set -e
+          echo "installing wrangler"
+          npm i -g wrangler@4 >/dev/null 2>&1
+          wrangler --version
+
+          ACCOUNT=$(wrangler whoami --json 2>/dev/null | python3 -c "import sys,json;d=json.load(sys.stdin);a=d.get('accounts') or [];print(a[0]['id'] if a else '')")
+          if [ -z "$ACCOUNT" ]; then echo "::error::the token reaches no Cloudflare account"; exit 1; fi
+          export CLOUDFLARE_ACCOUNT_ID="$ACCOUNT"
+          echo "account: $ACCOUNT"
+
+          cat > "$RUNNER_TEMP/wrangler.jsonc" <<JSON
+          {
+            "name": "resus-rota",
+            "compatibility_date": "2025-11-01",
+            "assets": { "directory": "build/web" }
+          }
+          JSON
+
+          BUNDLE=$(sha256sum build/web/main.dart.js | cut -d' ' -f1)
+          STAMP=$(grep -oE '[0-9a-f]{7}-[0-9]{8}T[0-9]{4}Z' build/web/main.dart.js | head -1)
+          echo "bundle sha256: $BUNDLE"
+          echo "build stamp:   $STAMP"
+
+          echo "uploading the version"
+          wrangler versions upload --config "$RUNNER_TEMP/wrangler.jsonc" 2>&1 | tee /tmp/upload.log
+          VERSION=$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' /tmp/upload.log | head -1)
+          if [ -z "$VERSION" ]; then echo "::error::no version id came back from the upload"; exit 1; fi
+          echo "version: $VERSION"
+
+          echo "sending 100% of the traffic to it"
+          wrangler versions deploy "$VERSION@100%" --yes --config "$RUNNER_TEMP/wrangler.jsonc" 2>&1 | tee /tmp/deploy.log
+          DEPLOY=$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' /tmp/deploy.log | grep -v "$VERSION" | head -1)
+          echo "deployment: ${DEPLOY:-see the deploy log}"
+
+          echo "checking the live bytes"
+          ok=0
+          for i in $(seq 1 12); do
+            curl -fsS "https://rota.resuspass.com/main.dart.js?cb=$RANDOM$i" -o /tmp/live.js || true
+            if [ -s /tmp/live.js ]; then
+              LIVE=$(sha256sum /tmp/live.js | cut -d' ' -f1)
+              if [ "$LIVE" = "$BUNDLE" ]; then ok=1; echo "live bundle matches on try $i"; break; fi
+              echo "try $i: live $LIVE differs from built $BUNDLE"
+            fi
+            sleep 10
+          done
+          if [ "$ok" -ne 1 ]; then echo "::error::the live main.dart.js is not the bundle this run built"; exit 1; fi
+          LIVE_STAMP=$(grep -oE '[0-9a-f]{7}-[0-9]{8}T[0-9]{4}Z' /tmp/live.js | head -1)
+          echo "live stamp: $LIVE_STAMP"
+
+          {
+            echo "### deployed to rota.resuspass.com"
+            echo '```'
+            echo "deployment:  ${DEPLOY:-see the deploy log}"
+            echo "version:     $VERSION"
+            echo "traffic:     100%"
+            echo "bundle:      $BUNDLE"
+            echo "stamp:       $STAMP"
+            echo "live stamp:  $LIVE_STAMP"
+            echo "built:       ${GITHUB_SHA}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
