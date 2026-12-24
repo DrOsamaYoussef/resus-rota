@@ -26,12 +26,24 @@ class MonthTable extends StatefulWidget {
   /// grid in proportion to what the reader actually holds.
   final double? maxBodyHeight;
 
+  /// The day the table opens on: a tap on the seven-day strip on Today lands
+  /// on that column, not on the first of the month. Null means no day was
+  /// asked for.
+  final DateTime? focusDay;
+
+  /// The clock, injected for the same reason TodayScreen takes one: "open on
+  /// today" is a rule, and a rule that reads the machine clock cannot be tested
+  /// on any day but this one.
+  final DateTime? now;
+
   const MonthTable({
     super.key,
     required this.schedule,
     this.config,
     required this.dates,
     this.maxBodyHeight,
+    this.focusDay,
+    this.now,
   });
 
   @override
@@ -99,6 +111,36 @@ class _MonthTableState extends State<MonthTable> {
   /// is taken to the nearest multiple of the cell, and the end of the month is
   /// left flush: the last resting place puts the final day against the total
   /// column instead of a half column past it.
+  /// Brings the day the reader asked for into view: the column's own offset,
+  /// clamped to what the table can scroll.
+  void _revealFocusDay() {
+    // No day asked for is the normal path now: Today's month card is a link,
+    // and the link carries no day. Opening on the first of the month while the
+    // reader is standing in the middle of it is a month that has to be scrolled
+    // before it can be read. Nothing is marked in this case - the mark is for a
+    // day that was asked for.
+    final day = widget.focusDay ?? _todayInShownMonth();
+    if (day == null || !_body.hasClients) return;
+    final index = widget.dates.indexWhere((d) =>
+        d.year == day.year && d.month == day.month && d.day == day.day);
+    if (index < 0) return;
+    final max = _body.position.maxScrollExtent;
+    var target = index * cell;
+    if (target > max) target = max;
+    if (target < _body.position.minScrollExtent) target = _body.position.minScrollExtent;
+    if ((target - _body.offset).abs() < 0.5) return;
+    _body.jumpTo(target);
+  }
+
+  /// Today, when today is one of the columns this table draws; otherwise null,
+  /// and the table stays where it opened.
+  DateTime? _todayInShownMonth() {
+    final now = widget.now ?? DateTime.now();
+    final shown = widget.dates.any((d) =>
+        d.year == now.year && d.month == now.month && d.day == now.day);
+    return shown ? DateTime(now.year, now.month, now.day) : null;
+  }
+
   void _snapToDay() {
     if (!_body.hasClients || _snapping) return;
     final position = _body.position;
@@ -118,6 +160,9 @@ class _MonthTableState extends State<MonthTable> {
   void initState() {
     super.initState();
     _body.addListener(_follow);
+    // The day the reader asked for is revealed once the table has a size to
+    // scroll in.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealFocusDay());
   }
 
   @override
@@ -359,12 +404,24 @@ class _MonthTableState extends State<MonthTable> {
     // marks itself two rows down is a day that looks covered from the top.
     final short = day?.isShort ?? false;
     final mark = short ? day!.missing.join() : null;
+    // The day the reader came for, marked in the head: the strip on Today
+    // names a day, and the month must say which column that is.
+    final focused = widget.focusDay != null &&
+        widget.focusDay!.year == date.year &&
+        widget.focusDay!.month == date.month &&
+        widget.focusDay!.day == date.day;
     return Container(
+      // The day the reader asked for is marked, and the mark is a thing a test
+      // can look for by name. Counting colours proves a mark is there; only a
+      // key proves one is not.
+      key: focused ? const ValueKey('focused-day-head') : null,
       width: cell,
       height: _headH,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: weekend ? p.surfaceAlt : null,
+        color: focused
+            ? p.primary.withValues(alpha: 0.14)
+            : (weekend ? p.surfaceAlt : null),
         border: Border(
             bottom: BorderSide(color: p.border),
             left: BorderSide(color: p.border)),
@@ -372,7 +429,16 @@ class _MonthTableState extends State<MonthTable> {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Column(
+          // The cell is as tall as the column is wide (_headH => cell), so the
+          // two lines must fit a fixed box. A wider font used to spill 4px out
+          // of the bottom; Positioned.fill gives the box tight constraints and
+          // the pair scales into it instead. Measured by the tests that now
+          // fail on any overflow instead of swallowing it.
+          Positioned.fill(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text('${date.day}',
@@ -382,7 +448,7 @@ class _MonthTableState extends State<MonthTable> {
                   ?.copyWith(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: short ? p.warning : null)),
+                      color: focused ? p.primary : (short ? p.warning : null))),
           Text(l.weekdayShort(date.weekday).toUpperCase(),
               maxLines: 1,
               overflow: TextOverflow.clip,
@@ -392,6 +458,8 @@ class _MonthTableState extends State<MonthTable> {
                   ?.copyWith(fontSize: 9, color: p.muted)),
         ],
       ),
+            ),
+          ),
           if (short)
             Positioned(
               top: 2,
@@ -522,7 +590,9 @@ class _MonthTableState extends State<MonthTable> {
       // everywhere on the screen - off your number - and the sign says which way,
       // so over and under never paint the same and a colour-blind reader still
       // gets the direction. On target reads plain: 15 / 15 · 0.
-      child: Row(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text('$worked',
@@ -543,6 +613,7 @@ class _MonthTableState extends State<MonthTable> {
                   fontWeight: FontWeight.w700,
                   color: off ? p.warning : p.text)),
         ],
+      ),
       ),
     );
   }
@@ -568,7 +639,13 @@ class _MonthTableState extends State<MonthTable> {
           border: Border(
               top: BorderSide(color: p.border),
               left: BorderSide(color: p.border.withValues(alpha: 0.6)))),
-      child: Column(
+      // A fixed cell, and up to two lines inside it. Same treatment as the head
+      // cell: the pair scales into the box instead of spilling out of it at a
+      // wider font.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text('${day.filled}/${day.needed}',
@@ -587,6 +664,7 @@ class _MonthTableState extends State<MonthTable> {
                     fontWeight: FontWeight.w700,
                     color: p.warning)),
         ],
+      ),
       ),
     );
   }
@@ -808,3 +886,4 @@ class WeekSummaryCard extends StatelessWidget {
     );
   }
 }
+
