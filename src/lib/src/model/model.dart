@@ -1055,7 +1055,11 @@ class Slot {
 
 /// Rule 13: a generated month is a draft until it is saved or approved. A
 /// draft does not print, does not export and does not carry to the next month.
-enum MonthState { draft, saved, approved }
+/// Where a month stands. `inReview` is the month sent to the doctors and not
+/// yet settled: it is neither a draft the head may rebuild nor an approved
+/// month the rota may read, and every switch over this enum has to say what
+/// it looks like rather than fall through to one of the other two.
+enum MonthState { draft, saved, inReview, approved }
 
 /// What a month was built against: the number each doctor was given for that
 /// month, the department's settings as they stood at the moment of building,
