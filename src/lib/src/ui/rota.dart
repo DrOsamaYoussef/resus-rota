@@ -43,6 +43,24 @@ class _RotaTabState extends State<RotaTab> {
 
   MonthSchedule get _schedule => widget.approved!;
 
+  /// The doctors this approved month holds: the department's own order first,
+  /// then the ones who have left it. An approved month is a signed record and
+  /// keeps a departed doctor's shifts (MonthSchedule.departedNames says why),
+  /// so the Doctor view has to be able to open him - otherwise one of the five
+  /// views cannot show part of the grid the other four show.
+  List<Doctor> get _doctors {
+    final doctors = widget.config?.doctors ?? const <Doctor>[];
+    final out = <Doctor>[...doctors];
+    final known = {for (final d in doctors) d.id};
+    final departed = widget.approved?.departedNames ?? const <String, String>{};
+    for (final entry in departed.entries) {
+      if (known.contains(entry.key)) continue;
+      out.add(Doctor(
+          id: entry.key, name: entry.value, targetShifts: 0, leftDate: ''));
+    }
+    return out;
+  }
+
   List<DateTime> get _monthDates {
     final s = _schedule;
     final last = DateTime(s.year, s.month + 1, 0).day;
@@ -98,7 +116,7 @@ class _RotaTabState extends State<RotaTab> {
   }
 
   void _moveDoctor(int delta) {
-    final doctors = widget.config?.doctors ?? const <Doctor>[];
+    final doctors = _doctors;
     if (doctors.isEmpty) return;
     final next = _doctor + delta;
     if (next < 0 || next >= doctors.length) return;
@@ -240,7 +258,7 @@ class _RotaTabState extends State<RotaTab> {
           onForward: () => _moveDay(1),
         );
       case RotaView.doctor:
-        final doctors = widget.config?.doctors ?? const <Doctor>[];
+        final doctors = _doctors;
         if (doctors.isEmpty) {
           return Center(child: Text(L10n.of(context).t('rotaNobody')));
         }
@@ -685,7 +703,7 @@ class _DoctorView extends StatelessWidget {
                   Expanded(
                     child: _stat(
                       context,
-                      '$worked/$number',
+                      number > 0 ? '$worked/$number' : '$worked',
                       l.t('rotaShiftsWorked'),
                       number <= 0 || worked == number
                           ? l.t('rotaAtNumber')
@@ -1056,3 +1074,4 @@ class _CodeView extends StatelessWidget {
     );
   }
 }
+
