@@ -6,6 +6,7 @@ import '../export/sheet_launcher.dart';
 import '../engine/repair.dart';
 import '../l10n/l10n.dart';
 import '../model/model.dart';
+import '../model/review.dart';
 import '../store/roster_store.dart';
 import '../store/store.dart';
 import '../validation/validator.dart';
@@ -249,6 +250,7 @@ class _MonthPageState extends State<MonthPage> {
                 // Under the grid, not above it: he reads the month, then signs.
                 _MonthActions(
                   schedule: schedule,
+                  config: config,
                   isPreview: widget.isPreview,
                   onSave: () => store.saveMonthForActive(schedule),
                   onApprove: () => _approve(context, store, l, month),
@@ -268,6 +270,7 @@ class _MonthPageState extends State<MonthPage> {
           if (asList && index == dates.length + 1) {
             return _MonthActions(
               schedule: schedule,
+              config: config,
               isPreview: widget.isPreview,
               onSave: () => store.saveMonthForActive(schedule),
               onApprove: () => _approve(context, store, l, month),
@@ -1049,6 +1052,118 @@ class _MonthHeader extends StatelessWidget {
   }
 }
 
+/// The state of a month that was sent to the doctors, as the head needs it:
+/// the day it went out, the day answers are due, how many have answered, and
+/// the names of those who have not. A head cannot chase people he cannot name,
+/// so the silent ones are listed by name rather than counted.
+///
+/// The names come from the department's own doctor list, which is the only
+/// place the app keeps them; an id that list no longer holds is shown as the id
+/// rather than dropped, because a doctor who has left is still a person the
+/// month is waiting on.
+class MonthReviewPanel extends StatelessWidget {
+  final MonthReview review;
+  final DepartmentConfig? config;
+
+  /// The names this month already carries for doctors the department no longer
+  /// holds. It is the only record in the app of what a departed doctor was
+  /// called in this month, so it wins over the live list: the head is chasing
+  /// the person the month was sent to, not whoever holds that id today.
+  final Map<String, String> departedNames;
+
+  const MonthReviewPanel({
+    super.key,
+    required this.review,
+    this.config,
+    this.departedNames = const {},
+  });
+
+  static String _two(int n) => n.toString().padLeft(2, '0');
+
+  /// A stored ISO string, written the way a person reads a date. The value is
+  /// kept as it was recorded; only the display is shortened.
+  static String _stamp(String? iso) {
+    if (iso == null || iso.isEmpty) return '-';
+    final t = DateTime.tryParse(iso);
+    if (t == null) return iso;
+    final local = t.isUtc ? t.toLocal() : t;
+    return '${local.year.toString().padLeft(4, '0')}-${_two(local.month)}-'
+        '${_two(local.day)} ${_two(local.hour)}:${_two(local.minute)}';
+  }
+
+  /// A person, in the order the month itself knows them: the name recorded
+  /// when the month was sent, then the name this month recorded for a doctor
+  /// who has left, then the live department list, and only then the id. The id is the last resort and not a label: it is shown
+  /// rather than dropped so the count and the list cannot disagree, and a
+  /// person the app can name nowhere is still somebody the month waits on.
+  String _nameFor(String doctorId) {
+    final departed = departedNames[doctorId];
+    if (departed != null && departed.isNotEmpty) return departed;
+    for (final d in config?.doctors ?? const []) {
+      if (d.id == doctorId) return d.name;
+    }
+    return doctorId;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L10n.of(context);
+    final p = paletteOf(context);
+    final theme = Theme.of(context);
+    final sentTo = review.sentTo;
+    final answered = review.responses.length;
+    final silent = [
+      for (final id in sentTo)
+        if (!review.responses.containsKey(id)) _nameFor(id),
+    ];
+    final allAnswered = sentTo.isNotEmpty && silent.isEmpty;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: p.surfaceAlt,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l.t('inReview'),
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          Text('${l.t('reviewSentOn')} ${_stamp(review.sentAt)}',
+              style: theme.textTheme.bodySmall),
+          Text('${l.t('reviewDueBy')} ${_stamp(review.deadlineAt)}',
+              style: theme.textTheme.bodySmall),
+          Text(
+            '$answered ${l.t('reviewOf')} ${sentTo.length} '
+            '${l.t('reviewAnswered')}',
+            style: theme.textTheme.bodySmall,
+          ),
+          if (allAnswered)
+            Text(l.t('reviewEveryoneAnswered'),
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(fontWeight: FontWeight.w600))
+          else ...[
+            const SizedBox(height: 4),
+            Text(l.t('reviewNotYetAnswered'),
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(fontWeight: FontWeight.w600)),
+            for (final name in silent)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 8, top: 2),
+                child: Text(name, style: theme.textTheme.bodySmall),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// The month's actions, under the grid: the cover numbers, Save, Approve and
 /// the approved-state hint.
 ///
@@ -1057,6 +1172,7 @@ class _MonthHeader extends StatelessWidget {
 /// and then signs it, so they are the last thing on the page instead.
 class _MonthActions extends StatelessWidget {
   final MonthSchedule schedule;
+  final DepartmentConfig? config;
   final bool isPreview;
   final VoidCallback onSave;
   final VoidCallback onApprove;
@@ -1064,6 +1180,7 @@ class _MonthActions extends StatelessWidget {
 
   const _MonthActions({
     required this.schedule,
+    this.config,
     required this.isPreview,
     required this.onSave,
     required this.onApprove,
@@ -1084,6 +1201,17 @@ class _MonthActions extends StatelessWidget {
     final p = paletteOf(context);
     final state = schedule.state;
     final approved = state == MonthState.approved;
+    // Two enums say "in review" and they are not the same word.
+    //
+    // MonthState.inReview is the month's own lifecycle label: what the month
+    // is, as the month list and the header say it. MonthStatus.inReview is the
+    // status of one review record - one sending, with its own deadline, its own
+    // answers and its own history. They agree while a review is open and they
+    // part company the moment one is closed, re-sent or forced, so this screen
+    // takes its facts from the review and leaves the month's label to the
+    // header. Do not collapse the two into one check.
+    final review = schedule.review;
+    final inReview = review != null && review.status == MonthStatus.inReview;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1100,7 +1228,18 @@ class _MonthActions extends StatelessWidget {
                     : p.warning),
           ),
         ],
+        // The head is waiting on the doctors, not on himself: what he needs is
+        // the state of the window and the names he still has to chase.
+        if (inReview) ...[
+          const SizedBox(height: 10),
+          MonthReviewPanel(
+            review: review,
+            config: config,
+            departedNames: schedule.departedNames,
+          ),
+        ],
         const SizedBox(height: 6),
+        if (!inReview)
         Row(
           children: [
             if (!approved && (isPreview || state == MonthState.draft))
