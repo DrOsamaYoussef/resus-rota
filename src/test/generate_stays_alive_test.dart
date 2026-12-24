@@ -96,6 +96,9 @@ void main() {
             store: store,
             config: department(),
             schedule: schedule,
+            // The card's button builds this month and no other; without it the
+            // press returns before anything is handed to the engine.
+            month: DateTime(2026, 12),
             now: () => DateTime(2026, 12, 15, 9, 0),
           ),
         ),
