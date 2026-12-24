@@ -100,8 +100,8 @@ void main() {
             night: true),
       ],
       doctors: [
-        Doctor(id: 'doc-a', name: 'Dr Ahmed', targetShifts: 14),
-        Doctor(id: 'doc-b', name: 'Dr Ahmed', targetShifts: 14),
+        Doctor(id: 'doc-a', name: 'Dr Alpha', targetShifts: 14),
+        Doctor(id: 'doc-b', name: 'Dr Alpha', targetShifts: 14),
       ],
     );
     final schedule = RosterEngine(sameName, seed: 202702).generate(2027, 2);
