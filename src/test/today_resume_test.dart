@@ -138,7 +138,11 @@ void main() {
         reason: 'the two days must put different doctors on the night shift, or '
             'this test cannot tell the old rows from the new ones');
 
-    expect(find.text(l.dayDate(DateTime(2026, 12, 15))), findsOneWidget);
+    // The approved 21 December design writes the weekday with the date
+    // ("Mon 4 January"), so the screen shows both and the test looks for both.
+    final day = DateTime(2026, 12, 15);
+    expect(find.text('${l.weekdayShort(day.weekday)} ${l.dayDate(day)}'),
+        findsOneWidget);
     expect(nowCode(tester), 'N');
     expect(
         tester.widget<NowShiftRow>(find.byKey(const Key('on-duty-now'))).doctor,
@@ -152,9 +156,13 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
 
-    expect(find.text(l.dayDate(DateTime(2026, 12, 16))), findsOneWidget,
+    final nextDay = DateTime(2026, 12, 16);
+    expect(
+        find.text('${l.weekdayShort(nextDay.weekday)} ${l.dayDate(nextDay)}'),
+        findsOneWidget,
         reason: 'the card must be headed with the day it is now');
-    expect(find.text(l.dayDate(DateTime(2026, 12, 15))), findsNothing,
+    expect(find.text('${l.weekdayShort(day.weekday)} ${l.dayDate(day)}'),
+        findsNothing,
         reason: "the previous day's card must be gone");
     expect(find.text(l.digits('22')), findsOneWidget,
         reason: 'the seven-day strip must start at the new day, so it now runs '
