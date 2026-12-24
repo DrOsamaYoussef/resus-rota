@@ -17,6 +17,7 @@ class BackgroundGeneration {
   /// Runs one month. Returns null when the head stopped it.
   Future<MonthSchedule?> run(DepartmentConfig config, int year, int month,
       {int seed = 0,
+      MonthSchedule? previousMonth,
       MonthSchedule? existing,
       DateTime? frozenUntil,
       YearLedger? ledger,
@@ -29,6 +30,7 @@ class BackgroundGeneration {
     final schedule = RosterEngine(config,
             seed: seed,
             attempts: attempts,
+            previousMonth: previousMonth,
             existing: existing,
             frozenUntil: frozenUntil,
             ledger: ledger)
