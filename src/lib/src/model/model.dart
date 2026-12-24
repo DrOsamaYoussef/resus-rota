@@ -6,6 +6,8 @@ library;
 
 import 'dart:convert';
 
+import 'review.dart';
+
 import 'package:crypto/crypto.dart';
 
 String dateKey(DateTime d) =>
@@ -1478,6 +1480,12 @@ class MonthSchedule {
   /// settings rather than pretending it knows.
   final MonthTerms terms;
 
+  /// The review this month was sent into, or null when it was never sent.
+  /// Nullable on purpose: a default-constructed review would make every draft
+  /// month look like it is in a review nobody started, and every reader of
+  /// this field has to say what it does when there is none.
+  final MonthReview? review;
+
   /// The fingerprint this month was written with, or null for a month written
   /// before the record existed. The live one is computed, never remembered.
   final String? storedRotaHash;
@@ -1501,6 +1509,7 @@ class MonthSchedule {
     this.overrides = const [],
     this.departedNames = const {},
     this.terms = const MonthTerms(),
+    this.review,
     this.storedRotaHash,
   });
 
@@ -1551,6 +1560,7 @@ class MonthSchedule {
     List<OverrideRecord>? overrides,
     Map<String, String>? departedNames,
     MonthTerms? terms,
+    MonthReview? review,
     String? storedRotaHash,
   }) =>
       MonthSchedule(
@@ -1572,6 +1582,7 @@ class MonthSchedule {
         departedNames: departedNames ?? this.departedNames,
         overrides: overrides ?? this.overrides,
         terms: terms ?? this.terms,
+        review: review ?? this.review,
         storedRotaHash: storedRotaHash ?? this.storedRotaHash,
       );
 
@@ -1624,6 +1635,9 @@ class MonthSchedule {
             )),
         'report': report.toJson(),
         if (!terms.isEmpty) 'terms': terms.toJson(),
+        // Written only when there is a review: a month never sent carries no
+        // key at all, so an old file and a never-sent month read the same way.
+        if (review != null) 'review': review!.toJson(),
       };
 
   static MonthSchedule fromJson(Map<String, dynamic> j) => MonthSchedule(
@@ -1667,6 +1681,10 @@ class MonthSchedule {
                 OverrideRecord.fromJson((e as Map).cast<String, dynamic>()))
             .toList(),
         terms: MonthTerms.fromJson((j['terms'] as Map?)?.cast<String, dynamic>()),
+        review: j['review'] == null
+            ? null
+            : MonthReview.fromJson(
+                (j['review'] as Map).cast<String, dynamic>()),
       );
 }
 
