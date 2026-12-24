@@ -148,6 +148,13 @@ class _HomeShellState extends State<HomeShell> {
 
   /// The month in hand, but only when it is approved: Rota reads a record, not
   /// a draft.
+  /// The month that exists and is not approved, or null.
+  MonthSchedule? _draftMonth(AppStore store) {
+    final m = store.monthFor(year, month);
+    if (m == null || m.isApproved) return null;
+    return m;
+  }
+
   MonthSchedule? _approvedMonth(AppStore store) {
     final m = store.monthFor(year, month);
     if (m == null || !m.isApproved) return null;
@@ -223,6 +230,11 @@ class _HomeShellState extends State<HomeShell> {
               // the month belongs. Same raise as the seven-day strip: one
               // screen, one upload.
               onOpenMonth: () => setState(() => _tab = 3),
+              // The month that exists but is not approved. Today reads the
+              // approved month, so without this it cannot tell "nothing built"
+              // from "built and waiting for the head" - and it told the second
+              // one the first one's sentence.
+              draftMonth: _draftMonth(store),
             ),
             // Rota shows an approved month and nothing else: a month that has
             // not been approved has no rota to read.
