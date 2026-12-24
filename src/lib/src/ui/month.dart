@@ -783,6 +783,7 @@ class _MonthHeader extends StatelessWidget {
     final label = switch (state) {
       MonthState.draft => l.t('draft'),
       MonthState.saved => l.t('savedDraft'),
+      MonthState.inReview => l.t('inReview'),
       MonthState.approved => l.t('approved'),
     };
     final tint = approved ? p.accent : p.warning;
@@ -1266,5 +1267,3 @@ String approvalLine(
   final head = rule == null || rule == 0 ? '' : '${l.ruleLabel(rule)}: ';
   return '$head$who$when${l.breachText(key, args, detail)}';
 }
-
-
