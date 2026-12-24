@@ -1,0 +1,125 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:resus_rota/src/engine/background.dart';
+import 'package:resus_rota/src/engine/generator.dart';
+import 'package:resus_rota/src/engine/ledger.dart';
+import 'package:resus_rota/src/model/model.dart';
+import 'package:resus_rota/src/store/store.dart';
+import 'package:resus_rota/src/ui/today.dart';
+
+/// The head's complaint: press Generate, the screen freezes for seconds, and
+/// the only sign the work is happening arrives after it has finished.
+///
+/// The fix is that the build leaves the screen's thread. What this holds is the
+/// part that can be shown in a test: the frame that says "building" reaches the
+/// screen while the build is still running, and it is gone when the build
+/// answers. The engine below is a stand-in that takes a known time, so the test
+/// measures the wait instead of hoping for one.
+class _SlowGeneration extends BackgroundGeneration {
+  _SlowGeneration({required this.waits});
+
+  final List<Duration> waits;
+
+  @override
+  Future<MonthSchedule?> run(DepartmentConfig config, int year, int month,
+      {int seed = 0,
+      MonthSchedule? previousMonth,
+      MonthSchedule? existing,
+      DateTime? frozenUntil,
+      YearLedger? ledger,
+      int attempts = 600}) async {
+    for (final w in waits) {
+      await Future<void>.delayed(w);
+    }
+    return RosterEngine(config,
+            seed: seed, previousMonth: previousMonth, existing: existing)
+        .generate(year, month);
+  }
+}
+
+void main() {
+  Future<AppStore> readyStore() async {
+    SharedPreferences.setMockInitialValues({});
+    final store = AppStore();
+    await store.load();
+    await store.saveDepartment(department());
+    await store.setActiveDepartment('dept-alive');
+    return store;
+  }
+
+  DepartmentConfig department() => const DepartmentConfig(
+        id: 'dept-alive',
+        name: 'Emergency Department',
+        hospital: 'Example Hospital',
+        headName: 'Dr Head',
+        weekendDays: [6, 7],
+        coverage: {
+          1: ['A', 'N'],
+          2: ['A', 'N'],
+          3: ['A', 'N'],
+          4: ['A', 'N'],
+          5: ['A', 'N'],
+          6: ['A', 'N'],
+          7: ['A', 'N'],
+        },
+        shiftCodes: [
+          ShiftCode(code: 'A', startMin: 8 * 60, endMin: 16 * 60, label: 'Day'),
+          ShiftCode(code: 'N', startMin: 20 * 60, endMin: 8 * 60, label: 'Night'),
+        ],
+        doctors: [
+          Doctor(id: 'doc-one', name: 'Dr One', targetShifts: 14),
+          Doctor(id: 'doc-two', name: 'Dr Two', targetShifts: 14),
+          Doctor(id: 'doc-three', name: 'Dr Three', targetShifts: 14),
+          Doctor(id: 'doc-four', name: 'Dr Four', targetShifts: 14),
+        ],
+      );
+
+  testWidgets('the card says it is building while the build is still running',
+      (tester) async {
+    final store = await readyStore();
+    store.generation = _SlowGeneration(waits: const [
+      Duration(seconds: 1),
+      Duration(seconds: 1),
+      Duration(seconds: 1),
+    ]);
+    final schedule =
+        RosterEngine(department(), seed: 202612).generate(2026, 12);
+
+    await tester.pumpWidget(AppScope(
+      store: store,
+      child: MaterialApp(
+        home: Scaffold(
+          body: TodayScreen(
+            header: const SizedBox.shrink(),
+            store: store,
+            config: department(),
+            schedule: schedule,
+            now: () => DateTime(2026, 12, 15, 9, 0),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+
+    final button = find.widgetWithText(FilledButton, 'Generate again');
+    expect(button, findsOneWidget, reason: 'the card has no generate button');
+    await tester.ensureVisible(button);
+    await tester.pump();
+
+    await tester.tap(button);
+    // One frame only: the build is still waiting on the stand-in.
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget,
+        reason: 'the screen showed nothing while the month was being built, '
+            'so the button looked dead for the whole wait');
+    expect(find.text('Building the month'), findsOneWidget);
+
+    // Let the stand-in finish, then the indicator has to be gone.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+}
