@@ -119,7 +119,7 @@ void main() {
         reason: 'doc-two is away on the 15th, so doc-one is the only doctor who '
             'can hold it and his run of days off ends on the 14th');
 
-    final his = schedule.report.analysis['Dr One'];
+    final his = schedule.report.analysis['doc-one'];
     expect(his, isNotNull);
     expect(his!.longestDaysOffRun, 7,
         reason: 'he was away from the 8th to the 14th, which is seven days');
