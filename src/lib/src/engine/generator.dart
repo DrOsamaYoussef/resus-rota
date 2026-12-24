@@ -927,7 +927,12 @@ class RosterEngine {
       if (longestOff > r.maxDaysOffInRow) {
         over.add(CeilingHit('daysOffInRow', longestOff, r.maxDaysOffInRow));
       }
-      out[doctor.name] = DoctorAnalysis(
+      // Keyed by id, not by name: two doctors who share a name are two people,
+      // and a map keyed by name merges them silently - the second one's numbers
+      // simply absent from a report that still looks right. In an Arabic
+      // department of eight, two Ahmeds are ordinary.
+      out[doctor.id] = DoctorAnalysis(
+        doctorId: doctor.id,
         blocks: blocks,
         singleDayBlocks: singleDay,
         familySwitches: switches,
