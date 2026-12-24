@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../engine/background.dart';
 import '../engine/generator.dart';
 import '../engine/ledger.dart';
 import '../model/model.dart';
@@ -91,6 +92,11 @@ class AppStore extends ChangeNotifier implements RosterStore {
 
   String languageCode = 'en';
   String themeId = 'clinical_navy';
+
+  /// The engine that builds a month. It runs off the screen's thread so the
+  /// screen keeps painting while a big department is built; a test swaps this
+  /// for a slow stand-in to prove the frame gets through.
+  BackgroundGeneration generation = BackgroundGeneration();
   bool ready = false;
 
   @override
@@ -1296,13 +1302,20 @@ class AppStore extends ChangeNotifier implements RosterStore {
     final m = month ?? now.month;
     try {
       final previous = m == 1 ? monthFor(y - 1, 12) : monthFor(y, m - 1);
-      final engine = RosterEngine(
+      // Off the screen's thread. A big roster takes seconds in RosterEngine, and
+      // a screen that cannot paint for those seconds is the freeze the head
+      // reported: the button said nothing until the month was already built.
+      final schedule = await generation.run(
         department,
+        y,
+        m,
         seed: y * 100 + m,
         previousMonth: previous,
         existing: monthFor(y, m),
       );
-      final schedule = engine.generate(y, m);
+      if (schedule == null) {
+        return const MonthGeneration(errorKey: 'generateTooLong');
+      }
       setPreview(schedule);
       await saveMonth(department.id, schedule);
       return MonthGeneration(schedule: schedule);
