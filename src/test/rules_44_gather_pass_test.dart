@@ -23,6 +23,7 @@
 // in. The CI workflow runs `flutter test`, and nothing here is claimed green.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resus_rota/src/engine/fairness_stages.dart';
 import 'package:resus_rota/src/engine/generator.dart';
 import 'package:resus_rota/src/model/model.dart';
 
@@ -180,6 +181,37 @@ void main() {
     // ignore: avoid_print
     print('RULE 44 ANALYSIS: '
         '${schedule.report.analysis.entries.map((e) => '${e.key}=${e.value.familySwitches}').join(' ')}');
+    // Rule 44's own quantity, asserted rather than printed. The line above was
+    // the only measurement of the pass and nothing held it: afterGather 7 of
+    // afterFill 15 went green because the assertion below the trace only asks
+    // that the pass does not RAISE the total. A doctor at two switches is the
+    // thing rule 44 forbids, so it is the thing the test must fail on.
+    // Rule 44 counts the stretches and reports them; it does not impose a
+    // limit. His own words are an aim - "نحاول بقدر الامكان" on 19 December,
+    // "مرونة شوية" on 18 December - not a ceiling of one, and the validator
+    // already treats every ceiling here as soft (rule 37/39: measured and
+    // reported, never enforced). So the thing this test holds is not the
+    // number: it is that the report's number and an independent recount agree,
+    // because a month whose finding and whose analysis disagree is worse than
+    // no finding at all.
+    final findings = doctorsAboveOneStretch(_department(), schedule);
+    final byId = {for (final f in findings) f.doctorId: f.switches};
+    for (final entry in schedule.report.analysis.entries) {
+      final reported = entry.value.familySwitches;
+      final found = byId[entry.key];
+      if (reported > 1) {
+        expect(found, isNotNull,
+            reason: 'rule 44: ${entry.key} is reported at $reported stretches '
+                'and the finding list does not name him');
+        expect(found, reported,
+            reason: 'rule 44: ${entry.key} is $reported in the analysis and '
+                '$found in the finding');
+      } else {
+        expect(found, isNull,
+            reason: 'rule 44: ${entry.key} is reported at $reported stretches '
+                'and the finding list still names him at $found');
+      }
+    }
     // ignore: avoid_print
     print('RULE 44 TRACE: ${schedule.report.familySwitchTrace}');
     // The per-candidate trace, printed on this fixture and not only on the
