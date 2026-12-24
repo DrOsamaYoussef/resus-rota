@@ -366,7 +366,11 @@ jobs:
           if-no-files-found: error
 
       - name: Publish the APK to the artifacts branch
-        if: always()
+        # Same rule as the tag below, for the same reason: a red build must not
+        # leave an installable file anywhere, and branch `artifacts` is a place a
+        # phone can fetch from. A red run's APK sat there until it was deleted by
+        # hand (apk-20261224T0510Z, run 120). success() is written out on purpose.
+        if: success()
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ENGINE_URL_INPUT: ${{ inputs.engine_url }}
