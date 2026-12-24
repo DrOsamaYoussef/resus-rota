@@ -254,6 +254,7 @@ class _MonthPageState extends State<MonthPage> {
                   isPreview: widget.isPreview,
                   onSave: () => store.saveMonthForActive(schedule),
                   onApprove: () => _approve(context, store, l, month),
+                  onForce: () => _force(context, store, l, month),
                   onRevert: () => store.revertActive(month),
                 ),
               ],
@@ -274,6 +275,7 @@ class _MonthPageState extends State<MonthPage> {
               isPreview: widget.isPreview,
               onSave: () => store.saveMonthForActive(schedule),
               onApprove: () => _approve(context, store, l, month),
+              onForce: () => _force(context, store, l, month),
               onRevert: () => store.revertActive(month),
             );
           }
@@ -485,6 +487,37 @@ class _MonthPageState extends State<MonthPage> {
     if (reason == null || reason.trim().isEmpty) return;
     if (!context.mounted) return;
     await store.approveActive(month, overrideReason: reason);
+  }
+
+  /// The head ends a review that the window can no longer end: an objection is
+  /// standing, or the deadline passed with the month still open. He has to say
+  /// why, the reason is kept with his name on the review and on the approval,
+  /// and the month afterwards carries both.
+  Future<void> _force(BuildContext context, AppStore store, L10n l,
+      MonthSchedule month) async {
+    final review = month.review;
+    if (review == null) return;
+    final reason = await askForceReason(context, l, review);
+    // Backing out and an empty reason are the same outcome: nothing is written.
+    if (reason == null || reason.trim().isEmpty) return;
+    if (!context.mounted) return;
+    var head = store.activeDepartment?.headSignature ?? '';
+    if (head.isEmpty) {
+      final set = await _askHeadIdentity(context, l, store);
+      if (!set || !context.mounted) return;
+      head = store.activeDepartment?.headSignature ?? '';
+    }
+    final at = DateTime.now().toIso8601String();
+    final closed = review.force(headId: head, at: at, reason: reason.trim());
+    final outcome = await store.approveActive(
+      month.copyWith(review: closed),
+      overrideReason: reason.trim(),
+    );
+    if (!context.mounted) return;
+    if (!outcome.approved) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l.t('approvalRecordedNothing'))));
+    }
   }
 
   /// The head's own identity, asked for before an approval that has none to
@@ -1052,6 +1085,67 @@ class _MonthHeader extends StatelessWidget {
   }
 }
 
+/// Asks the head why he is approving a month over an objection.
+///
+/// Returns null when he backs out, and never returns an empty reason: a forced
+/// approval that leaves no reason recorded is the thing this action exists to
+/// prevent, so the dialog stays open with the reason marked under the field
+/// until there is one. The reason is also the approval's override reason, so
+/// the head explains himself once and both records carry the same words.
+Future<String?> askForceReason(
+    BuildContext context, L10n l, MonthReview review) {
+  final controller = TextEditingController();
+  var missing = false;
+  return showDialog<String>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setDialogState) => AlertDialog(
+        title: Text(l.t('forceTitle')),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l.t('forceBody'), style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: l.t('forceReason'),
+                border: const OutlineInputBorder(),
+                errorText: missing ? l.t('overrideReasonRequired') : null,
+              ),
+              onChanged: (v) {
+                if (missing && v.trim().isNotEmpty) {
+                  setDialogState(() => missing = false);
+                }
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l.t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () {
+              final reason = controller.text.trim();
+              if (reason.isEmpty) {
+                setDialogState(() => missing = true);
+                return;
+              }
+              Navigator.of(context).pop(reason);
+            },
+            child: Text(l.t('forceConfirm')),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// The state of a month that was sent to the doctors, as the head needs it:
 /// the day it went out, the day answers are due, how many have answered, and
 /// the names of those who have not. A head cannot chase people he cannot name,
@@ -1182,6 +1276,7 @@ class _MonthActions extends StatelessWidget {
   final VoidCallback onSave;
   final VoidCallback onApprove;
   final VoidCallback onRevert;
+  final VoidCallback? onForce;
 
   const _MonthActions({
     required this.schedule,
@@ -1190,6 +1285,7 @@ class _MonthActions extends StatelessWidget {
     required this.onSave,
     required this.onApprove,
     required this.onRevert,
+    this.onForce,
   });
 
   /// Capacity against requirement, and the signed difference, on one line.
@@ -1242,6 +1338,17 @@ class _MonthActions extends StatelessWidget {
             config: config,
             departedNames: schedule.departedNames,
           ),
+          // The way out of a review that can no longer end by itself: an
+          // objection has frozen the clock, or the deadline passed with the
+          // month still open. Before either of those the window governs, and
+          // offering the button would make the window meaningless.
+          if (review.canForceAt(DateTime.now().toIso8601String())) ...[
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: onForce,
+              child: Text(l.t('forceAction')),
+            ),
+          ],
         ],
         const SizedBox(height: 6),
         if (!inReview)
