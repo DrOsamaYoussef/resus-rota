@@ -249,7 +249,14 @@ class _MonthPageState extends State<MonthPage> {
                 MonthSummaryCard(schedule: schedule, config: config),
                 // Under the grid, not above it: he reads the month, then signs.
                 _MonthActions(
-                  schedule: schedule,
+                  // The store's copy, not the snapshot this page was opened
+                  // with: an action that changed the month (approving, forcing,
+                  // reverting) has already written to the store, and a panel
+                  // that keeps drawing the state it held before the write tells
+                  // the head his press did nothing. `month` is read from the
+                  // store on every build, so the screen cannot be stale even if
+                  // a future path forgets to tell it.
+                  schedule: month,
                   config: config,
                   isPreview: widget.isPreview,
                   onSave: () => store.saveMonthForActive(schedule),
@@ -270,7 +277,7 @@ class _MonthPageState extends State<MonthPage> {
           }
           if (asList && index == dates.length + 1) {
             return _MonthActions(
-              schedule: schedule,
+              schedule: month,
               config: config,
               isPreview: widget.isPreview,
               onSave: () => store.saveMonthForActive(schedule),
