@@ -40,15 +40,6 @@ class _SlowGeneration extends BackgroundGeneration {
 }
 
 void main() {
-  Future<AppStore> readyStore() async {
-    SharedPreferences.setMockInitialValues({});
-    final store = AppStore();
-    await store.load();
-    await store.saveDepartment(department());
-    await store.setActiveDepartment('dept-alive');
-    return store;
-  }
-
   DepartmentConfig department() => const DepartmentConfig(
         id: 'dept-alive',
         name: 'Emergency Department',
@@ -75,6 +66,16 @@ void main() {
           Doctor(id: 'doc-four', name: 'Dr Four', targetShifts: 14),
         ],
       );
+
+  Future<AppStore> readyStore() async {
+    SharedPreferences.setMockInitialValues({});
+    final store = AppStore();
+    await store.load();
+    await store.saveDepartment(department());
+    await store.setActiveDepartment('dept-alive');
+    return store;
+  }
+
 
   testWidgets('the card says it is building while the build is still running',
       (tester) async {
