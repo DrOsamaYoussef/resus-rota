@@ -44,6 +44,11 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
+
+  /// The day the seven-day strip on Today asked to see, kept here because the
+  /// strip and the month are two tabs of one screen: the tap sets the day and
+  /// the month reads it.
+  DateTime? _focusDay;
   late int year;
   late int month;
   bool _initialised = false;
@@ -203,10 +208,21 @@ class _HomeShellState extends State<HomeShell> {
               // goes to the month, the department line to the department's own
               // room - by selecting the destination rather than pushing a
               // second copy of it. The month card builds; it does not navigate.
-              onOpenDay: (_) => setState(() => _tab = 3),
+              // A tap on a day carries that day: the month opens on it, marks
+              // it, and shows it. Throwing the argument away (it used to be
+              // `(_) =>`) opened the month at the first of the month, which on
+              // a phone could leave the chosen day off the screen entirely.
+              onOpenDay: (day) => setState(() {
+                _focusDay = day;
+                _tab = 3;
+              }),
               // The Department card's chevron opens the department's room - the
               // same page the bar's sixth destination mounts.
               onOpenDepartment: () => setState(() => _tab = 5),
+              // The month card's link opens the month screen, where building
+              // the month belongs. Same raise as the seven-day strip: one
+              // screen, one upload.
+              onOpenMonth: () => setState(() => _tab = 3),
             ),
             // Rota shows an approved month and nothing else: a month that has
             // not been approved has no rota to read.
@@ -219,6 +235,14 @@ class _HomeShellState extends State<HomeShell> {
             _MonthTab(
                 config: config,
                 schedule: schedule,
+                // A day that was asked for wins. With none, the month opens on
+                // today when today is in the month under the bar.
+                focusDay: _focusDay ??
+                    (schedule != null &&
+                            schedule.year == DateTime.now().year &&
+                            schedule.month == DateTime.now().month
+                        ? DateTime.now()
+                        : null),
                 label: _label(l),
                 onShiftMonth: _shiftMonth,
                 blocker: _blockerFor(config),
@@ -452,6 +476,11 @@ class _MonthTab extends StatelessWidget {
   final DepartmentConfig? config;
   final MonthSchedule? schedule;
   final String label;
+
+  /// The day the seven-day strip on Today asked for. The month opens on it and
+  /// marks it; when no day was asked for, the current day is used if it falls
+  /// in the month on screen, so the month opens where the reader is.
+  final DateTime? focusDay;
   final void Function(int) onShiftMonth;
 
   /// Why the month cannot be built, as a string key, or null when it can. The
@@ -470,7 +499,8 @@ class _MonthTab extends StatelessWidget {
 
   const _MonthTab({required this.config, required this.schedule,
       required this.label, required this.onShiftMonth, this.blocker,
-      this.onGenerate, this.onOpenSettings, this.generating = false});
+      this.onGenerate, this.onOpenSettings, this.generating = false,
+      this.focusDay});
 
   @override
   Widget build(BuildContext context) {
@@ -505,6 +535,7 @@ class _MonthTab extends StatelessWidget {
             // month. The month is the thing he came for; the numbers describe it
             // and now sit under it, where they read as its totals.
             MonthTable(
+              focusDay: focusDay,
               schedule: s,
               config: config,
               dates: [for (final key in (s.days.keys.toList()..sort()))
@@ -535,6 +566,38 @@ class _MonthTab extends StatelessWidget {
         icon: const Icon(Icons.open_in_full, size: 18),
         label: Text(l.t('month')),
       ),
+      // Rebuilding a month that already exists. It used to live on Today, and
+      // when it left there the month screen kept no way to build again: the
+      // only button left was the empty state's, so the door closed the moment
+      // the month was first built. His decision, 24 December: the button goes
+      // where the month is, with the same spinner and the same state.
+      if (onGenerate != null && blocker == null) ...[
+        const SizedBox(height: 10),
+        FilledButton(
+          key: const Key('regenerate-month'),
+          onPressed: generating ? null : () => onGenerate!(),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(44),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: generating
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(l.t('generating')),
+                  ],
+                )
+              : Text(l.t('regenerate')),
+        ),
+      ],
     ]);
   }
 }
@@ -681,5 +744,6 @@ class _ExportTab extends StatelessWidget {
     ]);
   }
 }
+
 
 
