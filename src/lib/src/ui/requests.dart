@@ -30,6 +30,12 @@ class RequestsPage extends StatelessWidget {
           title: l.t('requests'),
           actions: [
           IconButton(
+            key: const Key('new-request'),
+            tooltip: l.t('request_special'),
+            icon: const Icon(Icons.add_comment_outlined),
+            onPressed: () => _compose(context, l, store),
+          ),
+          IconButton(
             tooltip: l.t('pasteRequestCode'),
             icon: const Icon(Icons.qr_code_2),
             onPressed: () => _paste(context, l, store),
@@ -48,6 +54,13 @@ class RequestsPage extends StatelessWidget {
                     Text(l.t('noRequests'),
                         style: Theme.of(context).textTheme.bodyMedium),
                     const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      key: const Key('new-request-empty'),
+                      onPressed: () => _compose(context, l, store),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: Text(l.t('request_special')),
+                    ),
+                    const SizedBox(height: 8),
                     OutlinedButton.icon(
                       onPressed: () => _paste(context, l, store),
                       icon: const Icon(Icons.qr_code_2, size: 18),
@@ -323,6 +336,217 @@ class RequestsPage extends StatelessWidget {
     );
   }
 
+  /// A request the head enters himself, chosen from the department's own
+  /// doctors instead of pasted from a code he was sent. Without it this page
+  /// has one way in, a doctor's code, so a head whose doctors have not sent one
+  /// yet can put nothing here, and a request he took down on the phone has
+  /// nowhere to go.
+  ///
+  /// What it makes is the record a pasted code makes, through the same builder:
+  /// one shape, and accepting it goes to the month by the same path and the
+  /// same rules. A swap is not offered, because a swap is two doctors and the
+  /// colleague answers before the head sees it.
+  Future<void> _compose(BuildContext context, L10n l, AppStore store) async {
+    final doctors = store.config?.doctors ?? const <Doctor>[];
+    if (doctors.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l.t('addDoctor'))));
+      return;
+    }
+
+    // A request points at a month. The days offered reach one month past the
+    // last month this device holds, because the month a doctor asks about is
+    // often the one being planned, which may not be built yet. A day in a month
+    // that is not here is still recorded, and the dialog says so: it is the
+    // doctor's ask, and accepting it waits for that month.
+    final now = DateTime.now();
+    final keys = store.months.keys.toList()..sort();
+    final DateTime firstDay;
+    final DateTime lastDay;
+    if (keys.isEmpty) {
+      firstDay = DateTime(now.year, now.month, 1);
+      lastDay = DateTime(now.year, now.month + 2, 0);
+    } else {
+      final a = keys.first.split('-');
+      final b = keys.last.split('-');
+      firstDay = DateTime(int.parse(a[0]), int.parse(a[1]), 1);
+      lastDay = DateTime(int.parse(b[0]), int.parse(b[1]) + 2, 0);
+    }
+    final today = DateTime(now.year, now.month, now.day);
+    final opening = today.isBefore(firstDay)
+        ? firstDay
+        : today.isAfter(lastDay)
+            ? lastDay
+            : today;
+
+    var doctor = doctors.first;
+    var kind = 'leave';
+    var from = opening;
+    DateTime? to;
+    final note = TextEditingController();
+
+    final made = await showDialog<DoctorMessage>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(l.t('request_special')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: l.t('doctors'),
+                    border: const OutlineInputBorder(),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<Doctor>(
+                      isExpanded: true,
+                      value: doctor,
+                      items: [
+                        for (final d in doctors)
+                          DropdownMenuItem(value: d, child: Text(d.name)),
+                      ],
+                      onChanged: (d) {
+                        if (d != null) setState(() => doctor = d);
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final k in const ['leave', 'objection', 'circumstance'])
+                      ChoiceChip(
+                        label: Text(l.t(k == 'objection'
+                            ? 'request_objectionOnDay'
+                            : 'request_$k')),
+                        selected: kind == k,
+                        onSelected: (_) => setState(() => kind = k),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(kind == 'leave' ? l.t('leaveRange') : l.t('whichDay'),
+                    style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            firstDate: firstDay,
+                            lastDate: lastDay,
+                            initialDate: from,
+                          );
+                          if (picked != null) {
+                            setState(() {
+                              from = picked;
+                              if (to != null && to!.isBefore(from)) to = null;
+                            });
+                          }
+                        },
+                        child: Text(
+                          kind == 'leave'
+                              ? '${l.t('from')} ${l.dayDate(from)}'
+                              : l.dayDate(from),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                        ),
+                      ),
+                    ),
+                    if (kind == 'leave') ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              firstDate: from,
+                              lastDate: lastDay,
+                              initialDate:
+                                  (to == null || to!.isBefore(from)) ? from : to!,
+                            );
+                            if (picked != null) setState(() => to = picked);
+                          },
+                          child: Text(
+                            to == null
+                                ? l.t('to')
+                                : '${l.t('to')} ${l.dayDate(to!)}',
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (store.months[
+                        '${from.year}-${from.month.toString().padLeft(2, '0')}'] ==
+                    null) ...[
+                  Text(
+                    '${l.month(from.month)} ${l.number(from.year)}: '
+                    '${l.t('notGenerated')}',
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: paletteOf(context).warning),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                TextField(
+                  controller: note,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: l.t('yourNote'),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(l.t('cancel'))),
+            FilledButton(
+              onPressed: () {
+                final monthKey =
+                    '${from.year}-${from.month.toString().padLeft(2, '0')}';
+                Navigator.pop(
+                  context,
+                  DoctorMessage(
+                    kind: kind,
+                    doctorId: doctor.id,
+                    doctorName: doctor.name,
+                    year: from.year,
+                    month: from.month,
+                    revision: store.months[monthKey]?.revision ?? 1,
+                    date: dateKey(from),
+                    to: kind == 'leave' && to != null ? dateKey(to!) : null,
+                    note: note.text.trim(),
+                  ),
+                );
+              },
+              child: Text(l.t('save')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (made == null || !context.mounted) return;
+    await store.addRequest(RosterRequest.fromDoctorMessage(made));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l.t('requestAdded'))));
+  }
+
   Future<void> _paste(BuildContext context, L10n l, AppStore store) async {
     final controller = TextEditingController();
     final text = await showDialog<String>(
@@ -369,3 +593,4 @@ class RequestsPage extends StatelessWidget {
     }
   }
 }
+
