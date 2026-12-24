@@ -64,8 +64,13 @@ class MonthPage extends StatefulWidget {
   /// A doctor to bring into view when the month opens: the Today card taps a
   /// name and the reader lands on that row, not on the top of the grid.
   final String? focusDoctorId;
+
+  /// The day the month opens on. The seven-day strip on Today names a day, so
+  /// the month lands on that column with it marked; null opens on nothing in
+  /// particular and the table starts at the first of the month.
+  final DateTime? focusDay;
   const MonthPage({super.key, required this.schedule, this.isPreview = false,
-      this.focusDoctorId});
+      this.focusDoctorId, this.focusDay});
 
   @override
   State<MonthPage> createState() => _MonthPageState();
@@ -234,6 +239,7 @@ class _MonthPageState extends State<MonthPage> {
                   schedule: schedule,
                   config: config,
                   dates: [for (final key in dates) parseDateKey(key)],
+                  focusDay: widget.focusDay,
                 ),
                 // v1.12 (main, 22 Dec 21:38): the card sits ON the grid, not ten
                 // pixels under it. The two read as one object - the month and the
@@ -1260,4 +1266,5 @@ String approvalLine(
   final head = rule == null || rule == 0 ? '' : '${l.ruleLabel(rule)}: ';
   return '$head$who$when${l.breachText(key, args, detail)}';
 }
+
 
