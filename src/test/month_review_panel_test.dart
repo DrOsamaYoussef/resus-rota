@@ -29,6 +29,7 @@ DepartmentConfig _department() => const DepartmentConfig(
 MonthReview _review({
   Map<String, ReviewResponse> responses = const {},
   List<String> sentTo = const ['doc-alpha', 'doc-beta'],
+  Map<String, String> sentNames = const {},
 }) =>
     MonthReview(
       revision: 1,
@@ -36,6 +37,7 @@ MonthReview _review({
       sentAt: '2026-12-10T09:00:00.000',
       sentBy: 'head-1',
       sentTo: sentTo,
+      sentNames: sentNames,
       responses: responses,
       status: MonthStatus.inReview,
     );
@@ -131,6 +133,27 @@ void main() {
     expect(find.text('doc-gone'), findsOneWidget);
   });
 
+
+  testWidgets('the name recorded at the send beats every later reconstruction',
+      (tester) async {
+    // He was sent the month as "Dr Beta", left, and the department now holds
+    // the same id under another name. The notice said "Dr Beta", so that is
+    // who the head is chasing - the send is the record, the rest are guesses.
+    await _pump(
+      tester,
+      _review(
+        sentTo: const ['doc-alpha', 'doc-gone'],
+        sentNames: const {'doc-gone': 'Dr Beta'},
+      ),
+      departedNames: const {'doc-gone': 'Dr Left-Under-Another-Name'},
+    );
+
+    expect(find.text('Dr Beta'), findsOneWidget,
+        reason: 'the name written at the send is what the notice meant');
+    expect(find.text('Dr Left-Under-Another-Name'), findsNothing,
+        reason: 'a name reconstructed later does not override the one sent');
+    expect(find.text('doc-gone'), findsNothing);
+  });
 
   testWidgets('an objection is still just an answer on this panel',
       (tester) async {
