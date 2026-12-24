@@ -47,6 +47,30 @@ jobs:
         working-directory: src
         run: flutter pub get
 
+      - name: Analyze first (fails on errors, not on warnings)
+        # The build is twenty minutes and a broken file costs all of it. Before this
+        # step existed a compile error in one test file was only found at the end,
+        # after the APK had been built. It runs before anything is built, and it
+        # fails on errors only: a warning must not stop a release, a broken file must.
+        working-directory: src
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos --no-fatal-warnings > /tmp/analyze.log 2>&1
+          code=$?
+          tail -40 /tmp/analyze.log
+          echo "---- analyze exit code: $code"
+          # The job log is long and the viewer shows one window of it. When the gate
+          # stops the run, the reason goes into the run summary where it can be read.
+          if [ "$code" -ne 0 ]; then
+            {
+              echo "### analyze stopped the run"
+              echo '```'
+              grep -E "error|warning" /tmp/analyze.log | head -30
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $code
+
       - name: Launcher class matches the namespace (pre-build)
         working-directory: src
         run: python3 tool/check_launcher.py --tree .
@@ -103,17 +127,6 @@ jobs:
           name: gradle-log
           path: /tmp/gradle.log
           if-no-files-found: warn
-
-      - name: Analyze (reporting only, never fails the run)
-        working-directory: src
-        continue-on-error: true
-        run: |
-          set +e
-          flutter analyze > /tmp/analyze.log 2>&1
-          code=$?
-          tail -25 /tmp/analyze.log
-          echo "---- analyze exit code: $code"
-          grep -oE "[0-9]+ issues? found" /tmp/analyze.log | tail -1 || echo "no summary line"
 
 
       - name: Release keystore
@@ -397,7 +410,13 @@ jobs:
         # v1.13 (23 Dec 00:10): the phone route. A release asset opens on the phone and
         # installs; nothing new is created and no secret is used. The repo is private, so
         # the phone browser has to be signed in as him to fetch the asset.
-        if: always()
+        #
+        # A red build must never publish a tag. A tag on the Releases page is an
+        # installable APK and it outlives the run that made it: run 118 failed its
+        # tests and still produced one, and it had to be deleted by hand. success()
+        # is written out on purpose - always() was here before, and this line is the
+        # one that changed.
+        if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ENGINE_URL_INPUT: ${{ inputs.engine_url }}
