@@ -31,8 +31,8 @@ class TodayScreen extends StatefulWidget {
   final DepartmentConfig? config;
   final MonthSchedule? schedule;
 
-  /// The month the shell is showing. The month card's button builds this one
-  /// and no other.
+  /// The month the shell is showing. The month screen builds this one and no
+  /// other.
   final DateTime? month;
 
   /// The clock. Defaults to the device's, and is the only clock on the screen.
@@ -45,6 +45,11 @@ class TodayScreen extends StatefulWidget {
   /// destination, the same page the bar's sixth tab mounts.
   final VoidCallback? onOpenDepartment;
 
+  /// Opens the month screen. Today carries the door; building the month lives
+  /// there. His decision, 24 December: the rebuild button leaves Today and the
+  /// link takes its place, in the same raise.
+  final VoidCallback? onOpenMonth;
+
   const TodayScreen({
     super.key,
     required this.header,
@@ -55,6 +60,7 @@ class TodayScreen extends StatefulWidget {
     this.now,
     this.onOpenDay,
     this.onOpenDepartment,
+    this.onOpenMonth,
   });
 
   @override
@@ -121,18 +127,19 @@ class _TodayScreenState extends State<TodayScreen>
     return _Body(children: [
       widget.header,
       const SizedBox(height: 8),
-      // A request is the only thing on this screen waiting for him, so the card
-      // is at the top - and absent at zero. A screen that says "0 requests"
-      // every morning teaches the head to stop reading that line.
-      if (waiting > 0) ...[
-        _RequestsCard(
-          count: waiting,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const RequestsPage()),
-          ),
+      // The requests room, and its one door. The card is here every day, not
+      // only on the mornings something is waiting: the room is where a doctor's
+      // code is pasted, so a head who has just taken the department over has to
+      // reach it before any request exists. At zero the card says the room's
+      // name and nothing else - no number, so the line never becomes a zero he
+      // learns to skip.
+      _RequestsCard(
+        count: waiting,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const RequestsPage()),
         ),
-        const SizedBox(height: 12),
-      ],
+      ),
+      const SizedBox(height: 12),
       _OnDutyCard(
         config: widget.config,
         schedule: schedule,
@@ -154,7 +161,11 @@ class _TodayScreenState extends State<TodayScreen>
       // nothing on this screen is reachable two ways.
       _DepartmentLine(config: widget.config, onOpen: widget.onOpenDepartment),
       const SizedBox(height: 12),
-      _MonthCard(schedule: schedule, month: widget.month),
+      _MonthCard(
+        schedule: schedule,
+        month: widget.month,
+        onOpenMonth: widget.onOpenMonth,
+      ),
     ]);
   }
 }
@@ -235,7 +246,10 @@ class _RequestsCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  l.t('requestsNeedApproval').replaceAll('{n}', l.digits('$count')),
+                  count > 0
+                      ? l.t('requestsNeedApproval')
+                          .replaceAll('{n}', l.digits('$count'))
+                      : l.t('requests'),
                   style: Theme.of(context).textTheme.bodyMedium,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1081,50 +1095,15 @@ String buildCaption(L10n l, MonthSchedule? s) {
 /// The provisional line is not decoration: Today is the screen he opens first,
 /// and a month built offline that looks final on it is a doctor planning on a
 /// table that is still moving. One line, quiet, under the sentence.
-class _MonthCard extends StatefulWidget {
+class _MonthCard extends StatelessWidget {
   final MonthSchedule? schedule;
   final DateTime? month;
 
-  const _MonthCard({this.schedule, this.month});
+  /// The door to the month. Building happens there, where the reader can see
+  /// what a rebuild would touch; this card only says where the month lives.
+  final VoidCallback? onOpenMonth;
 
-  @override
-  State<_MonthCard> createState() => _MonthCardState();
-}
-
-class _MonthCardState extends State<_MonthCard> {
-  bool _running = false;
-
-  Future<void> _generate() async {
-    if (_running) return;
-    final store = AppScope.of(context);
-    final l = L10n.of(context);
-    final at = widget.month;
-    if (at == null) return;
-    setState(() => _running = true);
-    final result = await store.generateMonth(year: at.year, month: at.month);
-    if (!mounted) return;
-    setState(() => _running = false);
-    final blocked = result.blockedKey;
-    if (blocked != null) {
-      _say(l.t(blocked));
-      return;
-    }
-    final error = result.errorKey;
-    if (error != null) {
-      final reason = l.t(error);
-      // A key the table does not carry comes back as itself; then the sentence
-      // says only that it failed, rather than printing a key at a doctor. The
-      // reason is appended the way generate.dart already appends it.
-      _say(reason == error
-          ? l.t('generateFailed')
-          : '${l.t('generateFailed')}: $reason');
-      return;
-    }
-    _say(l.t('generateDone'));
-  }
-
-  void _say(String text) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(text)));
+  const _MonthCard({this.schedule, this.month, this.onOpenMonth});
 
   @override
   Widget build(BuildContext context) {
@@ -1142,33 +1121,19 @@ class _MonthCardState extends State<_MonthCard> {
                 .bodySmall
                 ?.copyWith(color: p.muted, height: 1.4),
           ),
-          const SizedBox(height: 14),
-          FilledButton(
-            onPressed: _generate,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(44),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+          const SizedBox(height: 10),
+          // A door, not a rebuild. Building the month belongs on the month
+          // screen, where the reader is looking at what will change; Today is
+          // opened twenty times a day for a glance, and a button there that
+          // rebuilds a month is a button that can move another doctor's shifts
+          // from a screen that looks read-only. His decision, 24 December.
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: onOpenMonth,
+              icon: const Icon(Icons.chevron_right, size: 18),
+              label: Text(l.t('openMonth')),
             ),
-            // The engine runs off this thread, so this label reaches the
-            // screen before the work starts and the screen keeps painting
-            // while it runs. A button that only says "built" afterwards is the
-            // freeze the head reported.
-            child: _running
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(l.t('generating')),
-                    ],
-                  )
-                : Text(l.t('regenerate')),
           ),
         ],
       ),
@@ -1192,3 +1157,4 @@ class _Body extends StatelessWidget {
     );
   }
 }
+
