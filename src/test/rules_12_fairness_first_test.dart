@@ -60,6 +60,60 @@ DepartmentConfig _collision() => const DepartmentConfig(
     );
 
 void main() {
+  test('two doctors who share a name are two entries, not one', () {
+    // `analyse` used to write `out[doctor.name]`, so two doctors called the same
+    // thing merged into one entry and the second one's numbers were simply
+    // absent from a report that still looked right. It does not crash and it does
+    // not warn: it removes a person from the report and says nothing. In an
+    // Arabic department of eight, two men with the same first name is ordinary.
+    //
+    // The fixture gives both doctors the SAME name and different ids, which is
+    // the only shape that can tell a name key from an id key. The assertion is on
+    // the population, not on a value: two doctors in, two entries out.
+    const sameName = DepartmentConfig(
+      id: 'dept-same-name',
+      name: 'Emergency Department',
+      hospital: 'Example Hospital',
+      headName: 'Dr Head',
+      weekendDays: [6, 7],
+      coverage: {
+        1: ['N'],
+        2: ['N'],
+        3: ['N'],
+        4: ['N'],
+        5: ['N'],
+        6: ['D'],
+        7: ['D'],
+      },
+      shiftCodes: [
+        ShiftCode(
+            code: 'D',
+            startMin: 8 * 60,
+            endMin: 20 * 60,
+            label: 'Day',
+            distributable: true),
+        ShiftCode(
+            code: 'N',
+            label: 'Night',
+            startMin: 20 * 60,
+            endMin: 8 * 60,
+            night: true),
+      ],
+      doctors: [
+        Doctor(id: 'doc-a', name: 'Dr Ahmed', targetShifts: 14),
+        Doctor(id: 'doc-b', name: 'Dr Ahmed', targetShifts: 14),
+      ],
+    );
+    final schedule = RosterEngine(sameName, seed: 202702).generate(2027, 2);
+    expect(schedule.report.analysis.length, 2,
+        reason: 'two doctors, two entries: a report that carries one entry for '
+            'two men has dropped one of them and said nothing');
+    expect(schedule.report.analysis.containsKey('doc-a'), isTrue,
+        reason: 'the analysis is keyed by id, which is the only key that cannot '
+            'collide');
+    expect(schedule.report.analysis.containsKey('doc-b'), isTrue);
+  });
+
   test('the month really is a collision: 20 nights and 8 days for two doctors',
       () {
     // The fixture's own arithmetic, stated so the tests below cannot pass on a
@@ -111,7 +165,7 @@ void main() {
     final switches = <String>[];
     for (final doctor in _collision().doctors) {
       shifts.add('${doctor.id}=${schedule.report.perDoctor[doctor.id] ?? 0}');
-      final analysis = schedule.report.analysis[doctor.name];
+      final analysis = schedule.report.analysis[doctor.id];
       switches.add('${doctor.id}=${analysis?.familySwitches ?? -1}');
     }
     shifts.sort();
@@ -174,11 +228,12 @@ void main() {
     // the number the report carries is the number the passes counted - which is
     // the only thing that can catch a report and a month disagreeing about the
     // same month.
-    // Keyed by name: `analyse` writes `out[doctor.name]`.
+    // Keyed by id: `analyse` writes `out[doctor.id]`, because two doctors can
+    // share a name and a map keyed by name merges them without saying so.
     expect(schedule.report.analysis.length, _collision().doctors.length,
         reason: 'every doctor in the department has an entry');
     for (final doctor in _collision().doctors) {
-      final analysis = schedule.report.analysis[doctor.name];
+      final analysis = schedule.report.analysis[doctor.id];
       expect(analysis, isNotNull,
           reason: '${doctor.name} is missing from the analysis, so his switch '
               'count is not being reported at all');
