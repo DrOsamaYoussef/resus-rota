@@ -50,6 +50,13 @@ class TodayScreen extends StatefulWidget {
   /// link takes its place, in the same raise.
   final VoidCallback? onOpenMonth;
 
+  /// The month that exists but is not approved yet, or null. A screen that says
+  /// "not built" over a month that was built ten minutes ago is telling the
+  /// reader he did nothing. The two states are different facts and get different
+  /// sentences; his rule, 24 December: a screen that says something is missing
+  /// must first be sure it is missing, not merely unapproved.
+  final MonthSchedule? draftMonth;
+
   const TodayScreen({
     super.key,
     required this.header,
@@ -61,6 +68,7 @@ class TodayScreen extends StatefulWidget {
     this.onOpenDay,
     this.onOpenDepartment,
     this.onOpenMonth,
+    this.draftMonth,
   });
 
   @override
@@ -142,6 +150,7 @@ class _TodayScreenState extends State<TodayScreen>
       const SizedBox(height: 12),
       _OnDutyCard(
         config: widget.config,
+        draftMonth: widget.draftMonth,
         schedule: schedule,
         now: now,
         todayKey: key,
@@ -266,12 +275,14 @@ class _RequestsCard extends StatelessWidget {
 class _OnDutyCard extends StatelessWidget {
   final DepartmentConfig? config;
   final MonthSchedule? schedule;
+  final MonthSchedule? draftMonth;
   final DateTime now;
   final String todayKey;
 
   const _OnDutyCard({
     required this.config,
     required this.schedule,
+    this.draftMonth,
     required this.now,
     required this.todayKey,
   });
@@ -291,7 +302,10 @@ class _OnDutyCard extends StatelessWidget {
         style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted),
       ),
       child: schedule == null
-          ? Text(l.t('todayNoMonth'),
+          ? Text(
+              draftMonth == null
+                  ? l.t('todayNoMonth')
+                  : l.t('todayDraftMonth'),
               style: Theme.of(context).textTheme.bodyMedium)
           : slots.isEmpty
               ? Text(l.t('todayNoPosts'),
