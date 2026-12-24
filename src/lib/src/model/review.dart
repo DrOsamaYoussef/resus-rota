@@ -362,6 +362,9 @@ enum RequestState {
   /// A swap waiting for the colleague.
   awaitingColleague,
   awaitingHead,
+  /// Sent back to the doctor to amend and send again. It is not a refusal:
+  /// the request is still open and the next move is his.
+  returnedForAmendment,
   approved,
   refusedByColleague,
   refusedByHead,
@@ -599,7 +602,11 @@ class RosterRequest {
         targetFrom: j['targetFrom'] as String?,
         targetTo: j['targetTo'] as String?,
         suggestion: j['suggestion'] as String?,
-        state: RequestState.values.firstWhere((v) => v.name == j['state']),
+        // A state this build does not know is not a reason to throw on the
+        // doctor's screen: it is read as waiting for the head, which asks
+        // nothing of him and claims neither an approval nor a refusal.
+        state: RequestState.values.firstWhere((v) => v.name == j['state'],
+            orElse: () => RequestState.awaitingHead),
         colleagueAt: j['colleagueAt'] as String?,
         headAt: j['headAt'] as String?,
         headId: j['headId'] as String?,
