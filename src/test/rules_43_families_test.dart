@@ -113,7 +113,7 @@ void main() {
 
     for (final doctor in config.doctors) {
       final expected = _switches(_hisFamilies(schedule, doctor.id));
-      final analysis = schedule.report.analysis[doctor.name];
+      final analysis = schedule.report.analysis[doctor.id];
       expect(analysis, isNotNull,
           reason: 'the analysis is keyed by the name a head reads');
       expect(analysis!.familySwitches, expected,
