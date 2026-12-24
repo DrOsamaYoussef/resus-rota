@@ -1121,7 +1121,24 @@ class _MonthCardState extends State<_MonthCard> {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: Text(l.t('regenerate')),
+            // The engine runs off this thread, so this label reaches the
+            // screen before the work starts and the screen keeps painting
+            // while it runs. A button that only says "built" afterwards is the
+            // freeze the head reported.
+            child: _running
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(l.t('generating')),
+                    ],
+                  )
+                : Text(l.t('regenerate')),
           ),
         ],
       ),
