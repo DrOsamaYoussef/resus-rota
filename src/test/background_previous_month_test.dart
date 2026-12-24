@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:resus_rota/src/engine/background.dart';
@@ -12,6 +14,13 @@ import 'package:resus_rota/src/model/model.dart';
 /// different month than the store used to produce - a silent change to the
 /// roster, dressed up as a fix for a frozen screen. These two compare the paths
 /// month for month through their own JSON, so a difference shows as a diff.
+///
+/// One field is neutralised before the comparison and nothing else is: takenAt
+/// is the wall clock when the month was generated (month_inputs.dart sets it
+/// from DateTime.now()), so two builds seconds apart can never agree on it.
+/// Comparing it made these tests fail on every run and measure nothing. Both
+/// sides get one fixed value, every other path is compared in full, and every
+/// path that still differs is printed before the test fails.
 void main() {
   DepartmentConfig department() => const DepartmentConfig(
         id: 'dept-bg',
@@ -40,6 +49,63 @@ void main() {
         ],
       );
 
+  /// The JSON as it crosses the isolate boundary, with the generation clock set
+  /// to one fixed value. A JSON round trip, so both sides are compared as the
+  /// same shape they are actually serialised to.
+  Map<String, dynamic> neutral(Map<String, dynamic> json) {
+    final copy = jsonDecode(jsonEncode(json)) as Map<String, dynamic>;
+    final terms = copy['terms'];
+    if (terms is Map<String, dynamic> && terms.containsKey('takenAt')) {
+      terms['takenAt'] = '1970-01-01T00:00:00';
+    }
+    return copy;
+  }
+
+  /// Every path whose value differs, named in full - not a truncated value, not
+  /// just the first key. An empty list is the proof that the only field that
+  /// ever differed between the two paths was the clock.
+  List<String> differingPaths(Object? a, Object? b, [String path = '']) {
+    if (a is Map && b is Map) {
+      final keys = <Object>{...a.keys, ...b.keys}.toList()
+        ..sort((x, y) => x.toString().compareTo(y.toString()));
+      final out = <String>[];
+      for (final key in keys) {
+        final sub = path.isEmpty ? '$key' : '$path.$key';
+        if (!a.containsKey(key) || !b.containsKey(key)) {
+          out.add(sub);
+        } else {
+          out.addAll(differingPaths(a[key], b[key], sub));
+        }
+      }
+      return out;
+    }
+    if (a is List && b is List) {
+      final out = <String>[];
+      if (a.length != b.length) out.add('$path.length');
+      final n = a.length < b.length ? a.length : b.length;
+      for (var i = 0; i < n; i++) {
+        out.addAll(differingPaths(a[i], b[i], '$path[$i]'));
+      }
+      return out;
+    }
+    return a == b ? const <String>[] : <String>[path];
+  }
+
+  /// Prints every differing path, then fails on any of them.
+  void expectSameMonth(
+    Map<String, dynamic> directJson,
+    Map<String, dynamic> backgroundJson,
+    String reason,
+  ) {
+    final paths = differingPaths(directJson, backgroundJson);
+    for (final path in paths) {
+      // ignore: avoid_print
+      print('DIFF PATH $path');
+    }
+    expect(paths, isEmpty, reason: '$reason. Differing paths: $paths');
+    expect(backgroundJson, equals(directJson), reason: reason);
+  }
+
   test('the background build is the same month as the direct build', () async {
     final previous =
         RosterEngine(department(), seed: 202611).generate(2026, 11);
@@ -52,9 +118,12 @@ void main() {
 
     expect(background, isNotNull,
         reason: 'the background build answered with nothing');
-    expect(background!.toJson(), equals(direct.toJson()),
-        reason: 'the month changed when the build left the screen thread: '
-            'previousMonth did not travel with it');
+    expectSameMonth(
+      neutral(direct.toJson()),
+      neutral(background!.toJson()),
+      'the month changed when the build left the screen thread: '
+      'previousMonth did not travel with it',
+    );
   });
 
   test('with no month before, both paths still agree', () async {
@@ -64,6 +133,10 @@ void main() {
         await BackgroundGeneration().run(department(), 2026, 12, seed: 202612);
 
     expect(background, isNotNull);
-    expect(background!.toJson(), equals(direct.toJson()));
+    expectSameMonth(
+      neutral(direct.toJson()),
+      neutral(background!.toJson()),
+      'the two paths disagree even with no month before',
+    );
   });
 }
