@@ -42,6 +42,48 @@ void main() {
         home: Scaffold(body: child),
       );
 
+  testWidgets('a month that exists but is not approved says so', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    final store = AppStore();
+    await store.load();
+    await store.saveDepartment(department());
+    await store.setActiveDepartment('dept-door');
+    final built = RosterEngine(department(), seed: 202612).generate(2026, 12);
+
+    await tester.pumpWidget(host(TodayScreen(
+      header: const SizedBox.shrink(),
+      store: store,
+      config: department(),
+      schedule: null,
+      draftMonth: built,
+      month: DateTime(2026, 12),
+      now: () => DateTime(2026, 12, 15, 9, 0),
+    )));
+    await tester.pump();
+    final l = L10n.of(tester.element(find.byType(TodayScreen)));
+
+    expect(find.text(l.t('todayDraftMonth')), findsOneWidget,
+        reason: 'a built month waiting for approval is not "not built"');
+    expect(find.text(l.t('todayNoMonth')), findsNothing,
+        reason: 'the not-built sentence belongs to the case where nothing exists');
+
+    await tester.pumpWidget(host(TodayScreen(
+      key: const ValueKey('empty'),
+      header: const SizedBox.shrink(),
+      store: store,
+      config: department(),
+      schedule: null,
+      month: DateTime(2026, 12),
+      now: () => DateTime(2026, 12, 15, 9, 0),
+    )));
+    await tester.pump();
+    expect(find.text(l.t('todayNoMonth')), findsOneWidget);
+  });
+
   testWidgets('Today carries the door to the month, not the rebuild button',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
