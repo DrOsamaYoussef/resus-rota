@@ -117,6 +117,14 @@ class MonthReview {
   /// of a full review.
   final List<String> sentTo;
 
+  /// The names those people were known by at the moment the month was sent,
+  /// keyed by doctor id. Written with the send, never looked up later: a
+  /// notice names people as they were when it went out, and a doctor who is
+  /// renamed, or who leaves, keeps the name the head was told about. Empty on
+  /// a review written before this field existed, and on a month sent without
+  /// names - both read as "no name recorded", which is not the same as a name.
+  final Map<String, String> sentNames;
+
   final Map<String, ReviewResponse> responses;
   final MonthStatus status;
   final ApprovalPath? path;
@@ -135,6 +143,7 @@ class MonthReview {
     this.sentAt,
     this.sentBy,
     this.sentTo = const [],
+    this.sentNames = const {},
     this.responses = const {},
     this.status = MonthStatus.draft,
     this.path,
@@ -178,6 +187,7 @@ class MonthReview {
     String? sentAt,
     String? sentBy,
     List<String>? sentTo,
+    Map<String, String>? sentNames,
     Map<String, ReviewResponse>? responses,
     MonthStatus? status,
     ApprovalPath? path,
@@ -192,6 +202,7 @@ class MonthReview {
         sentAt: sentAt ?? this.sentAt,
         sentBy: sentBy ?? this.sentBy,
         sentTo: sentTo ?? this.sentTo,
+        sentNames: sentNames ?? this.sentNames,
         responses: responses ?? this.responses,
         status: status ?? this.status,
         path: path ?? this.path,
@@ -207,6 +218,7 @@ class MonthReview {
         if (sentAt != null) 'sentAt': sentAt,
         if (sentBy != null) 'sentBy': sentBy,
         if (sentTo.isNotEmpty) 'sentTo': sentTo,
+        if (sentNames.isNotEmpty) 'sentNames': sentNames,
         'responses': responses.values.map((r) => r.toJson()).toList(),
         'status': status.name,
         if (path != null) 'path': path!.name,
@@ -224,6 +236,7 @@ class MonthReview {
       sentAt: j['sentAt'] as String?,
       sentBy: j['sentBy'] as String?,
       sentTo: (j['sentTo'] as List?)?.cast<String>() ?? const [],
+      sentNames: ((j['sentNames'] as Map?) ?? const {}).cast<String, String>(),
       responses: {
         for (final r in list)
           (r as Map<String, dynamic>)['doctorId'] as String:
@@ -251,6 +264,7 @@ class MonthReview {
     required String at,
     required int hours,
     List<String> to = const [],
+    Map<String, String> names = const {},
   }) {
     final change = StateChange(
         from: status,
@@ -262,6 +276,7 @@ class MonthReview {
       sentAt: at,
       sentBy: headId,
       sentTo: to,
+      sentNames: names,
       status: MonthStatus.inReview,
       history: [...history, change],
     );
