@@ -1,0 +1,89 @@
+name: publish web bundle
+
+# Takes the web bundle a green run already built and puts its exact bytes on a
+# branch, so a deploy uses what the CI produced - no local build, no drift, and
+# the build stamp inside the bundle stays the stamp of the run that made it.
+#
+# 24 Dec: written because the site was serving a bundle from an older tree and
+# an artifact cannot be fetched without a token from outside. This workflow is
+# the token: it runs in the repository and pushes the bytes where they can be
+# read.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'the run whose resus-rota-web artifact is published'
+        required: true
+        default: '51516549976'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse a run that is not green
+        # The same rule as the tag and the APK: nothing is published from a red
+        # build. Here it is checked rather than inherited, because this job is
+        # triggered by hand and does not share the other run's status.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          c=$(gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${{ inputs.run_id }}" --jq .conclusion)
+          echo "run ${{ inputs.run_id }} conclusion: $c"
+          if [ "$c" != "success" ]; then
+            echo "::error::run ${{ inputs.run_id }} is $c; nothing is published"
+            exit 1
+          fi
+
+      - name: Download the web bundle the run built
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p out
+          gh run download "${{ inputs.run_id }}" -n resus-rota-web -D out --repo "$GITHUB_REPOSITORY"
+          echo "files: $(find out -type f | wc -l)"
+          ls -l out | head
+
+      - name: Put the bytes on the web-bundle branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cd out
+          sha256sum main.dart.js index.html > /tmp/bundle.sha256
+          stat -c '%n %s' main.dart.js index.html >> /tmp/bundle.sha256
+          cat /tmp/bundle.sha256
+          cd "$RUNNER_TEMP"
+          rm -rf br && mkdir br && cd br
+          git init -q
+          git config user.name "web-bot"
+          git config user.email "web-bot@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin web-bundle; then
+            git checkout -q -B web-bundle FETCH_HEAD
+          else
+            git checkout -q --orphan web-bundle
+            git rm -rq --cached . >/dev/null 2>&1 || true
+          fi
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r "$GITHUB_WORKSPACE/out/." .
+          cp /tmp/bundle.sha256 BUNDLE.sha256
+          printf 'run: %s\ncommit: %s\n' "${{ inputs.run_id }}" "${GITHUB_SHA}" > SOURCE
+          git add -A
+          git commit -qm "web bundle from run ${{ inputs.run_id }}"
+          git push -q origin HEAD:web-bundle
+
+      - name: Summary
+        run: |
+          {
+            echo "### web bundle published to branch web-bundle"
+            echo '```'
+            cat /tmp/bundle.sha256
+            echo "run: ${{ inputs.run_id }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
