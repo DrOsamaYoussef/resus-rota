@@ -1,0 +1,563 @@
+name: android release apk
+
+on:
+  # A push to main is the state the site is served from, so it is tested and
+  # deployed without anyone having to open this page: a commit that sits
+  # untested until someone remembers to dispatch it is a commit nobody checked.
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      engine_url:
+        description: 'ENGINE_URL compiled into the app. Leave EMPTY for a device-only proof build.'
+        required: false
+        default: 'https://engine.resuspass.com'
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the source tree
+        run: |
+          set -e
+          ls -l
+          # The app source is committed under src/ now: no archive, no pin, no
+          # patch copies. If this step fails the source is not in the checkout.
+          test -f src/pubspec.yaml || { echo "::error::src/pubspec.yaml missing from the checkout"; ls -l; exit 1; }
+          test -d src/lib || { echo "::error::src/lib missing from the checkout"; exit 1; }
+          grep -n 'url_launcher' src/pubspec.yaml || echo "::warning::url_launcher is not in the pubspec"
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Versions
+        run: |
+          flutter --version
+          java -version
+
+      - name: Dependencies
+        working-directory: src
+        run: flutter pub get
+
+      - name: Analyze first (fails on errors, not on warnings)
+        # The build is twenty minutes and a broken file costs all of it. Before this
+        # step existed a compile error in one test file was only found at the end,
+        # after the APK had been built. It runs before anything is built, and it
+        # fails on errors only: a warning must not stop a release, a broken file must.
+        working-directory: src
+        run: |
+          set +e
+          # lib and test only: the tool/ scripts are not shipped and carry their own
+          # long-standing errors; the gate is for the code that is built and tested.
+          flutter analyze lib test --no-fatal-infos --no-fatal-warnings > /tmp/analyze.log 2>&1
+          code=$?
+          tail -40 /tmp/analyze.log
+          echo "---- analyze exit code: $code"
+          # The job log is long and the viewer shows one window of it. When the gate
+          # stops the run, the reason goes into the run summary where it can be read.
+          if [ "$code" -ne 0 ]; then
+            {
+              echo "### analyze stopped the run"
+              echo '```'
+              grep -E "error|warning" /tmp/analyze.log | head -30
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $code
+
+      - name: Launcher class matches the namespace (pre-build)
+        working-directory: src
+        run: python3 tool/check_launcher.py --tree .
+
+      - name: Gradle check (fails fast on a version floor)
+        working-directory: src
+        run: |
+          set -x
+          # GitHub runs a step under bash -e: a failing command ends it before the
+          # tail print can run. +e here so every command's exit code is captured
+          # and printed, and the step then exits with the real one.
+          set +e
+          # The step's own log is an artifact, not a hope: the Actions log
+          # viewer renders lines lazily, so a failing Gradle step showed the
+          # step list and nothing else, and the one line that names the
+          # problem was unreachable. Everything this step writes is collected
+          # into /tmp/gradle.log on exit and uploaded below.
+          trap 'cat /tmp/gradle-help.log /tmp/gradle-tasks.log /tmp/gradle-aar.log /tmp/gradle-deps.txt 2>/dev/null > /tmp/gradle.log' EXIT
+          flutter build apk --release --config-only
+          cd android
+          # A Gradle distribution download can die without ever printing why:
+          # the whole output is captured here and the tail printed, so the step
+          # names its own failure instead of leaving a wall of dots.
+          ./gradlew --no-daemon --quiet --console=plain help > /tmp/gradle-help.log 2>&1
+          help_code=$?
+          echo "---- gradle help exit code: $help_code"
+          tail -40 /tmp/gradle-help.log
+          if [ "$help_code" != "0" ]; then exit "$help_code"; fi
+          ./gradlew --no-daemon --quiet --console=plain :app:tasks --all > /tmp/gradle-tasks.log 2>&1
+          tasks_code=$?
+          echo "---- gradle tasks exit code: $tasks_code"
+          tail -15 /tmp/gradle-tasks.log
+          if grep -q 'checkReleaseAarMetadata' /tmp/gradle-tasks.log; then
+            ./gradlew --no-daemon --quiet --console=plain :app:checkReleaseAarMetadata > /tmp/gradle-aar.log 2>&1
+            aar_code=$?
+            echo "---- checkReleaseAarMetadata exit code: $aar_code"
+            tail -30 /tmp/gradle-aar.log
+            exit $aar_code
+          else
+            echo "print: no :app:checkReleaseAarMetadata task on this AGP; resolving the release classpath instead"
+            ./gradlew --no-daemon --quiet --console=plain :app:dependencies --configuration releaseRuntimeClasspath > /tmp/gradle-deps.txt 2>&1
+            code=$?
+            echo "---- app:dependencies exit code: $code"
+            tail -30 /tmp/gradle-deps.txt
+            exit $code
+          fi
+
+      - name: Upload the Gradle log
+        # Runs even when the check above failed, which is the only case that
+        # matters: the artifact is how the failure text becomes readable.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-log
+          path: /tmp/gradle.log
+          if-no-files-found: warn
+
+
+      - name: Release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -eo pipefail
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set - this build stays debug-signed and will not install over the release build on his phone"
+            exit 0
+          fi
+          KS="$RUNNER_TEMP/release.jks"
+          # A secret pasted into a web form can carry a trailing newline. base64
+          # tolerates it; a keystore password does not, and keytool only says
+          # "password was incorrect". Strip it here and print lengths, never values.
+          KEYSTORE_BASE64="$(printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n')"
+          RAW_PW_LEN=${#KEYSTORE_PASSWORD}
+          KEYSTORE_PASSWORD="$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '\r\n')"
+          echo "password chars: raw $RAW_PW_LEN, trimmed ${#KEYSTORE_PASSWORD}"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KS"
+          echo "keystore bytes: $(wc -c < "$KS")"
+          echo "keystore sha256: $(sha256sum "$KS" | cut -d' ' -f1)"
+          if ! keytool -list -keystore "$KS" -storepass "$KEYSTORE_PASSWORD"; then
+            echo "::error::the keystore will not open with the stored password - fix ANDROID_KEYSTORE_PASSWORD before building"
+            exit 1
+          fi
+          # The Gradle build signs with android/key.properties, and until now
+          # nothing wrote one: the keystore lived in RUNNER_TEMP and the APK was
+          # only re-signed afterwards, so build.gradle.kts saw no keystore and its
+          # release-signing gate refused :app:assembleRelease. Run 106 built for
+          # 19s and stopped there. Writing key.properties here is what makes the
+          # build itself release-signed; it is written into the checkout, never
+          # committed.
+          ALIAS=$(keytool -list -keystore "$KS" -storepass "$KEYSTORE_PASSWORD" \
+                  | awk -F, '/PrivateKeyEntry/ {gsub(/^[ \t]+|[ \t]+$/,"",$1); print $1; exit}')
+          echo "key alias length: ${#ALIAS}"
+          if [ -n "$ALIAS" ]; then
+            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$KS" "$KEYSTORE_PASSWORD" "$ALIAS" "${ANDROID_KEY_PASSWORD:-$KEYSTORE_PASSWORD}" \
+              > src/android/key.properties
+            echo "key.properties written: $(wc -l < src/android/key.properties) lines"
+          else
+            echo "::error::no private key entry alias could be read from the keystore, so the build cannot be release-signed"
+            exit 1
+          fi
+          echo "KEYSTORE_PATH=$KS" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build stamp
+        run: |
+          STAMP="${GITHUB_SHA:0:7}-$(date -u +%Y%m%dT%H%MZ)"
+          echo "BUILD_STAMP=$STAMP" >> "$GITHUB_ENV"
+          echo "build stamp: $STAMP"
+
+      - name: Build the release APKs
+        working-directory: src
+        run: flutter build apk --release --split-per-abi --dart-define=ENGINE_URL=${{ inputs.engine_url }} --dart-define=BUILD_STAMP=$BUILD_STAMP
+
+      - name: Launcher class is in the built APKs (post-build)
+        working-directory: src
+        run: |
+          set -e
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            echo "checking $apk"
+            python3 tool/check_launcher.py --apk "$apk"
+          done
+
+      - name: Sign the APKs with the release key
+        working-directory: src
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -e
+          mkdir -p signed
+          if [ -z "$KEYSTORE_PATH" ]; then
+            echo "::warning::no release keystore - publishing the debug-signed APKs instead, which will NOT install over the release build"
+            cp build/app/outputs/flutter-apk/*.apk signed/
+            exit 0
+          fi
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          KEYSTORE_PASSWORD="$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '\r\n')"
+          ALIAS=$(keytool -list -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" \
+                  | awk -F, '/PrivateKeyEntry/ {gsub(/^[ \t]+|[ \t]+$/,"",$1); print $1; exit}')
+          echo "key alias length: ${#ALIAS}"
+          if [ -z "$ALIAS" ]; then
+            echo "::error::no private key entry alias could be read from the keystore"
+            keytool -list -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" || true
+            exit 1
+          fi
+          KEYPASS="$(printf '%s' "${KEY_PASSWORD:-$KEYSTORE_PASSWORD}" | tr -d '\r\n')"
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            out="signed/$(basename "$apk")"
+            # minSdk comes from the artifact itself, never from a guess: apksigner
+            # decides from it which signature schemes a device will accept.
+            MIN_SDK=$("$BUILD_TOOLS/aapt2" dump badging "$apk" 2>/dev/null \
+                      | sed -n "s/.*sdkVersion:'\([0-9]*\)'.*/\1/p" | head -1)
+            MIN_SDK="${MIN_SDK:-21}"
+            echo "minSdk from the apk: $MIN_SDK"
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks "$KEYSTORE_PATH" --ks-key-alias "$ALIAS" \
+              --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEYPASS" \
+              --min-sdk-version "$MIN_SDK" \
+              --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+              --out "$out" "$apk"
+            echo "--- $out"
+            "$BUILD_TOOLS/apksigner" verify --print-certs "$out" | head -8
+          done
+          ls -l signed/
+
+      - name: Build the web bundle
+        # 22 Dec (main, 09:57): a red signing step must not be able to hide the site.
+        # The web deploy's gates are the test suite and this build, not APK signing.
+        if: always()
+        working-directory: src
+        run: |
+          set -e
+          flutter build web --release --dart-define=ENGINE_URL=https://engine.resuspass.com --dart-define=BUILD_STAMP=$BUILD_STAMP
+          test -f build/web/main.dart.js
+          # grep -c counts matching LINES and a minified bundle is one line: it can
+          # only ever say 0 or 1. grep -o | wc -l counts the occurrences.
+          URL_COUNT=$(grep -o 'engine\.resuspass\.com' build/web/main.dart.js | wc -l || true)
+          STORE_COUNT=$(grep -o 'resusrota\.months' build/web/main.dart.js | wc -l || true)
+          GEN_COUNT=$(grep -o 'the solve failed' build/web/main.dart.js | wc -l || true)
+          STAMP_COUNT=$(grep -o "$BUILD_STAMP" build/web/main.dart.js | wc -l || true)
+          {
+            echo "### web bundle"
+            echo '```'
+            echo "engine.resuspass.com occurrences: $URL_COUNT"
+            echo "store.dart control (resusrota.months): $STORE_COUNT"
+            echo "generate.dart literal (the solve failed): $GEN_COUNT"
+            echo "full build stamp occurrences: $STAMP_COUNT"
+            echo "build stamp: $BUILD_STAMP"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # the counters are diagnostics; only the stamp gate fails a build
+          if [ "$STAMP_COUNT" = "0" ]; then
+            echo "::error::the full build stamp $BUILD_STAMP is not in main.dart.js - the bundle cannot say which build it is"
+            exit 1
+          fi
+          if grep -q 'workers\.dev' build/web/main.dart.js; then
+            echo "the bundle still carries a workers.dev address"; exit 1
+          fi
+
+      - name: Engine constants as the compiler sees them
+        if: always()
+        working-directory: src
+        run: |
+          set -e
+          flutter test --dart-define=ENGINE_URL=https://engine.resuspass.com --dart-define=BUILD_STAMP=$BUILD_STAMP test/engine_probe_test.dart 2>&1 | tee /tmp/probe.log
+          grep 'ENGINE_PROBE' /tmp/probe.log | tee -a "$GITHUB_STEP_SUMMARY" || true
+      - name: ENGINE_URL is what the dispatch asked for
+        if: always()
+        env:
+          ENGINE_URL_INPUT: ${{ inputs.engine_url }}
+        run: |
+          set -e
+          shopt -s nullglob
+          apks=(signed/*.apk build/app/outputs/flutter-apk/*.apk)
+          if [ ${#apks[@]} -eq 0 ]; then echo "no apk built - nothing to check"; exit 0; fi
+          fail=0
+          for apk in "${apks[@]}"; do
+            tmp=$(mktemp -d)
+            unzip -q -o "$apk" 'lib/*/libapp.so' -d "$tmp" 2>/dev/null || true
+            n=$(cat "$tmp"/lib/*/libapp.so 2>/dev/null | grep -ac 'engine\.resuspass\.com' || true)
+            echo "$apk : engine.resuspass.com occurrences in libapp.so = ${n:-0}"
+            if [ -z "$ENGINE_URL_INPUT" ]; then
+              if [ "${n:-0}" != "0" ]; then
+                echo "::error::$apk carries a compiled-in engine URL but the dispatch asked for a device-only build"
+                fail=1
+              fi
+            fi
+            rm -rf "$tmp"
+          done
+          exit $fail
+
+      - name: Check the APK exists
+        working-directory: src
+        run: ls -l build/app/outputs/flutter-apk/
+
+      - name: Run the test suite
+        if: always()
+        working-directory: src
+        run: |
+          set +e
+          flutter test -r expanded > /tmp/test.log 2>&1
+          code=$?
+          tail -40 /tmp/test.log
+          echo "---- flutter test exit code: $code"
+          {
+            echo "### flutter test"
+            echo '```'
+            tail -6 /tmp/test.log
+            echo "exit code: $code"
+            echo '```'
+            # A test's printed diagnostics live only in the log, and the job viewer
+            # shows one window of it. A DIFF line names a key that differs between
+            # the two builds; it goes into the summary where it can be read.
+            if grep -q '^DIFF ' /tmp/test.log; then
+              echo "### DIFF"
+              echo '```'
+              grep '^DIFF ' /tmp/test.log | head -12
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+
+      - name: Upload the web bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resus-rota-web
+          path: src/build/web
+          if-no-files-found: error
+
+      - name: Upload the test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-test-output
+          path: /tmp/test.log
+          if-no-files-found: warn
+
+
+
+      - name: Upload the APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resus-rota-release-apk
+          path: |
+            src/signed/*.apk
+            src/build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
+
+      - name: Publish the APK to the artifacts branch
+        # Same rule as the tag below, for the same reason: a red build must not
+        # leave an installable file anywhere, and branch `artifacts` is a place a
+        # phone can fetch from. A red run's APK sat there until it was deleted by
+        # hand (apk-20261224T0510Z, run 120). success() is written out on purpose.
+        if: success()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ENGINE_URL_INPUT: ${{ inputs.engine_url }}
+        run: |
+          set -e
+          shopt -s nullglob
+          cand=(src/signed/*arm64-v8a*.apk)
+          if [ ${#cand[@]} -eq 0 ]; then cand=(src/signed/*.apk); fi
+          if [ ${#cand[@]} -eq 0 ]; then cand=(src/build/app/outputs/flutter-apk/*arm64-v8a*.apk); fi
+          if [ ${#cand[@]} -eq 0 ]; then cand=(src/build/app/outputs/flutter-apk/*.apk); fi
+          if [ ${#cand[@]} -eq 0 ]; then echo "no apk to publish"; exit 0; fi
+          APK="${cand[0]}"
+          NAME=$(basename "$APK")
+          SIZE=$(stat -c%s "$APK")
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          STAMP=$(date -u +%Y%m%dT%H%MZ)
+          OUT="apk-$STAMP-$NAME"
+          echo "publishing $NAME bytes=$SIZE sha256=$SHA"
+          {
+            echo "### release apk"
+            echo '```'
+            echo "branch:   artifacts"
+            echo "file:     $OUT"
+            echo "bytes:    $SIZE"
+            echo "sha256:   $SHA"
+            echo "built:    ${GITHUB_SHA}"
+            echo "engine_url compiled in: '${ENGINE_URL_INPUT}'"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          APK_ABS=$(realpath "$APK")
+          cd "$RUNNER_TEMP"
+          rm -rf art && mkdir art && cd art
+          git init -q
+          git config user.name "apk-bot"
+          git config user.email "apk-bot@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin artifacts; then
+            git checkout -q -B artifacts FETCH_HEAD
+          else
+            git checkout -q --orphan artifacts
+            git rm -rq --cached . >/dev/null 2>&1 || true
+          fi
+          cp "$APK_ABS" "$OUT"
+          printf '{"file":"%s","bytes":%s,"sha256":"%s","built_commit":"%s","engine_url":"%s","run":"%s"}\n' \
+            "$OUT" "$SIZE" "$SHA" "${GITHUB_SHA}" "${ENGINE_URL_INPUT}" "${GITHUB_RUN_ID}" > "apk-$STAMP.json"
+          git add -A
+          git commit -qm "apk $STAMP $NAME bytes=$SIZE sha256=$SHA engine_url='${ENGINE_URL_INPUT}'"
+          git push -q origin HEAD:artifacts
+          echo "published to branch artifacts: $OUT"
+
+      - name: Attach the APK to a GitHub release
+        # v1.13 (23 Dec 00:10): the phone route. A release asset opens on the phone and
+        # installs; nothing new is created and no secret is used. The repo is private, so
+        # the phone browser has to be signed in as him to fetch the asset.
+        #
+        # A red build must never publish a tag. A tag on the Releases page is an
+        # installable APK and it outlives the run that made it: run 118 failed its
+        # tests and still produced one, and it had to be deleted by hand. success()
+        # is written out on purpose - always() was here before, and this line is the
+        # one that changed.
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ENGINE_URL_INPUT: ${{ inputs.engine_url }}
+        run: |
+          set -e
+          shopt -s nullglob
+          cand=(src/signed/*arm64-v8a*.apk)
+          if [ ${#cand[@]} -eq 0 ]; then cand=(src/signed/*.apk); fi
+          if [ ${#cand[@]} -eq 0 ]; then cand=(src/build/app/outputs/flutter-apk/*arm64-v8a*.apk); fi
+          if [ ${#cand[@]} -eq 0 ]; then cand=(src/build/app/outputs/flutter-apk/*.apk); fi
+          if [ ${#cand[@]} -eq 0 ]; then echo "::error::no APK to attach to a release"; exit 1; fi
+          APK="${cand[0]}"
+          SIZE=$(stat -c%s "$APK")
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          STAMP=$(date -u +%Y%m%dT%H%MZ)
+          TAG="apk-$STAMP"
+          ASSET="resus-rota-arm64-release.apk"
+          NOTES="APK built from ${GITHUB_SHA}.
+          bytes: ${SIZE}
+          sha256: ${SHA}
+          engine_url input: '${ENGINE_URL_INPUT}', compiled value see the ENGINE_URL gate step"
+          gh release create "$TAG" "${APK}#${ASSET}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --notes "$NOTES"
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          echo "released: $URL asset=$ASSET bytes=$SIZE sha256=$SHA"
+          {
+            echo "### release"
+            echo '```'
+            echo "tag:      $TAG"
+            echo "url:      $URL"
+            echo "asset:    $ASSET"
+            echo "bytes:    $SIZE"
+            echo "sha256:   $SHA"
+            echo "built:    ${GITHUB_SHA}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy the site to rota.resuspass.com
+        # 24 Dec, on the owner's word ("اعمله"): the site is a Cloudflare Worker
+        # named resus-rota on the Resuspass account, reached as a custom domain.
+        # Not Pages, and there is no publish step anywhere else - this is the
+        # only path, and it runs here so the bytes that go live are the bytes
+        # this run built and tested.
+        #
+        # Same rule as the tag and the APK: a red build publishes nothing. And
+        # main only: a branch or a pull request never reaches the live site.
+        #
+        # R136: the step logs its own deployment id, version, bundle hash and
+        # build stamp, and it fails if the live bundle is not the one it built.
+        if: success() && github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        working-directory: src
+        run: |
+          set -e
+          set -o pipefail
+          echo "installing wrangler"
+          npm i -g wrangler@4 >/dev/null 2>&1
+          wrangler --version
+
+          ACCOUNT=$(wrangler whoami --json 2>/dev/null | python3 -c "import sys,json;d=json.load(sys.stdin);a=d.get('accounts') or [];print(a[0]['id'] if a else '')")
+          if [ -z "$ACCOUNT" ]; then echo "::error::the token reaches no Cloudflare account"; exit 1; fi
+          export CLOUDFLARE_ACCOUNT_ID="$ACCOUNT"
+          echo "account: $ACCOUNT"
+
+          # An absolute path: wrangler resolves a relative assets.directory from
+          # the config file's own directory, and the config lives in $RUNNER_TEMP.
+          # Run 122 failed on exactly that ("does not exist:
+          # /home/runner/work/_temp/build/web"), so the path is written out.
+          cat > "$RUNNER_TEMP/wrangler.jsonc" <<JSON
+          {
+            "name": "resus-rota",
+            "compatibility_date": "2025-11-01",
+            "assets": { "directory": "${GITHUB_WORKSPACE}/src/build/web" }
+          }
+          JSON
+
+          BUNDLE=$(sha256sum build/web/main.dart.js | cut -d' ' -f1)
+          STAMP=$(grep -oE '[0-9a-f]{7}-[0-9]{8}T[0-9]{4}Z' build/web/main.dart.js | head -1)
+          echo "bundle sha256: $BUNDLE"
+          echo "build stamp:   $STAMP"
+
+          echo "uploading the version"
+          wrangler versions upload --config "$RUNNER_TEMP/wrangler.jsonc" 2>&1 | tee /tmp/upload.log
+          VERSION=$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' /tmp/upload.log | head -1)
+          if [ -z "$VERSION" ]; then echo "::error::no version id came back from the upload"; exit 1; fi
+          echo "version: $VERSION"
+
+          echo "sending 100% of the traffic to it"
+          wrangler versions deploy "$VERSION@100%" --yes --config "$RUNNER_TEMP/wrangler.jsonc" 2>&1 | tee /tmp/deploy.log
+          DEPLOY=$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' /tmp/deploy.log | grep -v "$VERSION" | head -1)
+          echo "deployment: ${DEPLOY:-see the deploy log}"
+
+          echo "checking the live bytes"
+          ok=0
+          for i in $(seq 1 12); do
+            curl -fsS "https://rota.resuspass.com/main.dart.js?cb=$RANDOM$i" -o /tmp/live.js || true
+            if [ -s /tmp/live.js ]; then
+              LIVE=$(sha256sum /tmp/live.js | cut -d' ' -f1)
+              if [ "$LIVE" = "$BUNDLE" ]; then ok=1; echo "live bundle matches on try $i"; break; fi
+              echo "try $i: live $LIVE differs from built $BUNDLE"
+            fi
+            sleep 10
+          done
+          if [ "$ok" -ne 1 ]; then echo "::error::the live main.dart.js is not the bundle this run built"; exit 1; fi
+          LIVE_STAMP=$(grep -oE '[0-9a-f]{7}-[0-9]{8}T[0-9]{4}Z' /tmp/live.js | head -1)
+          echo "live stamp: $LIVE_STAMP"
+
+          {
+            echo "### deployed to rota.resuspass.com"
+            echo '```'
+            echo "deployment:  ${DEPLOY:-see the deploy log}"
+            echo "version:     $VERSION"
+            echo "traffic:     100%"
+            echo "bundle:      $BUNDLE"
+            echo "stamp:       $STAMP"
+            echo "live stamp:  $LIVE_STAMP"
+            echo "built:       ${GITHUB_SHA}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
