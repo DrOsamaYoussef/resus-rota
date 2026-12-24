@@ -319,6 +319,22 @@ class MonthReview {
     return null;
   }
 
+  /// Whether the head may force this review closed at [now].
+  ///
+  /// Two doors and only two. An objection freezes the clock, so the window no
+  /// longer governs and force is available at once; otherwise the deadline has
+  /// to have passed, because silence counts as consent only after it, and
+  /// offering the button early would make the window meaningless. A review with
+  /// no sent time has no deadline, and an unknown deadline is not a passed one,
+  /// so that case refuses rather than guesses.
+  bool canForceAt(String now) {
+    if (status != MonthStatus.inReview) return false;
+    if (anyObjection) return true;
+    final deadline = deadlineAt;
+    if (deadline == null) return false;
+    return now.compareTo(deadline) >= 0;
+  }
+
   /// The head approves over an objection. His reason is kept with his name.
   MonthReview force({
     required String headId,
