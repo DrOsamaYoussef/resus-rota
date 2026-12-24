@@ -13,6 +13,14 @@ on:
         required: false
         default: 'https://engine.resuspass.com'
 
+# One run per branch, and the newest wins: a push that lands while an older
+# run is still deploying must replace it, not queue behind it. Without this the
+# site is served by whichever run finished last, which is not the same thing as
+# the newest tree.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
