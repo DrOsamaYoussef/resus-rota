@@ -1217,6 +1217,24 @@ class MonthReviewPanel extends StatelessWidget {
     ];
     final allAnswered = sentTo.isNotEmpty && silent.isEmpty;
 
+    // A review that has closed says how it closed, and the difference is a
+    // difference between two facts about the department: everyone answered, or
+    // nobody objected before the window ran out. They are never shown as the
+    // same approval, and the silent ones are named, because a month that reads
+    // as if the department agreed when what happened is that nobody objected is
+    // a false record of consent.
+    final closed = review.status == MonthStatus.approved;
+    final path = review.path;
+    final headline = !closed
+        ? l.t('inReview')
+        : path == ApprovalPath.deemed
+            ? l.t('deemedApproved')
+            : path == ApprovalPath.forced
+                ? l.t('forcedApproved')
+                : path == ApprovalPath.allApproved
+                    ? l.t('allAnsweredApproved')
+                    : l.t('approved');
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1228,10 +1246,38 @@ class MonthReviewPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            l.t('inReview'),
+            headline,
             style: theme.textTheme.bodyMedium
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
+          if (closed) ...[
+            Text('${l.t('reviewClosedOn')} ${_stamp(review.closedAt)}',
+                style: theme.textTheme.bodySmall),
+            if (path == ApprovalPath.forced) ...[
+              Text('${l.t('forcedByLabel')} ${review.forcedBy ?? '-'}',
+                  style: theme.textTheme.bodySmall),
+              Text('${l.t('forceReasonLabel')} ${review.forcedReason ?? '-'}',
+                  style: theme.textTheme.bodySmall),
+            ],
+            Text(
+              '$answered ${l.t('reviewOf')} ${sentTo.length} '
+              '${l.t('reviewAnswered')}',
+              style: theme.textTheme.bodySmall,
+            ),
+            if (silent.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(l.t('neverAnswered'),
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(fontWeight: FontWeight.w600)),
+              for (final name in silent)
+                Padding(
+                  padding:
+                      const EdgeInsetsDirectional.only(start: 8, top: 2),
+                  child: Text(name, style: theme.textTheme.bodySmall),
+                ),
+            ],
+          ],
+          if (!closed) ...[
           const SizedBox(height: 6),
           Text('${l.t('reviewSentOn')} ${_stamp(review.sentAt)}',
               style: theme.textTheme.bodySmall),
@@ -1256,6 +1302,7 @@ class MonthReviewPanel extends StatelessWidget {
                 padding: const EdgeInsetsDirectional.only(start: 8, top: 2),
                 child: Text(name, style: theme.textTheme.bodySmall),
               ),
+          ],
           ],
         ],
       ),
@@ -1331,7 +1378,9 @@ class _MonthActions extends StatelessWidget {
         ],
         // The head is waiting on the doctors, not on himself: what he needs is
         // the state of the window and the names he still has to chase.
-        if (inReview) ...[
+        // An approved month that came through a review keeps its record on the
+        // screen: how it closed, and who never answered if that is how it did.
+        if (inReview || (approved && review != null)) ...[
           const SizedBox(height: 10),
           MonthReviewPanel(
             review: review,
