@@ -1696,6 +1696,14 @@ class CeilingHit {
 /// far it is from - reported, never enforced, and never the reason a month is
 /// refused or made short.
 class DoctorAnalysis {
+  /// The doctor this entry is about. Written with the entry so a stored month
+  /// can be keyed by id at load without the department's config to hand: the
+  /// report used to be keyed by NAME, and two doctors who share a name merged
+  /// into one entry. A month written before this field existed carries no id,
+  /// and `GenerationReport.fromJson` keeps its name under a key that says it
+  /// could not be placed rather than dropping him.
+  final String? doctorId;
+
   final int blocks;
   final int singleDayBlocks;
   final int familySwitches;
@@ -1705,6 +1713,7 @@ class DoctorAnalysis {
   final List<CeilingHit> overCeilings;
 
   const DoctorAnalysis({
+    this.doctorId,
     required this.blocks,
     required this.singleDayBlocks,
     required this.familySwitches,
@@ -1721,6 +1730,7 @@ class DoctorAnalysis {
       '$daysOffTaken (debt $daysOffDebt), longest run off $longestDaysOffRun';
 
   Map<String, dynamic> toJson() => {
+        if (doctorId != null) 'doctorId': doctorId,
         'blocks': blocks,
         'singleDayBlocks': singleDayBlocks,
         'familySwitches': familySwitches,
@@ -1731,6 +1741,7 @@ class DoctorAnalysis {
       };
 
   static DoctorAnalysis fromJson(Map<String, dynamic> j) => DoctorAnalysis(
+        doctorId: j['doctorId'] as String?,
         blocks: (j['blocks'] as num?)?.toInt() ?? 0,
         singleDayBlocks: (j['singleDayBlocks'] as num?)?.toInt() ?? 0,
         familySwitches: (j['familySwitches'] as num?)?.toInt() ?? 0,
@@ -2589,6 +2600,32 @@ class GenerationReport {
         if (scoreTrace.isNotEmpty) 'scoreTrace': scoreTrace,
       };
 
+  /// The analysis keyed by doctor id, whoever wrote the month.
+  ///
+  /// A month written before the key changed carries doctor NAMES as keys, and a
+  /// month written after carries ids. Both must read back the same, because a
+  /// month approved on 20 December must not read differently on 24 December:
+  /// nothing crashes if it does, and a reader that looks up by id on an old
+  /// month gets null and prints a report with a doctor missing from it - which
+  /// is the defect this key change exists to fix, moved into the stored record.
+  ///
+  /// Where an entry carries its own id, that id is the key. Where it does not,
+  /// the old name is kept and marked `unresolved:`, so a report over an old month
+  /// can name the doctor it could not place instead of omitting him. The live
+  /// config is deliberately not consulted here: it is not in scope at load, and a
+  /// doctor who has left is exactly the case that would not resolve against it.
+  static Map<String, DoctorAnalysis> _analysisByDoctorId(Map raw) {
+    final out = <String, DoctorAnalysis>{};
+    raw.forEach((key, value) {
+      final name = key.toString();
+      final analysis =
+          DoctorAnalysis.fromJson((value as Map).cast<String, dynamic>());
+      final id = analysis.doctorId;
+      out[id ?? 'unresolved:$name'] = analysis;
+    });
+    return out;
+  }
+
   static GenerationReport fromJson(Map<String, dynamic> j) => GenerationReport(
         familySwitchTrace: ((j['familySwitchTrace'] as Map?) ?? const {})
             .map((k, v) => MapEntry(k.toString(), (v as num).toInt())),
@@ -2605,9 +2642,7 @@ class GenerationReport {
         targets: ((j['targets'] as Map?) ?? const {})
             .map((k, v) => MapEntry(k.toString(), (v as num).toInt())),
         breaches: ((j['breaches'] as List?) ?? const []).cast<String>().toList(),
-        analysis: ((j['analysis'] as Map?) ?? const {}).map((k, v) => MapEntry(
-            k.toString(),
-            DoctorAnalysis.fromJson((v as Map).cast<String, dynamic>()))),
+        analysis: _analysisByDoctorId((j['analysis'] as Map?) ?? const {}),
         capacity: (j['capacity'] as num?)?.toInt() ?? 0,
         baseRequirement: (j['baseRequirement'] as num?)?.toInt() ??
             (j['requirement'] as num?)?.toInt() ??
