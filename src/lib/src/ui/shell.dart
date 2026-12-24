@@ -204,6 +204,9 @@ class _HomeShellState extends State<HomeShell> {
               // room - by selecting the destination rather than pushing a
               // second copy of it. The month card builds; it does not navigate.
               onOpenDay: (_) => setState(() => _tab = 3),
+              // The Department card's chevron opens the department's room - the
+              // same page the bar's sixth destination mounts.
+              onOpenDepartment: () => setState(() => _tab = 5),
             ),
             // Rota shows an approved month and nothing else: a month that has
             // not been approved has no rota to read.
@@ -247,6 +250,13 @@ class _HomeShellState extends State<HomeShell> {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
+        // The design's active tab is a navy pill, not a teal dot. The palette's
+        // primary is that navy (#123A5E) and its accent is the teal the bar used
+        // to draw; the design picks the first, and a 16 radius, the card family.
+        indicatorColor: paletteOf(context).primary,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: [
           NavigationDestination(
