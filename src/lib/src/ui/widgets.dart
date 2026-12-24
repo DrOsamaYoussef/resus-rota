@@ -9,13 +9,27 @@ class SectionCard extends StatelessWidget {
   final String title;
   final Widget child;
   final Widget? trailing;
-  const SectionCard({super.key, required this.title, required this.child, this.trailing});
+
+  /// Space between the title and the card's content. The design does not put one
+  /// fixed gap under every title: it is 11 CSS under the Department card's title
+  /// and 18.5 under On duty's, so the gap belongs to the card, not to the frame.
+  /// Measured off the approved design at 390x844 (24 Dec).
+  final double gap;
+
+  const SectionCard(
+      {super.key,
+      required this.title,
+      required this.child,
+      this.trailing,
+      this.gap = 0});
 
   @override
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        // 17, measured: the design's card top-to-title is 17.0 CSS on all three
+        // cards, and the frame was drawing 18.5.
+        padding: const EdgeInsets.all(17),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -27,7 +41,7 @@ class SectionCard extends StatelessWidget {
                 if (trailing != null) trailing!,
               ],
             ),
-            const SizedBox(height: 12),
+            if (gap > 0) SizedBox(height: gap),
             child,
           ],
         ),
@@ -723,7 +737,11 @@ String displayName(String raw) {
           .trim()
           .replaceFirst(RegExp(r'^\.\s*'), '');
       if (rest.isEmpty) return name;
-      final spaced = title.endsWith('.') ? title : '$title.';
+      // The approved 21 December design writes "Dr D 1", with no dot, so a
+      // Latin title loses its full stop here. The Arabic "د." keeps its dot:
+      // that dot is part of the abbreviation, not punctuation after it, and no
+      // design covers the Arabic form.
+      final spaced = title.startsWith('د') ? title : title.replaceAll('.', '');
       return '$spaced $rest';
     }
   }

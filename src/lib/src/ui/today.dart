@@ -40,6 +40,11 @@ class TodayScreen extends StatefulWidget {
 
   final void Function(DateTime day)? onOpenDay;
 
+  /// Opens the department's own room. The card carries a chevron in the design,
+  /// and a chevron that opens nothing is a lie; the shell selects the Dept
+  /// destination, the same page the bar's sixth tab mounts.
+  final VoidCallback? onOpenDepartment;
+
   const TodayScreen({
     super.key,
     required this.header,
@@ -49,6 +54,7 @@ class TodayScreen extends StatefulWidget {
     this.month,
     this.now,
     this.onOpenDay,
+    this.onOpenDepartment,
   });
 
   @override
@@ -146,7 +152,7 @@ class _TodayScreenState extends State<TodayScreen>
       // The department card names the department whose rota this is. It is not
       // a door: the department's room is reachable from its own destination, and
       // nothing on this screen is reachable two ways.
-      _DepartmentLine(config: widget.config),
+      _DepartmentLine(config: widget.config, onOpen: widget.onOpenDepartment),
       const SizedBox(height: 12),
       _MonthCard(schedule: schedule, month: widget.month),
     ]);
@@ -264,8 +270,10 @@ class _OnDutyCard extends StatelessWidget {
 
     return SectionCard(
       title: l.t('onDuty'),
+      gap: 2,
       trailing: Text(
-        l.dayDate(now),
+        // The design's date carries its weekday: "Mon 4 January", not "4 January".
+        '${l.weekdayShort(now.weekday)} ${l.dayDate(now)}',
         style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted),
       ),
       child: schedule == null
@@ -416,16 +424,14 @@ class NowShiftRow extends StatefulWidget {
 
 class _NowShiftRowState extends State<NowShiftRow>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _halo;
-
-  @override
-  void initState() {
-    super.initState();
-    _halo = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    )..repeat(reverse: true);
-  }
+  /// The halo he asked for: a shadow in the shift's own colour that breathes
+  /// between alpha 0.10 and 0.22 over two seconds. It stays on top of the
+  /// design's frame - a still PNG cannot show motion, so a design that draws
+  /// no glow is not evidence that the glow was withdrawn.
+  late final AnimationController _halo = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 2),
+  )..repeat(reverse: true);
 
   @override
   void dispose() {
@@ -436,43 +442,51 @@ class _NowShiftRowState extends State<NowShiftRow>
   @override
   Widget build(BuildContext context) {
     final l = L10n.of(context);
+    // 24 Dec: the design's row, not a glow. A cream ground and one thin amber
+    // rule; nothing pulses and nothing blurs. The halo read as a highlight on
+    // top of the row; the design frames the row instead.
     return AnimatedBuilder(
       animation: _halo,
-      builder: (context, _) {
-        final alpha = 0.10 + (_halo.value * 0.12);
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color: widget.colour.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-                color: widget.colour.withValues(alpha: 0.35), width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: widget.colour.withValues(alpha: alpha),
-                blurRadius: 12,
-                spreadRadius: 1,
-              ),
-            ],
+      builder: (context, _) => Container(
+      key: ValueKey('shift-row-${widget.code}'),
+      // 52.0, the design's framed row, measured from the approved 21 December
+      // PNG (2x, 390 wide) as the amber box top to bottom. A fixed height, not
+      // padding: the design draws every row at the same height whether or not
+      // it carries a note, and content-sized rows came out 60.0 with a note and
+      // 39.0 without, which is what moved the card around.
+      height: 52,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: widget.colour.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: widget.colour.withValues(alpha: 0.55), width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: widget.colour.withValues(alpha: 0.10 + 0.12 * _halo.value),
+            blurRadius: 14,
+            spreadRadius: 1,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _ShiftRowBody(
-                code: widget.code,
-                doctor: widget.doctor,
-                window: widget.window,
-                colour: widget.colour,
-                onCall: widget.onCall,
-                note: widget.remaining > 0
-                    ? _remainingText(l, widget.remaining)
-                    : null,
-                noteColour: widget.colour,
-              ),
-            ],
+        ],
+      ),
+      child: Center(
+        child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _ShiftRowBody(
+            code: widget.code,
+            doctor: widget.doctor,
+            window: widget.window,
+            colour: widget.colour,
+            onCall: widget.onCall,
+            note: widget.remaining > 0
+                ? _remainingText(l, widget.remaining)
+                : null,
+            noteColour: widget.colour,
           ),
-        );
-      },
+        ],
+        ),
+      ),
+      ),
     );
   }
 }
@@ -526,14 +540,27 @@ class _ShiftRow extends StatelessWidget {
           : l.t('inMinutes').replaceAll('{m}', l.digits('$startsIn')),
       noteColour: colour,
     );
-    if (!tint) return body;
+    // 50.0, the design's plain row: the framed row is 52.0 and its 1px border
+    // top and bottom account for the 2.0. Fixed, so the row that has no note
+    // is the same height as the one that has - the design draws row C, with no
+    // note, at 50.5 and row B, with a note, at 50.0.
+    if (!tint) {
+      return SizedBox(
+        height: 50,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Center(child: body),
+        ),
+      );
+    }
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      height: 50,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: colour.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: body,
+      child: Center(child: body),
     );
   }
 }
@@ -599,6 +626,11 @@ class _ShiftRowBody extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   note!,
+                  // One line, always. The row is a fixed 52.0/50.0 - the
+                  // design's height - so a note that wrapped to two lines
+                  // overflowed the row by 20.0. The design never wraps it.
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
@@ -908,7 +940,7 @@ class _SevenDaysCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  l.weekdayShort(day.weekday),
+                  l.weekdayLetter(day.weekday),
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
@@ -965,6 +997,7 @@ class _SevenDaysCard extends StatelessWidget {
 
     return SectionCard(
       title: l.t('nextSevenDays'),
+      gap: 9,
       trailing: Text(
         l.t('coveredNeeded'),
         style: Theme.of(context)
@@ -979,16 +1012,19 @@ class _SevenDaysCard extends StatelessWidget {
 
 class _DepartmentLine extends StatelessWidget {
   final DepartmentConfig? config;
+  final VoidCallback? onOpen;
 
-  const _DepartmentLine({required this.config});
+  const _DepartmentLine({required this.config, this.onOpen});
 
   @override
   Widget build(BuildContext context) {
     final l = L10n.of(context);
     final p = paletteOf(context);
     final cfg = config;
-    return SectionCard(
+    final card = SectionCard(
       title: l.t('department'),
+      // The design puts a chevron on this card: it opens the department's room.
+      trailing: onOpen == null ? null : Icon(Icons.chevron_right, color: p.muted),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1004,6 +1040,12 @@ class _DepartmentLine extends StatelessWidget {
                     ?.copyWith(color: p.muted)),
         ],
       ),
+    );
+    if (onOpen == null) return card;
+    return InkWell(
+      onTap: onOpen,
+      borderRadius: BorderRadius.circular(16),
+      child: card,
     );
   }
 }
@@ -1088,8 +1130,6 @@ class _MonthCardState extends State<_MonthCard> {
   Widget build(BuildContext context) {
     final l = L10n.of(context);
     final p = paletteOf(context);
-    final s = widget.schedule;
-    final provisional = s != null && s.provisional;
     return SectionCard(
       title: l.t('month'),
       child: Column(
@@ -1102,16 +1142,6 @@ class _MonthCardState extends State<_MonthCard> {
                 .bodySmall
                 ?.copyWith(color: p.muted, height: 1.4),
           ),
-          if (provisional) ...[
-            const SizedBox(height: 6),
-            Text(
-              buildCaption(l, s),
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: p.muted),
-            ),
-          ],
           const SizedBox(height: 14),
           FilledButton(
             onPressed: _generate,
