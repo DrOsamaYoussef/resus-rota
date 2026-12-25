@@ -1030,8 +1030,6 @@ class _MonthHeader extends StatelessWidget {
                           .titleMedium
                           ?.copyWith(color: tint)),
                   const Spacer(),
-                  Text('rev ${schedule.revision}',
-                      style: Theme.of(context).textTheme.bodySmall),
                   // Rule 18 from the screen: a number set here belongs to this
                   // month and to no other. The department's row is left as it
                   // is, so the next month keeps its own default.
@@ -1250,36 +1248,6 @@ class _MonthHeader extends StatelessWidget {
                         .textTheme
                         .bodySmall
                         ?.copyWith(color: p.warning)),
-              ] else ...[
-                const SizedBox(height: 6),
-                // A month that came from a sheet is named in the reader's
-                // language. The record still carries the engine's own string -
-                // imported-sheet-1 - because that is what the month was built
-                // with; what a head reads is "Imported from a sheet", not a
-                // version tag he has to decode.
-                Text(
-                    schedule.solverVersion.startsWith('imported')
-                        ? l.t('importedMonth')
-                        : '${l.t('builtByEngine')} · ${schedule.solverVersion}',
-                    style: Theme.of(context).textTheme.bodySmall),
-              ],
-              // Rules 8 and 66, on the month itself: which settings version it
-              // was built under, and whether the verdict beside it was read
-              // against that version or against today's settings. A head who
-              // changed a limit yesterday needs to know which of the two he is
-              // looking at.
-              if (schedule.terms.settingsVersion > 0) ...[
-                const SizedBox(height: 6),
-                Text(
-                    '${l.t('builtWithSettings')} · v${schedule.terms.settingsVersion}',
-                    style: Theme.of(context).textTheme.bodySmall),
-              ] else ...[
-                const SizedBox(height: 6),
-                Text(l.t('builtWithSettingsUnknown'),
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: p.muted)),
               ],
               if (approved && schedule.approvedBy != null) ...[
                 const SizedBox(height: 6),
@@ -1295,21 +1263,6 @@ class _MonthHeader extends StatelessWidget {
                         ?.copyWith(color: p.warning)),
               ],
               const SizedBox(height: 12),
-              // Rule 58: a month right in total and wrong per doctor is repaired
-              // by moving shifts, not by building it again. The action appears
-              // only when there is a number to repair, and never on an approved
-              // month - that one is locked (rule 13).
-              if (!approved &&
-                  onRepair != null &&
-                  config != null &&
-                  BreachReport.of(config!, schedule).numberGaps.isNotEmpty) ...[
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.swap_horiz_outlined, size: 18),
-                  label: Text(l.t('repairNumbers')),
-                  onPressed: onRepair,
-                ),
-                const SizedBox(height: 10),
-              ],
               // The approve action, its cover line, Save and the approved hint
               // are NOT here: he reads the month and then signs it, so they sit
               // under the grid as a footer (_MonthActions) rather than above it
