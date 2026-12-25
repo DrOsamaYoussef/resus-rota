@@ -87,9 +87,26 @@ class MonthPage extends StatefulWidget {
   final Future<void> Function()? onGenerate;
   final VoidCallback? onImport;
   final bool generating;
+
+  /// The doctor's own copy of the month: his row, every day, and none of the
+  /// head's doors.
+  ///
+  /// There is no Approve here and nothing that changes the department: the
+  /// screen is read-only, the table is narrowed to [onlyDoctorId], and in place
+  /// of the head's summary card it carries one line - his name, his shifts and
+  /// his number - because the card's detail names colleagues and his own number
+  /// is the one he came to read. Off by default, so the head's month is the
+  /// month it was.
+  final bool doctorView;
+
+  /// The one doctor the table draws. Null draws every row, which is the head's
+  /// table; the doctor's copy carries his own id and nothing else.
+  final String? onlyDoctorId;
+
   const MonthPage({super.key, required this.schedule, this.isPreview = false,
       this.focusDoctorId, this.focusDay, this.embedded = false,
-      this.onGenerate, this.onImport, this.generating = false});
+      this.onGenerate, this.onImport, this.generating = false,
+      this.doctorView = false, this.onlyDoctorId});
 
   @override
   State<MonthPage> createState() => _MonthPageState();
@@ -126,6 +143,220 @@ class _MonthPageState extends State<MonthPage> {
     if (proceed == true && context.mounted) {
       await _export(context, store, false);
     }
+  }
+
+  /// The cell the head tapped: choose one of the department's codes, or clear
+  /// the post, and read what the change costs before it is saved.
+  ///
+  /// The check runs on a copy of the month first. `store.editSlot` runs the
+  /// same validator and returns the same line, so the rules are measured in one
+  /// place; what the copy buys is the sentence *before* the press, which is the
+  /// difference between a warning and an excuse.
+  Future<void> _openCell(BuildContext context, AppStore store,
+      DepartmentConfig? config, MonthSchedule month, String date,
+      int slotIndex) async {
+    if (config == null) return;
+    final l = L10n.of(context);
+    final slots = month.days[date] ?? const <Slot>[];
+    if (slotIndex < 0 || slotIndex >= slots.length) return;
+    final slot = slots[slotIndex];
+    final doctorName = slot.doctorId == null
+        ? ''
+        : (config.doctorById(slot.doctorId!)?.name ?? slot.doctorId!);
+    var chosen = slot.code;
+    var clear = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => StatefulBuilder(
+        builder: (sheet, setSheet) {
+          final breach =
+              _previewBreach(config, month, date, slotIndex,
+                  newCode: chosen, clear: clear);
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 26),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l.t('editCell'),
+                    style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 4),
+                Text('$date · $doctorName',
+                    style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final shift in config.shiftCodes)
+                      ChoiceChip(
+                        key: Key('cell-code-${shift.code}'),
+                        label: Text(shift.code),
+                        selected: !clear && chosen == shift.code,
+                        onSelected: (_) => setSheet(() {
+                          chosen = shift.code;
+                          clear = false;
+                        }),
+                      ),
+                    ChoiceChip(
+                      key: const Key('cell-clear'),
+                      label: Text(l.t('clearCell')),
+                      selected: clear,
+                      onSelected: (_) => setSheet(() => clear = true),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                // The consequence, before the save. Not a confirmation dialog:
+                // the rule's own sentence, in the same shape the store returns.
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      breach == null
+                          ? Icons.check_circle_outline
+                          : Icons.error_outline,
+                      size: 18,
+                      color: breach == null
+                          ? paletteOf(context).muted
+                          : paletteOf(context).warning,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        breach == null
+                            ? l.t('noBreach')
+                            : '${l.t('beforeSave')} $breach',
+                        key: const Key('cell-warning'),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(
+                                color: breach == null
+                                    ? paletteOf(context).muted
+                                    : paletteOf(context).warning),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(sheet),
+                        child: Text(l.t('cancel')),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        key: const Key('cell-save'),
+                        onPressed: () async {
+                          Navigator.pop(sheet);
+                          final line = await store.editSlot(
+                            schedule: month,
+                            date: date,
+                            slotIndex: slotIndex,
+                            newDoctorId: clear ? null : slot.doctorId,
+                            by: config.headName,
+                            newCode: clear ? null : chosen,
+                          );
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text(line ?? l.t('done'))));
+                        },
+                        child: Text(l.t('save')),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// What the same edit would break, measured on a copy so nothing is written.
+  /// The wording matches `store.editSlot`'s: one rule, one sentence.
+  String? _previewBreach(DepartmentConfig config, MonthSchedule month,
+      String date, int slotIndex,
+      {String? newCode, bool clear = false}) {
+    final days = <String, List<Slot>>{
+      for (final e in month.days.entries)
+        e.key: [for (final slot in e.value) slot.copy()],
+    };
+    final slots = days[date];
+    if (slots == null || slotIndex >= slots.length) return null;
+    var slot = slots[slotIndex];
+    if (newCode != null && newCode != slot.code) {
+      slot = slot.withCode(newCode);
+      slots[slotIndex] = slot;
+    }
+    if (clear) slot.doctorId = null;
+    final preview = MonthSchedule(
+      year: month.year,
+      month: month.month,
+      days: days,
+      report: month.report,
+      state: month.state,
+      terms: month.terms,
+      seed: month.seed,
+      revision: month.revision,
+    );
+    final failures = Validator(config).run(preview).hardFailures;
+    final editedName = slot.doctorId == null
+        ? null
+        : config.doctorById(slot.doctorId!)?.name;
+    for (final failure in failures) {
+      for (final b in failure.breaches) {
+        if (b.date != date) continue;
+        if (editedName != null && b.doctor != null && b.doctor != editedName) {
+          continue;
+        }
+        return 'rule ${failure.rule}: ${b.detail}';
+      }
+    }
+    return failures.isEmpty
+        ? null
+        : 'rule ${failures.first.rule}: ${failures.first.breaches.first.detail}';
+  }
+
+  /// The last hand change, taken back.
+  ///
+  /// There was no undo in this app before today; this is it, and it is built
+  /// out of the month's own audit rather than a second copy of the days. The
+  /// reversal goes through `editSlot`, so it obeys the same rules as the change
+  /// it takes back - a past day does not move, an approved month is locked -
+  /// and leaves its own line in the audit, which is what makes a second press
+  /// undo the reversal instead of undoing the same edit twice.
+  Future<void> _undoLast(
+      BuildContext context, AppStore store, L10n l, MonthSchedule month) async {
+    if (month.audit.isEmpty) return;
+    final last = month.audit.last;
+    final slots = month.days[last.date] ?? const <Slot>[];
+    final index = slots.indexWhere(
+        (slot) => slot.doctorId == last.toDoctorId && slot.code == last.code);
+    if (index < 0) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l.t('nothingToUndo'))));
+      return;
+    }
+    final line = await store.editSlot(
+      schedule: month,
+      date: last.date,
+      slotIndex: index,
+      newDoctorId: last.fromDoctorId,
+      by: store.config?.headName ?? '',
+      newCode: last.fromCode ?? last.code,
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(line ?? l.t('undone'))));
   }
 
   Future<void> _export(
@@ -203,7 +434,9 @@ class _MonthPageState extends State<MonthPage> {
       // page contributes the month and nothing else.
       appBar: widget.embedded ? null : titledBar(context,
           title: '${l.month(schedule.month)} ${l.number(schedule.year)}',
-          actions: [
+          // The doctor's copy has no list toggle, no absence, no export: the
+          // month he was sent is read, not worked on.
+          actions: widget.doctorView ? const <Widget>[] : [
           IconButton(
             tooltip: asList ? l.t('grid') : l.t('list'),
             icon: Icon(asList ? Icons.grid_view_outlined : Icons.view_list_outlined),
@@ -217,6 +450,15 @@ class _MonthPageState extends State<MonthPage> {
             icon: const Icon(Icons.person_off_outlined),
             onPressed: () => _recordAbsence(context, store, l),
           ),
+          if (!widget.doctorView &&
+              month.state != MonthState.approved &&
+              month.audit.isNotEmpty)
+            IconButton(
+              key: const Key('month-undo-page'),
+              tooltip: l.t('undo'),
+              icon: const Icon(Icons.undo),
+              onPressed: () => _undoLast(context, store, l, month),
+            ),
           // One menu instead of three icons. At phone width four actions ate
           // the title and a head could not read which month he was looking at;
           // a menu costs one tap and gives the title its room back.
@@ -264,17 +506,33 @@ class _MonthPageState extends State<MonthPage> {
                   config: config,
                   dates: [for (final key in dates) parseDateKey(key)],
                   focusDay: widget.focusDay,
+                  onlyDoctorId: widget.onlyDoctorId,
+                  // An approved month is a record: it does not move by hand
+                  // (rule 13), so the cells are not doors until it is a draft
+                  // again. The store refuses the same edit, but a press that
+                  // opens an editor only to be turned down is a worse answer
+                  // than a cell that never offered.
+                  onCellTap: widget.doctorView || month.isApproved
+                      ? null
+                      : (date, slotIndex) => _openCell(
+                          context, store, config, month, date, slotIndex),
                 ),
                 // v1.12 (main, 22 Dec 21:38): the card sits ON the grid, not ten
                 // pixels under it. The two read as one object - the month and the
                 // numbers that describe it - and a gap between them made the card
                 // look like a separate box about something else.
-                MonthSummaryCard(schedule: schedule, config: config),
+                // The doctor's copy carries no summary card: its detail line
+                // names colleagues, and with a single row the TOTAL column
+                // already says his number, so a card would repeat it. The CORE
+                // row stays - it is the department's cover, which he needs and
+                // which names nobody.
+                if (!widget.doctorView)
+                  MonthSummaryCard(schedule: schedule, config: config),
                 // Under the grid, not above it: he reads the month, then signs.
                 // Embedded, the month's one action is the Approve row at the
                 // top of the screen; a second set of buttons under the grid is
                 // the duplication he named.
-                if (!widget.embedded)
+                if (!widget.embedded && !widget.doctorView)
                   _MonthActions(
                     // The store's copy, not the snapshot this page was opened
                     // with: an action that changed the month (approving, forcing,
@@ -299,6 +557,7 @@ class _MonthPageState extends State<MonthPage> {
             // Approve is the screen's one action and it sits where the design
             // puts it: at the top, full width, with the month's other doors
             // behind the chevron beside it.
+            if (widget.doctorView) return const SizedBox.shrink();
             final approved = month.state == MonthState.approved;
             return Padding(
               padding: const EdgeInsets.only(top: 4, bottom: 6),
@@ -323,6 +582,22 @@ class _MonthPageState extends State<MonthPage> {
                             fontSize: 20, fontWeight: FontWeight.w700)),
                   ),
                 ),
+                if (!approved && month.audit.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                        border: Border.all(color: paletteOf(context).border),
+                        borderRadius: BorderRadius.circular(8)),
+                    child: IconButton(
+                      key: const Key('month-undo'),
+                      tooltip: l.t('undo'),
+                      icon: const Icon(Icons.undo),
+                      onPressed: () => _undoLast(context, store, l, month),
+                    ),
+                  ),
+                ],
                 const SizedBox(width: 8),
                 Container(
                   width: 56,
