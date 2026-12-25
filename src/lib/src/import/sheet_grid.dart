@@ -39,7 +39,8 @@ class GridCell {
   bool get isMerged => mergedCols > 1 || mergedRows > 1;
 
   @override
-  String toString() => '[$row,$col] "$text"${fill == null ? '' : ' fill $fill'}';
+  String toString() =>
+      '[$row,$col] "$text"${fill == null ? '' : ' fill $fill'}';
 }
 
 /// A worksheet as cells, with the extent it actually uses.
@@ -107,29 +108,53 @@ class SheetGrid {
     String xml, {
     required List<String> sharedStrings,
     required List<String?> fillByStyle,
+    Set<int> dateStyles = const {},
+    bool date1904 = false,
   }) {
     final cells = <int, GridCell>{};
     var maxRow = 0;
     var maxCol = 0;
 
     for (final rowMatch
-        in RegExp(r'<row[^>]*>(.*?)</row>', dotAll: true).allMatches(xml)) {
-      for (final cellMatch in RegExp(r'<c([^>]*)(?:/>|>(.*?)</c>)', dotAll: true)
-          .allMatches(rowMatch.group(1)!)) {
+        in RegExp(r'<row\b[^>]*?(?<!/)>(.*?)</row>', dotAll: true)
+            .allMatches(xml)) {
+      for (final cellMatch
+          in RegExp(r'<c\b([^>]*?)(?:/>|>(.*?)</c>)', dotAll: true)
+              .allMatches(rowMatch.group(1)!)) {
         final attrs = cellMatch.group(1) ?? '';
         final body = cellMatch.group(2) ?? '';
         final ref = RegExp(r'r="([A-Z]+)(\d+)"').firstMatch(attrs);
         if (ref == null) continue;
         final col = columnIndex(ref.group(1)!);
         final row = int.parse(ref.group(2)!) - 1;
-        final styleIndex =
-            int.tryParse(RegExp(r's="(\d+)"').firstMatch(attrs)?.group(1) ?? '');
+        final styleIndex = int.tryParse(
+            RegExp(r's="(\d+)"').firstMatch(attrs)?.group(1) ?? '');
         final fill = styleIndex != null &&
                 styleIndex >= 0 &&
                 styleIndex < fillByStyle.length
             ? fillByStyle[styleIndex]
             : null;
-        final text = _cellText(attrs, body, sharedStrings);
+        var text = _cellText(attrs, body, sharedStrings);
+        if (dateStyles.contains(styleIndex)) {
+          final serial = double.tryParse(text);
+          if (serial != null &&
+              serial.isFinite &&
+              serial >= 0 &&
+              serial < 3000000) {
+            final epoch = date1904
+                ? DateTime.utc(1904)
+                : (serial < 60
+                    ? DateTime.utc(1899, 12, 31)
+                    : DateTime.utc(1899, 12, 30));
+            if (date1904 || serial.floor() != 60) {
+              text = epoch
+                  .add(Duration(days: serial.floor()))
+                  .toIso8601String()
+                  .split('T')
+                  .first;
+            }
+          }
+        }
         if (text.isEmpty && fill == null) continue;
         cells[_key(row, col)] =
             GridCell(row: row, col: col, text: text, fill: fill);
@@ -140,8 +165,8 @@ class SheetGrid {
 
     // Merged ranges: the anchor keeps its text and knows how far it spreads, so
     // a header merged across two days still says which days it covers.
-    for (final m
-        in RegExp(r'<mergeCell ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"').allMatches(xml)) {
+    for (final m in RegExp(r'<mergeCell ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"')
+        .allMatches(xml)) {
       final c1 = columnIndex(m.group(1)!);
       final r1 = int.parse(m.group(2)!) - 1;
       final c2 = columnIndex(m.group(3)!);
@@ -160,6 +185,18 @@ class SheetGrid {
     }
 
     return SheetGrid._(maxRow + 1, maxCol + 1, cells);
+  }
+
+  /// Only genuine ISO dates; DateTime.tryParse normalizes invalid days.
+  static DateTime? dateHeader(String raw) {
+    final m =
+        RegExp(r'^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$').firstMatch(raw.trim());
+    if (m == null) return null;
+    final values = [for (var i = 1; i <= 3; i++) int.parse(m.group(i)!)];
+    final d = DateTime.utc(values[0], values[1], values[2]);
+    return d.year == values[0] && d.month == values[1] && d.day == values[2]
+        ? d
+        : null;
   }
 
   static String _cellText(
@@ -187,8 +224,9 @@ class SheetGrid {
         final v =
             RegExp(r'<v>(.*?)</v>', dotAll: true).firstMatch(body)?.group(1);
         if (v == null) {
-          final t =
-              RegExp(r'<t[^>]*>(.*?)</t>', dotAll: true).firstMatch(body)?.group(1);
+          final t = RegExp(r'<t[^>]*>(.*?)</t>', dotAll: true)
+              .firstMatch(body)
+              ?.group(1);
           return t == null ? '' : _unescape(t);
         }
         return _unescape(v);

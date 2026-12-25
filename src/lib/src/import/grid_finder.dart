@@ -21,6 +21,13 @@ class FoundTable {
 
   /// The column that holds the doctor's name.
   final int nameCol;
+  final List<int> nameParts;
+
+  String doctorName(SheetGrid grid, int row) =>
+      (nameParts.isEmpty ? [nameCol] : nameParts)
+          .map((col) => grid.textAt(row, col).trim())
+          .where((part) => part.isNotEmpty)
+          .join(' ');
 
   /// The columns that hold the days, in sheet order.
   final List<int> dayCols;
@@ -49,6 +56,7 @@ class FoundTable {
     required this.firstDoctorRow,
     required this.endDoctorRow,
     required this.nameCol,
+    this.nameParts = const [],
     required this.dayCols,
     required this.bodyTextCounts,
     this.dayNumberRow,
@@ -68,9 +76,24 @@ class FoundTable {
 class GridFinder {
   /// A day column header may be a weekday name, a month-day number, or a date.
   static const _weekdays = {
-    'mon', 'monday', 'tue', 'tues', 'tuesday', 'wed', 'weds', 'wednesday',
-    'thu', 'thur', 'thurs', 'thursday', 'fri', 'friday', 'sat', 'saturday',
-    'sun', 'sunday',
+    'mon',
+    'monday',
+    'tue',
+    'tues',
+    'tuesday',
+    'wed',
+    'weds',
+    'wednesday',
+    'thu',
+    'thur',
+    'thurs',
+    'thursday',
+    'fri',
+    'friday',
+    'sat',
+    'saturday',
+    'sun',
+    'sunday',
   };
 
   static FoundTable find(SheetGrid grid) {
@@ -107,7 +130,13 @@ class GridFinder {
     int? dayNumberRow;
     final below = bestRow + 1;
     var bodyStart = bestRow + 1;
-    if (below < grid.rowCount && _looksLikeDayNumbers(grid, below, bestCols)) {
+    final hasNumbers = _looksLikeDayNumbers(grid, bestRow, bestCols);
+    final hasDates = bestCols
+        .any((col) => SheetGrid.dateHeader(grid.textAt(bestRow, col)) != null);
+    if (!hasNumbers &&
+        !hasDates &&
+        below < grid.rowCount &&
+        _looksLikeDayNumbers(grid, below, bestCols)) {
       dayNumberRow = below;
       weekdayRow = bestRow;
       bodyStart = below + 1;
@@ -120,16 +149,35 @@ class GridFinder {
     final firstDayCol = bestCols.first;
     var nameCol = -1;
     var bestNames = 0;
+    var bestNamedHeader = false;
+    final firstNames = <int>[];
+    final lastNames = <int>[];
     for (var col = 0; col < firstDayCol; col++) {
       var n = 0;
       for (var row = bodyStart; row < grid.rowCount; row++) {
         if (_looksLikeName(grid.textAt(row, col))) n++;
       }
-      if (n > bestNames) {
+      final heading = grid.textAt(bestRow, col).trim().toLowerCase();
+      if (RegExp(r'^(?:first|given|forename)(?: name)?$').hasMatch(heading))
+        firstNames.add(col);
+      if (RegExp(r'^(?:last|family)(?: name)?$|^surname$').hasMatch(heading))
+        lastNames.add(col);
+      final namedHeader = RegExp(
+              r'^(?:full name|staff name|staff member|names?|doctors?|physicians?|personnel|clinicians?|الموظف|الطبيب|الاسم)$')
+          .hasMatch(heading);
+      if (n > 0 &&
+          ((!bestNamedHeader && namedHeader) ||
+              (bestNamedHeader == namedHeader && n > bestNames))) {
+        bestNamedHeader = namedHeader;
         bestNames = n;
         nameCol = col;
       }
     }
+    final nameParts =
+        !bestNamedHeader && firstNames.length == 1 && lastNames.length == 1
+            ? [firstNames.single, lastNames.single]
+            : const <int>[];
+    if (nameParts.isNotEmpty) nameCol = nameParts.first;
     if (nameCol < 0) {
       return FoundTable(
         firstDoctorRow: bodyStart,
@@ -148,7 +196,13 @@ class GridFinder {
     //    ends it, because its name cell says something like "on duty".
     var end = bodyStart;
     for (var row = bodyStart; row < grid.rowCount; row++) {
-      if (!_looksLikeName(grid.textAt(row, nameCol))) break;
+      final name = nameParts.isEmpty
+          ? grid.textAt(row, nameCol)
+          : nameParts
+              .map((col) => grid.textAt(row, col).trim())
+              .where((part) => part.isNotEmpty)
+              .join(' ');
+      if (!_looksLikeName(name)) break;
       end = row + 1;
     }
     if (end == bodyStart) {
@@ -156,6 +210,7 @@ class GridFinder {
         firstDoctorRow: bodyStart,
         endDoctorRow: bodyStart,
         nameCol: nameCol,
+        nameParts: nameParts,
         dayCols: bestCols,
         weekdayRow: weekdayRow,
         dayNumberRow: dayNumberRow,
@@ -203,6 +258,7 @@ class GridFinder {
       firstDoctorRow: bodyStart,
       endDoctorRow: end,
       nameCol: nameCol,
+      nameParts: nameParts,
       dayCols: bestCols,
       weekdayRow: weekdayRow,
       dayNumberRow: dayNumberRow,
@@ -231,6 +287,7 @@ class GridFinder {
   static bool _isDayHeader(String text) {
     final t = text.trim().toLowerCase();
     if (t.isEmpty) return false;
+    if (SheetGrid.dateHeader(t) != null) return true;
     if (_weekdays.contains(t)) return true;
     if (_weekdays.contains(t.replaceAll('.', ''))) return true;
     final n = int.tryParse(t);
@@ -254,7 +311,15 @@ class GridFinder {
   /// Header words that sit where a name would, and legend entries that carry a
   /// definition. Neither is a doctor, and treating one as a doctor is how a
   /// legend becomes a row of the roster.
-  static const _notNames = {'date', 'days', 'day', 'no.', 'no', 'name', 'legend'};
+  static const _notNames = {
+    'date',
+    'days',
+    'day',
+    'no.',
+    'no',
+    'name',
+    'legend'
+  };
 
   static bool _looksLikeName(String text) {
     final t = text.trim();
@@ -267,7 +332,9 @@ class GridFinder {
     if (_notNames.contains(t.toLowerCase())) return false;
     // A letter, so "Dr.Wael", "Wael", "د. وائل" all count; a code like "A" or
     // "B*" does not.
-    return t.runes.any((r) => (r >= 65 && r <= 90) || (r >= 97 && r <= 122) ||
+    return t.runes.any((r) =>
+        (r >= 65 && r <= 90) ||
+        (r >= 97 && r <= 122) ||
         (r >= 0x0600 && r <= 0x06FF));
   }
 }

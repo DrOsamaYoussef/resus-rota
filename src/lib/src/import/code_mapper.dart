@@ -140,9 +140,25 @@ class CodeMap {
 class CodeMapper {
   /// Words a legend uses to mean the doctor was away.
   static const _leaveWords = {
-    'leave', 'sick', 'vacation', 'annual', 'holiday', 'absence', 'absent',
-    'off', 'unpaid', 'maternity', 'paternity', 'study',
-    'إجازة', 'اجازة', 'مرضي', 'مرضية', 'غياب', 'مغادرة', 'راحة',
+    'leave',
+    'sick',
+    'vacation',
+    'annual',
+    'holiday',
+    'absence',
+    'absent',
+    'off',
+    'unpaid',
+    'maternity',
+    'paternity',
+    'study',
+    'إجازة',
+    'اجازة',
+    'مرضي',
+    'مرضية',
+    'غياب',
+    'مغادرة',
+    'راحة',
   };
 
   /// Words a legend uses to mean a day off rather than leave.
@@ -167,6 +183,7 @@ class CodeMapper {
       final text = entry.key;
       final key = text.trim().toLowerCase();
       final known = byCode[key];
+      final definition = legend[key];
       if (known != null) {
         out.add(CodeDecision(
           text: text,
@@ -174,10 +191,12 @@ class CodeMapper {
           kind: CodeKind.shift,
           code: known.code,
           reasonKey: 'codeKnown',
+          definition: definition,
+          hours: definition == null ? null : timesOf(definition),
+          suggested: definition == null ? null : _suggestFrom(definition),
         ));
         continue;
       }
-      final definition = legend[key];
       if (definition != null) {
         final suggested = _suggestFrom(definition);
         out.add(CodeDecision(
@@ -222,8 +241,7 @@ class CodeMapper {
   /// can describe: "A/B", "A B", "A+B". A department code is one token, and a
   /// token the sheet defines in its legend is not compound whatever its length
   /// - which is why `propose` asks the legend first and only asks this after.
-  static bool isCompound(String text) =>
-      _tokensOf(text).length > 1;
+  static bool isCompound(String text) => _tokensOf(text).length > 1;
 
   static List<String> _tokensOf(String text) => text
       .split(RegExp(r'[^A-Za-z0-9\u0600-\u06FF*]+'))
@@ -244,8 +262,9 @@ class CodeMapper {
         final text = grid.textAt(row, col).trim();
         if (text.isEmpty) continue;
         // "S = Sick leave", "S: sick leave", "S - sick leave".
-        final split = RegExp(r'^(.{1,20}?)\s*(?:=|:|\u2013|\u2014|-(?!\d))\s*(.+)$')
-            .firstMatch(text);
+        final split =
+            RegExp(r'^(.{1,20}?)\s*(?:=|:|\u2013|\u2014|-(?!\d))\s*(.+)$')
+                .firstMatch(text);
         if (split != null) {
           final token = split.group(1)!.trim();
           final meaning = split.group(2)!.trim();
@@ -286,11 +305,10 @@ class CodeMapper {
     return true;
   }
 
-  static bool _hasWord(String text) =>
-      text.runes.any((r) =>
-          (r >= 65 && r <= 90) ||
-          (r >= 97 && r <= 122) ||
-          (r >= 0x0600 && r <= 0x06FF));
+  static bool _hasWord(String text) => text.runes.any((r) =>
+      (r >= 65 && r <= 90) ||
+      (r >= 97 && r <= 122) ||
+      (r >= 0x0600 && r <= 0x06FF));
 
   /// The hours a legend entry states, when it states them. Two written times
   /// make a shift: "07:00 - 15:00", "7:00–15:00", "7am-3pm", "من 7:00 إلى 15:00".
@@ -298,26 +316,24 @@ class CodeMapper {
   /// would invent an hour the sheet never wrote.
   static LegendHours? timesOf(String definition) {
     final text = definition.toLowerCase();
-    final colon = RegExp(r'(\d{1,2}):(\d{2})').allMatches(text).toList();
-    if (colon.length >= 2) {
-      final start = int.parse(colon[0].group(1)!) * 60 +
-          int.parse(colon[0].group(2)!);
-      final end =
-          int.parse(colon[1].group(1)!) * 60 + int.parse(colon[1].group(2)!);
-      if (_plausible(start) && _plausible(end)) {
-        return LegendHours(start, end);
-      }
-    }
-    final ampm = RegExp(r'(\d{1,2})(?::(\d{2}))?\s*(am|pm)')
-        .allMatches(text)
-        .toList();
-    if (ampm.length >= 2) {
+    final ampm =
+        RegExp(r'(\d{1,2})(?::(\d{2}))?\s*(am|pm)').allMatches(text).toList();
+    if (ampm.isNotEmpty) {
+      if (ampm.length != 2) return null;
       final start = _fromAmPm(ampm[0]);
       final end = _fromAmPm(ampm[1]);
-      if (start != null &&
-          end != null &&
-          _plausible(start) &&
-          _plausible(end)) {
+      return start != null && end != null ? LegendHours(start, end) : null;
+    }
+    final colon = RegExp(r'(\d{1,2}):(\d{2})').allMatches(text).toList();
+    if (colon.length == 2) {
+      final start =
+          int.parse(colon[0].group(1)!) * 60 + int.parse(colon[0].group(2)!);
+      final end =
+          int.parse(colon[1].group(1)!) * 60 + int.parse(colon[1].group(2)!);
+      if (_plausible(start) &&
+          _plausible(end) &&
+          int.parse(colon[0].group(2)!) < 60 &&
+          int.parse(colon[1].group(2)!) < 60) {
         return LegendHours(start, end);
       }
     }
@@ -332,6 +348,7 @@ class CodeMapper {
     var hour = int.tryParse(match.group(1)!);
     if (hour == null || hour < 1 || hour > 12) return null;
     final minute = int.tryParse(match.group(2) ?? '0') ?? 0;
+    if (minute >= 60) return null;
     if (hour == 12) hour = 0;
     if (match.group(3) == 'pm') hour += 12;
     return hour * 60 + minute;

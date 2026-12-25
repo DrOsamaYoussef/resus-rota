@@ -1,19 +1,15 @@
-/// Importing an old roster from a workbook.
-///
-/// The screen does three things and stops: it shows what the sheet says, it
-/// asks about everything the sheet cannot prove (every code it does not define,
-/// every name), and it opens the month as a draft. It never matches a name, it
-/// never trusts the sheet's total column, and it will not open a month while a
-/// question is still open.
+/// Local workbook selection, review and explicit confirmation. Preview is read
+/// only, including when the workbook is used to set up a new department.
 library;
+
+import 'dart:convert';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../import/code_mapper.dart';
 import '../import/roster_import.dart';
-import '../import/sheet_grid.dart';
-import '../import/sheet_month.dart';
+import '../import/workbook_import.dart';
 import '../import/xlsx_archive.dart';
 import '../l10n/l10n.dart';
 import '../model/model.dart';
@@ -21,563 +17,534 @@ import '../store/store.dart';
 import 'month.dart';
 import 'widgets.dart';
 
-/// Asks for a workbook and opens the import for [year]/[month].
 Future<void> importRosterFlow(
-  BuildContext context,
-  AppStore store,
-  int year,
-  int month,
-) async {
-  final config = store.config;
-  if (config == null) return;
+    BuildContext context, AppStore store, int year, int month) async {
+  final id = store.config?.id;
+  if (id == null) return;
+  final result = await _workbookFlow(context, store,
+      existingId: id, focus: DateTime(year, month));
+  if (result == null || !context.mounted) return;
+  await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => MonthPage(schedule: result)));
+}
+
+/// Returns true only after a new department and at least one editable month
+/// were saved. Cancel/back return false and leave the empty device unchanged.
+Future<bool> importFirstRosterFlow(BuildContext context, AppStore store) async {
+  if (store.config != null) return false;
+  return await _workbookFlow(context, store) != null;
+}
+
+Future<MonthSchedule?> _workbookFlow(BuildContext context, AppStore store,
+    {String? existingId, DateTime? focus}) async {
   final l = L10n.of(context);
-  // file_selector, the Flutter team's own: one call, one file, and the bytes
-  // read from it. file_picker was replaced because its Android module is
-  // Kotlin with an AGP-9 assumption that never compiled here (D32).
-  final group = XTypeGroup(label: 'xlsx', extensions: const ['xlsx']);
-  final XFile? file = await openFile(acceptedTypeGroups: <XTypeGroup>[group]);
-  if (file == null) return;
-  final bytes = await file.readAsBytes();
-  if (bytes.isEmpty) {
-    _say(context, l.t('importFileError'));
-    return;
-  }
-  XlsxArchive book;
   try {
-    book = XlsxArchive.open(bytes);
-  } on Object {
-    _say(context, l.t('importFileError'));
-    return;
-  }
-  if (!context.mounted) return;
-  await Navigator.of(context).push(MaterialPageRoute(
-    builder: (_) => ImportMonthPage(
-      book: book,
-      fileName: file.name,
-      year: year,
-      month: month,
-    ),
-  ));
-}
-
-void _say(BuildContext context, String text) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-}
-
-class ImportMonthPage extends StatefulWidget {
-  final XlsxArchive book;
-  final String fileName;
-  final int year;
-  final int month;
-  const ImportMonthPage({
-    super.key,
-    required this.book,
-    required this.fileName,
-    required this.year,
-    required this.month,
-  });
-
-  @override
-  State<ImportMonthPage> createState() => _ImportMonthPageState();
-}
-
-class _ImportMonthPageState extends State<ImportMonthPage> {
-  int _sheet = 0;
-  SheetGrid? _grid;
-  RosterImport? _read;
-  CodeMap? _codes;
-
-  /// Who owns a sheet row, by the row's index in the sheet. Empty until a
-  /// person says; nothing is filled in from a name that looks close.
-  final Map<int, String> _owners = {};
-
-  DepartmentConfig? get _config => AppScope.of(context).config;
-
-  bool _started = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // The department is read through the store, so the first read waits for the
-    // inherited widget rather than reaching for it in initState.
-    if (_started) return;
-    // The latch is set only once there is a department to read. Set before the
-    // read, a page that first built without one spent the latch on nothing and
-    // never read its sheet: the trap was `_started = true;` ahead of a
-    // _selectSheet that returns early on a null config.
-    if (_config == null) return;
-    _started = true;
-    _selectSheet(0);
-  }
-
-  /// The tabs whose name is this month. Two of them is a question, not a
-  /// choice: a file carrying JANURARY and JANUARY built its month from whichever
-  /// came first, in silence.
-  List<int> get _matchingSheets => sheetsMatchingMonth(
-      [for (final part in widget.book.sheets) part.name], widget.month);
-
-  void _selectSheet(int index) {
-    final book = widget.book;
-    final config = _config;
-    if (config == null) return;
-    final part = book.sheets[index];
-    final xml = book.sheetXml(part);
-    if (xml == null) {
-      setState(() {
-        _sheet = index;
-        _grid = null;
-        _read = null;
-        _codes = null;
-      });
-      return;
+    const group = XTypeGroup(
+        label: 'Excel',
+        extensions: ['xlsx'],
+        uniformTypeIdentifiers: ['org.openxmlformats.spreadsheetml.sheet']);
+    final file = await openFile(acceptedTypeGroups: const [group]);
+    if (file == null || !context.mounted) return null;
+    if (await file.length() > 20 * 1024 * 1024) {
+      if (context.mounted) _message(context, l.t('importWorkbookTooLarge'));
+      return null;
     }
-    final grid = SheetGrid.parse(xml,
-        sharedStrings: book.sharedStrings, fillByStyle: book.fillByStyle);
-    final read = RosterReader.read(
-      grid: grid,
-      config: config,
-      year: widget.year,
-      month: widget.month,
-    );
-    setState(() {
-      _sheet = index;
-      _grid = grid;
-      _codes = read.codes;
-      _read = read;
-    });
+    final book = XlsxArchive.open(await file.readAsBytes());
+    if (!context.mounted) return null;
+    return await Navigator.of(context).push<MonthSchedule>(MaterialPageRoute(
+        builder: (_) => WorkbookImportPage(
+            sheets: SheetPlan.read(book),
+            store: store,
+            fileName: file.name,
+            existingId: existingId,
+            focus: focus)));
+  } catch (_) {
+    if (context.mounted) _message(context, l.t('importFileError'));
+    return null;
+  }
+}
+
+void _message(BuildContext context, String text) =>
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+class WorkbookImportPage extends StatefulWidget {
+  final List<SheetPlan> sheets;
+  final String fileName;
+  final AppStore store;
+  final String? existingId;
+  final DateTime? focus;
+  const WorkbookImportPage(
+      {super.key,
+      required this.sheets,
+      required this.fileName,
+      required this.store,
+      this.existingId,
+      this.focus});
+
+  @override
+  State<WorkbookImportPage> createState() => _WorkbookImportPageState();
+}
+
+class _WorkbookImportPageState extends State<WorkbookImportPage> {
+  final _newId = 'dept-${DateTime.now().microsecondsSinceEpoch}';
+  late final TextEditingController _hospital;
+  late final TextEditingController _name;
+  String? _logo;
+  late final List<String> _logos;
+  bool _busy = false;
+  bool get _isNew => widget.existingId == null;
+
+  @override
+  void initState() {
+    super.initState();
+    final rosters = widget.sheets.where((s) => s.included);
+    _hospital = TextEditingController(
+        text: sheetIdentity(
+                rosters, RegExp(r'^(?:hospital|المستشفى)\s*[:=]\s*')) ??
+            '');
+    _name = TextEditingController(
+        text: sheetIdentity(rosters,
+                RegExp(r'^(?:department|unit|القسم|الوحدة)\s*[:=]\s*')) ??
+            '');
+    _logos = rosters.expand((s) => s.logos).toSet().toList();
+    _logo = _logos.length == 1 ? _logos.single : null;
   }
 
-  /// Re-reads the sheet with the decisions made so far, so the counts, the cover
-  /// and the leave ranges on screen are always what the decisions produce.
-  void _rebuild() {
-    final config = _config;
-    final grid = _grid;
-    final codes = _codes;
-    if (config == null || grid == null || codes == null) return;
-    final read = RosterReader.read(
-      grid: grid,
-      config: config,
-      year: widget.year,
-      month: widget.month,
-      codes: codes,
-    );
-    final byId = {for (final d in config.doctors) d.id: d};
-    final rows = [
-      for (final r in read.rows)
-        r.withDoctor(_owners[r.row], target: byId[_owners[r.row]]?.targetShifts),
+  @override
+  void dispose() {
+    _hospital.dispose();
+    _name.dispose();
+    super.dispose();
+  }
+
+  DepartmentConfig? get _config {
+    if (!_isNew) {
+      final active = widget.store.config;
+      return active?.id == widget.existingId ? active : null;
+    }
+    if (widget.store.config != null && widget.store.config?.id != _newId)
+      return null;
+    return firstDepartment(
+        sheets: widget.sheets,
+        id: _newId,
+        name: _name.text.trim(),
+        hospital: _hospital.text.trim(),
+        logo: _logo);
+  }
+
+  Future<void> _pickDate(SheetPlan sheet) async {
+    final now = sheet.period ?? widget.focus ?? DateTime.now();
+    final chosen = await showDatePicker(
+        context: context,
+        initialDate: now,
+        firstDate: DateTime(1900),
+        lastDate: DateTime(2099, 12, 31),
+        helpText: L10n.of(context).t('importPickPeriod'));
+    if (!mounted || chosen == null) return;
+    setState(() => sheet.period = DateTime.utc(chosen.year, chosen.month));
+  }
+
+  Future<void> _chooseCode(
+      SheetPlan sheet, CodeDecision item, DepartmentConfig config) async {
+    final l = L10n.of(context);
+    final next = await showDialog<ImportCodeChoice>(
+        context: context,
+        builder: (_) => _CodeDialog(
+            item: item, shifts: config.shiftCodes, allowNew: _isNew, l: l));
+    if (!mounted || next == null) return;
+    setState(() => sheet.choices[item.text] = next);
+  }
+
+  Future<void> _save(DepartmentConfig config, List<RosterImport> reads) async {
+    if (_busy) return;
+    final store = widget.store;
+    // Recheck availability before the first write. The current store has one
+    // slot per department/year/month, so never replace a different record.
+    if (_config?.id != config.id ||
+        reads.any((r) =>
+            !r.ready ||
+            store.monthForDepartment(config.id, r.year, r.month) != null))
+      return;
+    final drafts = [
+      for (final read in reads)
+        read.toSchedule(
+            numbers: _isNew
+                ? {
+                    for (final row in read.rows)
+                      row.doctorId!: row.countedShifts,
+                  }
+                : null)
     ];
-    setState(() {
-      _read = RosterImport(
-        config: read.config,
-        year: read.year,
-        month: read.month,
-        daysInMonth: read.daysInMonth,
-        dayColumns: read.dayColumns,
-        rows: rows,
-        coverDiffs: read.coverDiffs,
-        headerLines: read.headerLines,
-        legend: read.legend,
-        codes: read.codes,
-        hospitalLine: read.hospitalLine,
-        problems: read.problems,
-        warnings: read.warnings,
-      );
-    });
-  }
-
-  Future<void> _open(AppStore store, L10n l) async {
-    final read = _read;
-    if (read == null || !read.ready) return;
-    final month = read.toSchedule();
-    await store.saveMonthForActive(month);
-    if (!mounted) return;
-    _say(context, l.t('importOpened'));
-    await Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => MonthPage(schedule: month)));
+    if (drafts.isEmpty) return;
+    final l = L10n.of(context);
+    setState(() => _busy = true);
+    try {
+      if (_isNew) await store.saveConfig(config);
+      for (final draft in drafts) {
+        await store.saveMonth(config.id, draft);
+      }
+      final preferred = widget.focus;
+      drafts.sort(
+          (a, b) => (b.year * 12 + b.month).compareTo(a.year * 12 + a.month));
+      final opened = drafts
+              .where((d) =>
+                  d.year == preferred?.year && d.month == preferred?.month)
+              .firstOrNull ??
+          drafts.first;
+      final saved =
+          store.monthForDepartment(config.id, opened.year, opened.month);
+      if (mounted && saved != null) Navigator.of(context).pop(saved);
+    } catch (_) {
+      if (mounted) _message(context, l.t('importSaveError'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l = L10n.of(context);
-    final store = AppScope.of(context);
-    final config = store.config;
-    final read = _read;
-    final codes = _codes;
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall;
-
-    if (config == null) {
-      return Scaffold(appBar: titledBar(context, title: l.t('importRoster')));
+    final config = _config;
+    final sheets = widget.sheets;
+    final chosen = sheets.where((s) => s.included);
+    final countByDate = <DateTime, int>{};
+    for (final sheet in chosen) {
+      if (sheet.period case final d?)
+        countByDate.update(d, (v) => v + 1, ifAbsent: () => 1);
     }
-
-    return Scaffold(
-      appBar: titledBar(context, title: l.t('importRoster'), actions: [
-        // The rule is right: a month is not opened while a code or a name is
-        // still undecided. The silence was not. The top action now says the
-        // same sentence the button below it carries, in the app's own words,
-        // instead of looking live and doing nothing.
-        TextButton(
-          onPressed: () {
-            if (read != null && read.ready) {
-              _open(store, l);
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l.t('importNeedDecisions'))));
-            }
-          },
-          child: Text(l.t('importOpen')),
-        ),
-      ]),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-        children: [
-          Text(widget.fileName, style: theme.textTheme.titleMedium),
-          const SizedBox(height: 10),
-          // The sheet is chosen by its tab name, exactly as the file spells it.
-          DropdownButtonFormField<int>(
-            initialValue: _sheet,
-            decoration: InputDecoration(
-                labelText: l.t('importSheet'),
-                border: const OutlineInputBorder()),
-            items: [
-              for (var i = 0; i < widget.book.sheets.length; i++)
-                DropdownMenuItem(value: i, child: Text(widget.book.sheets[i].name)),
-            ],
-            onChanged: (i) {
-              if (i == null) return;
-              _owners.clear();
-              _selectSheet(i);
-            },
-          ),
-          if (_matchingSheets.length > 1) ...[
-            const SizedBox(height: 10),
-            Text(
-              l
-                  .t('importSheetAmbiguous')
-                  .replaceAll('{count}', '${_matchingSheets.length}'),
-              style: muted,
-            ),
-          ],
-          if (read == null) ...[
-            const SizedBox(height: 14),
-            Text(l.t('importFileError'), style: muted),
-          ] else ...[
-            if (read.problems.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              _ProblemsCard(
-                  title: l.t('importProblems'),
-                  items: [for (final p in read.problems) _problemLine(l, p)],
-                  severe: true),
-            ],
-            if (read.warnings.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              _ProblemsCard(
-                  title: l.t('importWarnings'),
-                  items: [for (final p in read.warnings) _problemLine(l, p)],
-                  severe: false),
-            ],
-            if (read.headerLines.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              _Card(
-                title: l.t('importHeaderTitle'),
-                children: [
-                  for (final line in read.headerLines)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: Text(line, style: theme.textTheme.bodyMedium),
-                    ),
-                ],
-              ),
-            ],
-            if (codes != null && codes.decisions.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              _Card(
-                title: l.t('importCodesTitle'),
-                children: [
-                  for (final d in codes.decisions)
-                    _CodeRow(
-                      decision: d,
-                      config: config,
-                      l: l,
-                      onDecide: (kind, code) {
-                        codes.decide(d.text, kind, code: code);
-                        _rebuild();
-                      },
-                    ),
-                ],
-              ),
-            ],
-            if (read.rows.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              _Card(
-                title: l.t('importNamesTitle'),
-                children: [
-                  for (final row in read.rows)
-                    _NameRow(
-                      row: row,
-                      config: config,
-                      l: l,
-                      onPick: (id) {
-                        if (id == null) {
-                          _owners.remove(row.row);
-                        } else {
-                          _owners[row.row] = id;
-                        }
-                        _rebuild();
-                      },
-                    ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 14),
-            _Card(
-              title: l.t('importCoverTitle'),
-              children: [
-                Text(
-                    '${l.t('required')}: ${read.requirement} - '
-                    '${l.t('importCounted')}: ${read.placed}',
-                    style: theme.textTheme.bodyMedium),
-                const SizedBox(height: 6),
-                for (final diff in read.coverDiffs.take(40))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: Text(
-                      '${l.weekday(diff.weekday)} - ${diff.code}: '
-                      '${l.t('importRule')} ${diff.rule} / '
-                      '${l.t('importCounted')} ${diff.sheet}',
-                      style: muted,
-                    ),
-                  ),
-              ],
-            ),
-            if (read.leaveByDoctor().isNotEmpty) ...[
-              const SizedBox(height: 14),
-              _Card(
-                title: l.t('importLeaveFound'),
-                children: [
-                  for (final entry in read.leaveByDoctor().entries)
-                    for (final range in entry.value)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 2),
-                        child: Text(
-                          '${_doctorName(config, entry.key)}: '
-                          '${l.dateKeyLabel(range.from)} - '
-                          '${l.dateKeyLabel(range.to)}'
-                          '${range.type.isEmpty ? '' : ' (${range.type})'}',
-                          style: muted,
-                        ),
-                      ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 18),
-            FilledButton(
-              onPressed: read.ready && _matchingSheets.length <= 1
-                  ? () => _open(store, l)
-                  : null,
-              child: Text(read.ready
-                  ? l.t('importOpen')
-                  : l.t('importNeedDecisions')),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  static String _doctorName(DepartmentConfig config, String id) {
-    for (final d in config.doctors) {
-      if (d.id == id) return d.name;
-    }
-    return id;
-  }
-
-  static String _problemLine(L10n l, ImportProblem p) {
-    final base = l.t('importP_${p.key}');
-    final parts = <String>[base];
-    if (p.detail != null && p.detail!.isNotEmpty) parts.add('(${p.detail})');
-    if (p.row != null) parts.add('#${p.row! + 1}');
-    return parts.join(' ');
-  }
-}
-
-class _Card extends StatelessWidget {
-  final String title;
-  final List<Widget> children;
-  const _Card({required this.title, required this.children});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
-            ...children,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ProblemsCard extends StatelessWidget {
-  final String title;
-  final List<String> items;
-  final bool severe;
-  const _ProblemsCard(
-      {required this.title, required this.items, required this.severe});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colour = severe ? theme.colorScheme.error : theme.colorScheme.tertiary;
-    return Card(
-      color: colour.withValues(alpha: 0.08),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title,
-                style: theme.textTheme.titleSmall?.copyWith(color: colour)),
-            const SizedBox(height: 6),
-            for (final item in items)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text(item, style: theme.textTheme.bodySmall),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One code the sheet used, and what it is.
-class _CodeRow extends StatelessWidget {
-  final CodeDecision decision;
-  final DepartmentConfig config;
-  final L10n l;
-  final void Function(CodeKind kind, String? code) onDecide;
-  const _CodeRow({
-    required this.decision,
-    required this.config,
-    required this.l,
-    required this.onDecide,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final value = decision.kind == CodeKind.shift
-        ? 'shift:${decision.code}'
-        : decision.kind.name;
-    final note = switch (decision.reasonKey) {
-      'codeKnown' => l.t('importCodeKnown'),
-      'codeFromLegend' =>
-        '${l.t('importCodeFromLegend')}: ${decision.definition ?? ''}',
-      _ => l.t('importCodeUnknown'),
+    final reads = <SheetPlan, RosterImport?>{
+      if (config != null)
+        for (final sheet in chosen) sheet: sheet.preview(config),
     };
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 56,
-            child: Text(decision.text,
-                style: theme.textTheme.titleSmall, overflow: TextOverflow.clip),
-          ),
-          SizedBox(
-            width: 40,
-            child: Text('x${decision.cells}', style: theme.textTheme.bodySmall),
-          ),
-          Expanded(
-            child: Text(note, style: theme.textTheme.bodySmall),
-          ),
-          const SizedBox(width: 8),
-          DropdownButton<String>(
-            value: value,
-            items: [
-              DropdownMenuItem(
-                  value: 'undecided', child: Text(l.t('importAsUndecided'))),
-              for (final s in config.shiftCodes)
-                DropdownMenuItem(
-                    value: 'shift:${s.code}',
-                    child: Text('${l.t('importAsShift')} ${s.code}')),
-              DropdownMenuItem(
-                  value: 'leave', child: Text(l.t('importAsLeave'))),
-              DropdownMenuItem(
-                  value: 'dayOff', child: Text(l.t('importAsDayOff'))),
-              DropdownMenuItem(
-                  value: 'ignore', child: Text(l.t('importAsIgnore'))),
-            ],
-            onChanged: (v) {
-              if (v == null) return;
-              if (v.startsWith('shift:')) {
-                onDecide(CodeKind.shift, v.substring(6));
-              } else {
-                onDecide(CodeKind.values.firstWhere((k) => k.name == v), null);
-              }
-            },
-          ),
-        ],
-      ),
-    );
+    bool collision(SheetPlan sheet) {
+      final d = sheet.period;
+      return d != null &&
+          ((countByDate[d] ?? 0) > 1 ||
+              (config != null &&
+                  widget.store.monthForDepartment(config.id, d.year, d.month) !=
+                      null));
+    }
+
+    final ready = config != null &&
+        reads.isNotEmpty &&
+        (!_isNew ||
+            (_hospital.text.trim().isNotEmpty &&
+                _name.text.trim().isNotEmpty)) &&
+        chosen.every((s) => !collision(s) && (reads[s]?.ready ?? false));
+    return PopScope(
+        canPop: !_busy,
+        child: Scaffold(
+          appBar: titledBar(context, title: l.t('importRoster')),
+          bottomNavigationBar: SafeArea(
+              child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: FilledButton(
+                      key: const Key('confirm-workbook-import'),
+                      onPressed: ready && !_busy
+                          ? () => _save(config,
+                              reads.values.whereType<RosterImport>().toList())
+                          : null,
+                      child: Text(
+                          l.t(_busy ? 'importSaving' : 'importSaveDrafts'))))),
+          body: AbsorbPointer(
+              absorbing: _busy,
+              child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  children: [
+                    if (widget.fileName.isNotEmpty) ...[
+                      Text(widget.fileName,
+                          style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 8),
+                    ],
+                    Text(l.t('importReviewWorkbook')),
+                    if (_isNew) ...[
+                      const SizedBox(height: 16),
+                      TextField(
+                          key: const Key('import-hospital'),
+                          controller: _hospital,
+                          decoration:
+                              InputDecoration(labelText: l.t('hospital')),
+                          onChanged: (_) => setState(() {})),
+                      TextField(
+                          key: const Key('import-department'),
+                          controller: _name,
+                          decoration:
+                              InputDecoration(labelText: l.t('department')),
+                          onChanged: (_) => setState(() {})),
+                      if (_logos.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(l.t('importLogo')),
+                        Wrap(spacing: 8, children: [
+                          ChoiceChip(
+                              label: Text(l.t('importNoLogo')),
+                              selected: _logo == null,
+                              onSelected: (_) => setState(() => _logo = null)),
+                          for (final image in _logos)
+                            ChoiceChip(
+                                label: Image.memory(
+                                    base64Decode(image.split(',').last),
+                                    height: 32,
+                                    width: 48,
+                                    fit: BoxFit.contain,
+                                    cacheWidth: 256,
+                                    errorBuilder: (context, error, stack) =>
+                                        const Icon(
+                                            Icons.broken_image_outlined)),
+                                selected: image == _logo,
+                                onSelected: (_) =>
+                                    setState(() => _logo = image)),
+                        ]),
+                      ],
+                      const SizedBox(height: 12),
+                      Text(l.t('importNoRulesInFile')),
+                    ],
+                    const SizedBox(height: 12),
+                    if (config == null) Text(l.t('importDepartmentChanged')),
+                    if (sheets.isEmpty) Text(l.t('importFileError')),
+                    for (final (i, sheet) in sheets.indexed)
+                      _sheetCard(
+                          i, sheet, reads[sheet], config, l, collision(sheet)),
+                  ])),
+        ));
+  }
+
+  Widget _sheetCard(int index, SheetPlan sheet, RosterImport? read,
+      DepartmentConfig? config, L10n l, bool collision) {
+    final period = sheet.period;
+    final roster = sheet.table?.found == true;
+    return Card(
+        child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!roster) ...[
+                  Text(sheet.part.name,
+                      style: Theme.of(context).textTheme.titleSmall),
+                  Text(l.t(sheet.grid == null
+                      ? 'importFileError'
+                      : 'importP_noTable')),
+                ] else ...[
+                  CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      key: Key('import-sheet-$index'),
+                      title: Text(sheet.part.name),
+                      value: sheet.included,
+                      onChanged: (v) =>
+                          setState(() => sheet.included = v ?? false)),
+                  if (sheet.included) ...[
+                    Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: OutlinedButton.icon(
+                            icon: const Icon(Icons.calendar_month_outlined),
+                            onPressed: () => _pickDate(sheet),
+                            label: Text(period == null
+                                ? l.t('importMissingPeriod')
+                                : MaterialLocalizations.of(context)
+                                    .formatMonthYear(period)))),
+                    if (collision) Text(l.t('importMonthCollision')),
+                    if (read != null && config != null) ...[
+                      Text(
+                          '${read.rows.length} ${l.t('doctors')} · ${read.placed} ${l.t('importShiftsWord')}'),
+                      for (final p in read.problems)
+                        Text(
+                            '${l.t('importP_${p.key}')}${p.detail == null ? '' : ': ${p.detail}'}'),
+                      for (final p in read.warnings)
+                        Text(
+                            '${l.t('importP_${p.key}')}${p.detail == null ? '' : ': ${p.detail}'}'),
+                      if (read.withBlanks.isNotEmpty || sheet.blanksAreOff)
+                        CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: sheet.blanksAreOff,
+                            title: Text(l.t('importBlanksAreOff')),
+                            subtitle: Text(read.withBlanks
+                                .map((r) =>
+                                    '${r.rawName}: ${r.blankDays.join(', ')}')
+                                .join('\n')),
+                            onChanged: (v) => setState(
+                                () => sheet.blanksAreOff = v ?? false)),
+                      for (final item in read.codes.pending)
+                        ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.help_outline),
+                            title: Text(
+                                '${l.t('importMissingCode')}: ${item.text}'),
+                            subtitle: item.definition == null
+                                ? null
+                                : Text(item.definition!),
+                            onTap: () => _chooseCode(sheet, item, config)),
+                      for (final row in read.unowned)
+                        DropdownButtonFormField<String>(
+                            key: Key('import-owner-$index-${row.row}'),
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                                labelText:
+                                    '${l.t('importMissingDoctor')}: ${row.rawName}'),
+                            items: [
+                              for (final doctor in config.doctors)
+                                DropdownMenuItem(
+                                    value: doctor.id, child: Text(doctor.name))
+                            ],
+                            onChanged: (id) {
+                              if (id != null)
+                                setState(() => sheet.owners[row.row] = id);
+                            }),
+                      ExpansionTile(
+                          title: Text(l.t('importHeaderTitle')),
+                          tilePadding: EdgeInsets.zero,
+                          children: [
+                            for (final line in read.headerLines)
+                              ListTile(dense: true, title: Text(line)),
+                            for (final item in read.codes.decisions)
+                              ListTile(
+                                  dense: true,
+                                  title: Text(item.text),
+                                  subtitle: Text([
+                                    if (item.definition != null)
+                                      item.definition!,
+                                    if (item.code != null &&
+                                        item.code != item.text)
+                                      item.code!,
+                                    if (item.definition == null &&
+                                        item.code == item.text)
+                                      l.t('importAs${item.kind.name == 'shift' ? 'Shift' : 'Undecided'}'),
+                                  ].join(' · ')),
+                                  onTap: () =>
+                                      _chooseCode(sheet, item, config)),
+                            for (final row in read.rows)
+                              ListTile(
+                                  dense: true,
+                                  title: Text(row.rawName),
+                                  subtitle: Text(
+                                      '${row.countedShifts} ${l.t('importShiftsWord')}')),
+                          ]),
+                    ],
+                  ],
+                ],
+              ],
+            )));
   }
 }
 
-/// One name on the sheet, and who it is.
-class _NameRow extends StatelessWidget {
-  final ImportRow row;
-  final DepartmentConfig config;
+class _CodeDialog extends StatefulWidget {
+  final CodeDecision item;
+  final List<ShiftCode> shifts;
+  final bool allowNew;
   final L10n l;
-  final void Function(String? doctorId) onPick;
-  const _NameRow(
-      {required this.row, required this.config, required this.l, required this.onPick});
+  const _CodeDialog(
+      {required this.item,
+      required this.shifts,
+      required this.allowNew,
+      required this.l});
+  @override
+  State<_CodeDialog> createState() => _CodeDialogState();
+}
+
+class _CodeDialogState extends State<_CodeDialog> {
+  late String _kind;
+  late final TextEditingController _start;
+  late final TextEditingController _end;
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.item;
+    _kind = item.kind == CodeKind.shift ? 'shift:${item.code}' : item.kind.name;
+    _start = TextEditingController(
+        text: item.hours == null ? '' : hhmm(item.hours!.startMin));
+    _end = TextEditingController(
+        text: item.hours == null ? '' : hhmm(item.hours!.endMin));
+  }
+
+  @override
+  void dispose() {
+    _start.dispose();
+    _end.dispose();
+    super.dispose();
+  }
+
+  int? _minutes(String raw) {
+    final m = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(raw.trim());
+    if (m == null) return null;
+    final h = int.parse(m.group(1)!);
+    final n = int.parse(m.group(2)!);
+    return h < 24 && n < 60 ? h * 60 + n : null;
+  }
+
+  ImportCodeChoice? _choice() {
+    if (_kind.startsWith('shift:')) {
+      return ImportCodeChoice(CodeKind.shift, existingCode: _kind.substring(6));
+    }
+    if (_kind != 'new') {
+      return _kind == 'undecided'
+          ? null
+          : ImportCodeChoice(CodeKind.values.byName(_kind));
+    }
+    final token = widget.item.text.trim();
+    final start = _minutes(_start.text);
+    final end = _minutes(_end.text);
+    if (start == null ||
+        end == null ||
+        token.isEmpty ||
+        CodeMapper.isCompound(token)) return null;
+    return ImportCodeChoice(CodeKind.shift,
+        shift: ShiftCode(
+            code: token,
+            label: widget.item.definition ?? token,
+            startMin: start,
+            endMin: end));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final suggested = row.suggestedDoctorId;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(row.rawName, style: theme.textTheme.bodyMedium),
-                Text(
-                  '${row.countedShifts} ${l.t('importShiftsWord')}'
-                  '${row.sheetNumber == null ? '' : ' - ${l.t('importSheetNumber')} ${row.sheetNumber}'}',
-                  style: theme.textTheme.bodySmall,
-                ),
+    final l = widget.l;
+    final choice = _choice();
+    return AlertDialog(
+        title: Text(widget.item.text),
+        scrollable: true,
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (widget.item.definition != null) Text(widget.item.definition!),
+          DropdownButtonFormField<String>(
+              initialValue: _kind,
+              isExpanded: true,
+              items: [
+                DropdownMenuItem(
+                    value: 'undecided', child: Text(l.t('importAsUndecided'))),
+                DropdownMenuItem(
+                    value: 'leave', child: Text(l.t('importAsLeave'))),
+                DropdownMenuItem(
+                    value: 'dayOff', child: Text(l.t('importAsDayOff'))),
+                DropdownMenuItem(
+                    value: 'ignore', child: Text(l.t('importAsIgnore'))),
+                for (final shift in widget.shifts)
+                  DropdownMenuItem(
+                      value: 'shift:${shift.code}', child: Text(shift.code)),
+                if (widget.allowNew && !CodeMapper.isCompound(widget.item.text))
+                  DropdownMenuItem(
+                      value: 'new', child: Text(l.t('importNewShift'))),
               ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          DropdownButton<String?>(
-            value: row.doctorId,
-            hint: Text(l.t('importNotInDepartment')),
-            items: [
-              DropdownMenuItem<String?>(
-                  value: null, child: Text(l.t('importNotInDepartment'))),
-              for (final d in config.doctors)
-                DropdownMenuItem<String?>(
-                  value: d.id,
-                  child: Text(d.id == suggested ? '${d.name} *' : d.name),
-                ),
-            ],
-            onChanged: onPick,
-          ),
-        ],
-      ),
-    );
+              onChanged: (value) =>
+                  setState(() => _kind = value ?? 'undecided')),
+          if (_kind == 'new') ...[
+            TextField(
+                controller: _start,
+                decoration: InputDecoration(labelText: l.t('importStarts')),
+                onChanged: (_) => setState(() {})),
+            TextField(
+                controller: _end,
+                decoration: InputDecoration(labelText: l.t('importEnds')),
+                onChanged: (_) => setState(() {})),
+          ],
+        ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l.t('cancel'))),
+          FilledButton(
+              onPressed:
+                  choice == null ? null : () => Navigator.pop(context, choice),
+              child: Text(l.t('save'))),
+        ]);
   }
 }

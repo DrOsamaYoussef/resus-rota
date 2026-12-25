@@ -88,8 +88,7 @@ class ImportRow {
 
   /// Counted minus the number, when both are known. The sheet's own column is
   /// not used here: it is a suggestion, and the count is what the grid says.
-  int? get shortfall =>
-      target == null ? null : target! - countedShifts;
+  int? get shortfall => target == null ? null : target! - countedShifts;
 }
 
 /// How the sheet's cover compares with the department's rule, for one weekday
@@ -105,7 +104,10 @@ class CoverDiff {
   final int sheet;
 
   const CoverDiff(
-      {required this.weekday, required this.code, required this.rule, required this.sheet});
+      {required this.weekday,
+      required this.code,
+      required this.rule,
+      required this.sheet});
 
   int get difference => sheet - rule;
 }
@@ -175,11 +177,16 @@ class RosterImport {
   }
 
   /// The rows that leave a day undescribed, in sheet order.
-  List<ImportRow> get withBlanks =>
-      [for (final r in rows) if (r.blankDays.isNotEmpty) r];
+  List<ImportRow> get withBlanks => [
+        for (final r in rows)
+          if (r.blankDays.isNotEmpty) r
+      ];
 
   /// The names still waiting for a person, in sheet order.
-  List<ImportRow> get unowned => [for (final r in rows) if (r.doctorId == null) r];
+  List<ImportRow> get unowned => [
+        for (final r in rows)
+          if (r.doctorId == null) r
+      ];
 
   /// The shifts the sheet holds, counted off the grid.
   int get placed => rows.fold(0, (sum, r) => sum + r.countedShifts);
@@ -212,7 +219,7 @@ class RosterImport {
       var start = dayNumbers.first;
       var previous = start;
       for (final d in dayNumbers.skip(1)) {
-        if (d == previous + 1) {
+        if (d == previous + 1 && r.leaveByDay[d] == r.leaveByDay[previous]) {
           previous = d;
           continue;
         }
@@ -325,6 +332,18 @@ class RosterImport {
       for (final decision in codes.decisions)
         if (decision.decided) decision.text: decision.kind.name,
     };
+    settings['workbookImport'] = {
+      'header': headerLines,
+      'legend': legend,
+      'shiftCodes': {
+        for (final decision in codes.decisions)
+          if (decision.code != null) decision.text: decision.code
+      },
+      'doctors': [
+        for (final row in rows)
+          {'row': row.row + 1, 'name': row.rawName, 'doctorId': row.doctorId}
+      ],
+    };
     final draft = MonthSchedule(
       year: year,
       month: month,
@@ -385,6 +404,7 @@ class RosterReader {
     required int year,
     required int month,
     CodeMap? codes,
+    bool blanksAreOff = false,
   }) {
     final table = GridFinder.find(grid);
     final days = DateTime(year, month + 1, 0).day;
@@ -410,9 +430,32 @@ class RosterReader {
 
     // The day each column carries.
     final dayColumns = <MapEntry<int, int>>[];
-    if (table.dayNumberRow != null) {
+    final header = table.weekdayRow;
+    final explicitDates = header == null
+        ? <int, DateTime>{}
+        : {
+            for (final col in table.dayCols)
+              if (SheetGrid.dateHeader(grid.textAt(header, col))
+                  case final date?)
+                col: date,
+          };
+    if (explicitDates.isNotEmpty) {
       for (final col in table.dayCols) {
-        final n = int.tryParse(grid.textAt(table.dayNumberRow!, col).trim());
+        final date = explicitDates[col];
+        if (date == null || date.year != year || date.month != month) {
+          problems.add(ImportProblem('dateOutsideImport',
+              detail: grid.textAt(header!, col)));
+        } else {
+          dayColumns.add(MapEntry(col, date.day));
+        }
+      }
+    } else if (table.dayNumberRow != null ||
+        (header != null &&
+            table.dayCols.every((col) =>
+                int.tryParse(grid.textAt(header, col).trim()) != null))) {
+      final numberRow = table.dayNumberRow ?? header!;
+      for (final col in table.dayCols) {
+        final n = int.tryParse(grid.textAt(numberRow, col).trim());
         if (n == null) continue;
         if (n < 1 || n > days) {
           warnings.add(ImportProblem('dayOutsideMonth',
@@ -439,8 +482,8 @@ class RosterReader {
       }
     }
 
-    final codeMap = codes ??
-        CodeMapper.propose(grid: grid, table: table, config: config);
+    final codeMap =
+        codes ?? CodeMapper.propose(grid: grid, table: table, config: config);
 
     // Names: suggested by exact spelling only, owned by nobody.
     final byName = <String, Doctor>{
@@ -448,7 +491,7 @@ class RosterReader {
     };
     final rows = <ImportRow>[];
     for (var row = table.firstDoctorRow; row < table.endDoctorRow; row++) {
-      final rawName = grid.textAt(row, table.nameCol).trim();
+      final rawName = table.doctorName(grid, row);
       if (rawName.isEmpty) continue;
       final suggested = byName[_fold(rawName)];
       final shifts = <int, String>{};
@@ -456,12 +499,32 @@ class RosterReader {
       final off = <int>[];
       final blankDays = <int>[];
       for (final entry in dayColumns) {
-        final text = grid.textAt(row, entry.key).trim();
+        var text = grid.textAt(row, entry.key).trim();
         if (text.isEmpty) {
-          // Not "nothing happened": the sheet does not say. Kept so the import
-          // asks instead of building a month that is quietly short.
-          blankDays.add(entry.value);
-          continue;
+          GridCell? merged;
+          for (final earlier in dayColumns) {
+            final anchor = grid.at(row, earlier.key);
+            if (earlier.key < entry.key &&
+                anchor != null &&
+                anchor.col + anchor.mergedCols > entry.key) {
+              merged = anchor;
+              break;
+            }
+          }
+          final kind =
+              merged == null ? null : codeMap.kindOf(merged.text.trim());
+          if (merged != null &&
+              (kind == CodeKind.leave || kind == CodeKind.dayOff)) {
+            text = merged.text.trim();
+          } else {
+            // A merged work/unknown cell is not proof of a shift each day.
+            if (blanksAreOff && merged == null) {
+              off.add(entry.value);
+            } else {
+              blankDays.add(entry.value);
+            }
+            continue;
+          }
         }
         final decision = codeMap.decisionFor(text);
         if (decision == null || !decision.decided) continue;
@@ -479,8 +542,7 @@ class RosterReader {
       }
       int? sheetNumber;
       if (table.totalCol != null) {
-        sheetNumber =
-            int.tryParse(grid.textAt(row, table.totalCol!).trim());
+        sheetNumber = int.tryParse(grid.textAt(row, table.totalCol!).trim());
       }
       rows.add(ImportRow(
         row: row,
@@ -491,6 +553,13 @@ class RosterReader {
         offDays: off,
         sheetNumber: sheetNumber,
       ));
+    }
+    if (seenDays.length != days && problems.isEmpty) {
+      problems.add(ImportProblem('missingDays',
+          detail: [
+            for (var d = 1; d <= days; d++)
+              if (!seenDays.contains(d)) d
+          ].join(', ')));
     }
     if (rows.isEmpty) {
       problems.add(const ImportProblem('noRows'));
@@ -546,8 +615,8 @@ class RosterReader {
         final want = rule[code] ?? 0;
         final have = sheet[code] ?? 0;
         if (want != have) {
-          coverDiffs.add(CoverDiff(
-              weekday: weekday, code: code, rule: want, sheet: have));
+          coverDiffs.add(
+              CoverDiff(weekday: weekday, code: code, rule: want, sheet: have));
         }
       }
     }

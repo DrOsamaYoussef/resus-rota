@@ -83,3 +83,27 @@ int _distance(String a, String b) {
   }
   return previous[b.length];
 }
+
+/// Full calendar period from a tab or header. A bare month or year is not
+/// enough: the same file can contain January from several different years.
+Set<DateTime> sheetPeriods(String text) {
+  final result = <DateTime>{};
+  final normalized = String.fromCharCodes(
+      text.runes.map((c) => c >= 0x660 && c <= 0x669 ? c - 0x660 + 48 : c));
+  final years = RegExp(r'\b(?:19|20)\d{2}\b')
+      .allMatches(normalized)
+      .map((m) => int.parse(m.group(0)!))
+      .toSet();
+  if (years.length == 1) {
+    for (final entry in _monthNames.entries) {
+      if (_words(normalized).any((word) => entry.value.contains(word))) {
+        result.add(DateTime.utc(years.single, entry.key));
+      }
+    }
+  }
+  for (final m in RegExp(r'\b((?:19|20)\d{2})[-_/](0?[1-9]|1[0-2])\b')
+      .allMatches(normalized)) {
+    result.add(DateTime.utc(int.parse(m.group(1)!), int.parse(m.group(2)!)));
+  }
+  return result;
+}
