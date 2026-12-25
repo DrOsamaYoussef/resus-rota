@@ -721,6 +721,9 @@ const Map<String, String> _en = {
   'noApprover': 'No one signed in',
   'headNameMissing':
       'A name is needed: the approval is recorded under it.',
+  'headIdentityNoConfig':
+      'There is no department to save this under, so the name cannot be '
+          'recorded. Open the department settings first.',
   'approvalRecordedNothing':
       'The month was not approved. Nothing was recorded.',
   'headIdentityTitle': 'Who is approving?',
@@ -1388,6 +1391,7 @@ const Map<String, String> _ar = {
   'noHoursCode': 'بدون ساعات (إشراف): يشغل شيفتًا ولا تُحتسب له ساعات',
   'noApprover': 'لا يوجد مستخدم مسجّل الدخول',
   'headNameMissing': 'الاسم مطلوب: يُسجَّل الاعتماد باسمه.',
+  'headIdentityNoConfig': 'لا يوجد قسم يُحفظ فيه الاسم، فلا يمكن تسجيله. افتح إعدادات القسم أولًا.',
   'approvalRecordedNothing': 'لم يُعتمد الشهر، ولم يُسجَّل شيء.',
   'chiefSignature': 'سطر التوقيع الأول',
   'directorSignature': 'سطر التوقيع الثاني',
