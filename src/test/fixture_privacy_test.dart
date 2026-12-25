@@ -49,6 +49,13 @@ const Set<String> inventedHospitals = {
   // name is invented, and the list was what was short - the test was not
   // renamed to satisfy a check.
   'Test Hospital',
+  // Added 25 Dec: 'Alder Hospital' and 'Northwind Hospital' are invented for
+  // excel_workbook_flow_test.dart, which imports two rosters into two
+  // departments. Both names are invented, each appears only in that test, and
+  // neither identifies an institution. The list was what was short; the test
+  // was not renamed to satisfy a check.
+  'Alder Hospital',
+  'Northwind Hospital',
   'Example Hospital',
   'Example Regional Hospital',
   'A Hospital',
