@@ -671,8 +671,8 @@ class AppStore extends ChangeNotifier implements RosterStore {
     final index = _requests.indexWhere((r) => r.id == id);
     if (index < 0) return null;
     final request = _requests[index];
-    // A swap still with the other doctor is not the head's to decide: the two
-    // doctors answer each other first, and he reads both answers before his own.
+    // A swap waits for the other doctor first: an answer from the head before
+    // the colleague has been asked is not taken, and changes nothing.
     if (!request.canHeadDecide) return null;
     final head = config?.headSignature ?? '';
     final at = DateTime.now().toIso8601String();
@@ -711,10 +711,11 @@ class AppStore extends ChangeNotifier implements RosterStore {
       final from = request.targetFrom;
       final to = request.targetTo ?? request.targetFrom;
       if (doctor != null && from != null && to != null) {
-        // A day that has already been worked cannot be made leave: the table
-        // keeps it, and a leave sitting on a worked day is a rule 25 breach the
-        // app would then report against itself. So the leave starts today and
-        // the head is told what it could not take.
+        // A leave is taken as the doctor asked for it, including a start that
+        // has already passed: he is recording what happened, not asking for
+        // permission to have been away. The days before today are counted and
+        // reported back, so the head sees what the entry reaches back over, and
+        // nothing is silently moved to today.
         final now = DateTime.now();
         final today = dateKey(DateTime(now.year, now.month, now.day));
         final whole = <String>[];
@@ -723,8 +724,8 @@ class AppStore extends ChangeNotifier implements RosterStore {
             d = d.add(const Duration(days: 1))) {
           whole.add(dateKey(d));
         }
-        final movable = whole.where((k) => k.compareTo(today) >= 0).toList();
-        final past = whole.length - movable.length;
+        final movable = whole;
+        final past = whole.where((k) => k.compareTo(today) < 0).length;
         leaveAnswer = LeaveAnswer(
             moved: movable.length, past: past, from: from, to: to);
         if (movable.isNotEmpty) {
@@ -1660,4 +1661,3 @@ Future<bool> _setBackupPreference(SharedPreferences prefs, String key, String? v
 class DeviceBackupRollbackFailed implements Exception {
   const DeviceBackupRollbackFailed();
 }
-
