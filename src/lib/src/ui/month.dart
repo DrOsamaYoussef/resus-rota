@@ -884,11 +884,11 @@ class _MonthHeader extends StatelessWidget {
     ];
   }
 
-  /// Whether this month has been built at all. A month with no day and no
-  /// requirement is a draft holding nothing; any numbers it carries belong to
-  /// a build that is not this one, so the card does not print them as a report.
-  bool _built(MonthSchedule schedule) =>
-      schedule.days.isNotEmpty && schedule.report.required > 0;
+  /// Whether this month has been built at all: a built month holds days. A
+  /// department with no posts still builds a month - an empty one - so the
+  /// requirement is not part of the test, and a draft that was never built
+  /// carries no day at all.
+  bool _built(MonthSchedule schedule) => schedule.days.isNotEmpty;
 
   /// Doctors on the department today who hold nothing in this month. A month
   /// built before a doctor joined is not a month about today's department, and
