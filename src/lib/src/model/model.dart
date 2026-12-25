@@ -629,8 +629,15 @@ class Doctor {
     final left = leftDate == null ? null : DateTime.tryParse(leftDate!);
     if (start != null && start.isAfter(from)) from = start;
     if (left != null && left.isBefore(to)) to = left;
-    var active = to.difference(from).inDays + 1;
-    if (active < 0) active = 0;
+    // Rule 67: a day he is away is not a day he can work, so it is not a day
+    // his number is measured over. `unavailableDates` carries the leave ranges
+    // too, so this reads one list and the sheet and the engine agree.
+    final away = unavailableDates.toSet();
+    var active = 0;
+    for (var d = from; !d.isAfter(to); d = DateTime(d.year, d.month, d.day + 1)) {
+      if (away.contains(dateKey(d))) continue;
+      active++;
+    }
     if (active >= daysInMonth) return targetShifts;
     return (targetShifts * active / daysInMonth).round();
   }
@@ -2740,3 +2747,4 @@ class GenerationReport {
                 (j['fairness'] as Map).cast<String, dynamic>()),
       );
 }
+

@@ -188,26 +188,14 @@ def normalize_availability(config, year, month):
 def doctor_quota(doc, year, month, dates, blocked=None):
     """The number a doctor must achieve in this month (rules 17 and 68).
 
-    A doctor with no start date in the month carries his own number unchanged: the
-    number is the record (rule 17). A doctor who joins mid-month has his quota
-    computed over the days available to him from his start date, not over the days
-    that are left (rule 68 item 1) - the method rule 46 used for a joiner, kept
-    while 46's rebuild instruction is superseded.
+    The app prorates the doctor's own number - over his contract dates and over
+    the days he is away - and sends the result. The engine takes that number as
+    data and holds the month to it (rule 4 puts the numbers that decide where a
+    shift lands in the panel, not in the code). A second proration here would
+    shrink a number that was already shrunk: a doctor on 20 sent as 12 came back
+    as 7, and a department lost capacity nobody had taken from it.
     """
-    target = int(doc.get('targetShifts') or 0)
-    start = doc.get('startDate')
-    if not start:
-        return target
-    if blocked is None:
-        blocked = set(doc.get('unavailableDates') or []) | absent_days(
-            doc, year, month, dates)
-    if start > dates[-1]:
-        return 0
-    month_available = [ds for ds in dates if ds not in blocked]
-    if not month_available:
-        return 0
-    from_start = [ds for ds in month_available if ds >= start]
-    return _round_half_up(target * len(from_start) / len(month_available))
+    return int(doc.get('targetShifts') or 0)
 
 
 def month_capacity(config, year, month, dates=None):
@@ -1239,4 +1227,5 @@ if __name__ == '__main__':
     print(json.dumps({k: v for k, v in result.items() if k != 'assignments'},
                      indent=2))
     json.dump(result, open(f'/tmp/cpsat_{year}_{month}.json', 'w'), indent=1)
+
 
