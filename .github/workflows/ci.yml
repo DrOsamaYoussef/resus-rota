@@ -499,6 +499,19 @@ jobs:
         run: |
           set -e
           set -o pipefail
+          # The `if:` above is a branch check, not a head check: a run queued on
+          # main still passes it after main has moved on, and would put an older
+          # tree live over a newer one. Ask the remote what main is right now.
+          MAIN=$(git ls-remote origin refs/heads/main | cut -f1)
+          echo "main head: ${MAIN:-unread}  this run: $GITHUB_SHA"
+          if [ -z "$MAIN" ]; then
+            echo "::error::main's head could not be read; refusing to deploy blind"
+            exit 1
+          fi
+          if [ "$MAIN" != "$GITHUB_SHA" ]; then
+            echo "::error::main is at $MAIN and this run built $GITHUB_SHA: not deploying an older tree"
+            exit 1
+          fi
           echo "installing wrangler"
           npm i -g wrangler@4 >/dev/null 2>&1
           wrangler --version
