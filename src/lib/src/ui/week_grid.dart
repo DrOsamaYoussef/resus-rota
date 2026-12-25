@@ -6,6 +6,61 @@ import '../store/store.dart';
 import '../theme/theme.dart';
 import 'widgets.dart';
 
+/// Rule 57 with rule 75's answer for an approved month.
+///
+/// On a draft the hand changes the cell and the check judges: the change is
+/// applied, the hard rules re-run, and the result is shown either way. On an
+/// approved month the department's primary account alone edits, and anyone
+/// else's change is a request the head answers before anything moves - so this
+/// refuses here and says which of the two it is, rather than leaving a button
+/// that looks live and writes nothing.
+Future<void> editSlotOn(
+  BuildContext context, {
+  required MonthSchedule schedule,
+  required DepartmentConfig config,
+  required DateTime date,
+  required int index,
+}) async {
+  final store = AppScope.of(context);
+  final l = L10n.of(context);
+  if (schedule.isApproved) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l.t('lockedMonth'))));
+    return;
+  }
+  final live = store.monthFor(schedule.year, schedule.month) ?? schedule;
+  final slots = live.days[dateKey(date)] ?? const <Slot>[];
+  if (index >= slots.length) return;
+
+  final edit = await showModalBottomSheet<SlotEdit>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) => SlotEditSheet(
+      date: date,
+      slot: slots[index],
+      config: config,
+    ),
+  );
+  if (edit == null) return;
+
+  final breach = await store.editSlot(
+    schedule: live,
+    date: dateKey(date),
+    slotIndex: index,
+    newDoctorId: edit.doctorId.isEmpty ? null : edit.doctorId,
+    newCode: edit.code,
+    by: config.doctors.isNotEmpty ? config.doctors.first.name : 'Department head',
+  );
+  if (!context.mounted) return;
+  Navigator.pop(context);
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    content: Text(
+        breach == null ? l.t('saved') : '${l.t('editSavedRecorded')}$breach'),
+    backgroundColor: breach == null ? null : paletteOf(context).warning,
+  ));
+}
+
 /// The month as the department reads it: days across, shift codes down the
 /// side, one name per cell. A phone holds one week at a time, so the weeks page
 /// horizontally and the day list is what a day opens into.
@@ -72,55 +127,10 @@ class _WeekGridState extends State<WeekGrid> {
   /// Rule 57: a cell is changed by hand and the check decides. The change is
   /// applied, the hard rules re-run, and the result shown either way.
   Future<void> _editSlot(DateTime date, int index) async {
-    final store = AppScope.of(context);
-    final l = L10n.of(context);
-    // A locked month does not invite an edit it will refuse.
-    if (widget.schedule.isApproved) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l.t('lockedMonth'))));
-      return;
-    }
-    final schedule =
-        store.monthFor(widget.schedule.year, widget.schedule.month) ??
-            widget.schedule;
-    final slots = schedule.days[dateKey(date)] ?? const <Slot>[];
-    if (index >= slots.length) return;
     final config = widget.config;
     if (config == null) return;
-
-    // Rule 57 with the whole department's codes behind it: the hand of the
-    // manager is not limited to the codes the control panel put on this post.
-    // What the settings decide is what the generator may do; the picker shows
-    // every code and marks the ones that will cost him on the check.
-    final edit = await showModalBottomSheet<_SlotEdit>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => _SlotEditSheet(
-        date: date,
-        slot: slots[index],
-        config: config,
-      ),
-    );
-    if (edit == null) return;
-
-    final breach = await store.editSlot(
-      schedule: schedule,
-      date: dateKey(date),
-      slotIndex: index,
-      newDoctorId: edit.doctorId.isEmpty ? null : edit.doctorId,
-      newCode: edit.code,
-      by: config.doctors.isNotEmpty
-          ? config.doctors.first.name
-          : 'Department head',
-    );
-    if (!mounted) return;
-    Navigator.pop(context); // close the day sheet
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(
-          breach == null ? l.t('saved') : '${l.t('editSavedRecorded')}$breach'),
-      backgroundColor: breach == null ? null : paletteOf(context).warning,
-    ));
+    await editSlotOn(context,
+        schedule: widget.schedule, config: config, date: date, index: index);
   }
 
   void _openDay(DateTime date) {
@@ -577,27 +587,27 @@ bool _holds(MonthSchedule schedule, String doctorId) => schedule.days.values
 /// What the manager chose in the edit sheet: a shift type and the doctor on
 /// it. The type is the department's, so the picker carries every code the
 /// department has, not only the codes the day was built with.
-class _SlotEdit {
+class SlotEdit {
   final String code;
   final String doctorId;
-  const _SlotEdit(this.code, this.doctorId);
+  const SlotEdit(this.code, this.doctorId);
 }
 
-class _SlotEditSheet extends StatefulWidget {
+class SlotEditSheet extends StatefulWidget {
   final DateTime date;
   final Slot slot;
   final DepartmentConfig config;
-  const _SlotEditSheet({
+  const SlotEditSheet({
     required this.date,
     required this.slot,
     required this.config,
   });
 
   @override
-  State<_SlotEditSheet> createState() => _SlotEditSheetState();
+  State<SlotEditSheet> createState() => SlotEditSheetState();
 }
 
-class _SlotEditSheetState extends State<_SlotEditSheet> {
+class SlotEditSheetState extends State<SlotEditSheet> {
   late String code = widget.slot.code;
   late String doctorId = widget.slot.doctorId ?? '';
 
@@ -746,7 +756,7 @@ class _SlotEditSheetState extends State<_SlotEditSheet> {
               width: double.infinity,
               child: FilledButton(
                 onPressed: () =>
-                    Navigator.pop(context, _SlotEdit(code, doctorId)),
+                    Navigator.pop(context, SlotEdit(code, doctorId)),
                 child: Text(l.t('save')),
               ),
             ),

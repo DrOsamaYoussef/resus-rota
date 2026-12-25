@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../model/model.dart';
 import '../model/review.dart';
 import '../store/roster_store.dart';
+import 'week_grid.dart';
 import '../store/store.dart';
 import '../validation/validator.dart';
 import 'analysis_table.dart';
@@ -299,6 +300,17 @@ class _MonthPageState extends State<MonthPage> {
             weekend: weekend,
             slots: slots,
             config: config,
+            // A draft month is edited by the hand and the check judges it
+            // (rule 57). An approved month is the primary account's alone, so
+            // the cell is not offered here at all rather than offered and
+            // refused after the tap (rule 75).
+            onTapSlot: config == null || month.state != MonthState.draft
+                ? null
+                : (i) => editSlotOn(context,
+                        schedule: month,
+                        config: config,
+                        date: date,
+                        index: i),
           );
         },
       ),
@@ -1683,8 +1695,15 @@ class _DayRow extends StatelessWidget {
   final bool weekend;
   final List<Slot> slots;
   final DepartmentConfig? config;
+  /// Rule 57 and rule 75: the month page offers the cell, and whether the tap
+  /// does anything is decided by the month's state, not by the widget.
+  final void Function(int index)? onTapSlot;
   const _DayRow(
-      {required this.date, required this.weekend, required this.slots, this.config});
+      {required this.date,
+      required this.weekend,
+      required this.slots,
+      this.config,
+      this.onTapSlot});
 
   @override
   Widget build(BuildContext context) {
@@ -1721,18 +1740,26 @@ class _DayRow extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  for (final slot in slots)
-                    if (slot.doctorId == null)
-                      OpenPostCell(code: slot.code, compact: true)
-                    else
-                      ShiftChip(
-                        code: slot.code,
-                        doctor: config == null
-                            ? slot.doctorId
-                            : doctorShortName(config!, slot.doctorId!),
-                        night: config?.isNightShift(slot.code) ?? false,
-                        compact: true,
-                      ),
+                  for (var i = 0; i < slots.length; i++)
+                    Builder(builder: (context) {
+                      final slot = slots[i];
+                      final Widget chip = slot.doctorId == null
+                          ? OpenPostCell(code: slot.code, compact: true)
+                          : ShiftChip(
+                              code: slot.code,
+                              doctor: config == null
+                                  ? slot.doctorId
+                                  : doctorShortName(config!, slot.doctorId!),
+                              night: config?.isNightShift(slot.code) ?? false,
+                              compact: true,
+                            );
+                      if (onTapSlot == null) return chip;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => onTapSlot!(i),
+                        child: chip,
+                      );
+                    }),
                 ],
               ),
             ),
