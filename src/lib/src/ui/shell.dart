@@ -352,10 +352,13 @@ class _HomeShellState extends State<HomeShell> {
               icon: const Icon(Icons.ios_share_outlined),
               selectedIcon: const Icon(Icons.ios_share),
               label: l.t('export')),
+          // The design's last destination is Settings, not the department: the
+          // department is a room inside settings, and the bar names the door a
+          // head actually looks for.
           NavigationDestination(
-              icon: const Icon(Icons.tune_outlined),
-              selectedIcon: const Icon(Icons.tune),
-              label: l.t('departmentTab')),
+              icon: const Icon(Icons.settings_outlined),
+              selectedIcon: const Icon(Icons.settings),
+              label: l.t('settings')),
         ],
       ),
     );
@@ -613,7 +616,14 @@ class _MonthTab extends StatelessWidget {
       const SizedBox(height: 8),
       // The month is one screen. The tab hosts it; the page is not repeated
       // here as a summary card with its own buttons (his decision, 25 Dec).
-      MonthPage(schedule: s, focusDay: focusDay, embedded: true),
+      MonthPage(
+        schedule: s,
+        focusDay: focusDay,
+        embedded: true,
+        onGenerate: onGenerate,
+        onImport: onImport,
+        generating: generating,
+      ),
     ]);
   }
 }
