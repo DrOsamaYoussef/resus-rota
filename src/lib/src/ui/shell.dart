@@ -480,11 +480,33 @@ class _CheckTab extends StatelessWidget {
     return _TabBody(children: [
       SectionCard(
         title: l.t('checkTab'),
-        child: Text(
-          report.hardFailures.isEmpty
-              ? '${l.t('checkClean')}  ($label)'
-              : '${l.t('checkShort')}  ($label)',
-          style: Theme.of(context).textTheme.bodyMedium,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              report.hardFailures.isEmpty
+                  ? '${l.t('checkClean')}  ($label)'
+                  : '${l.t('checkShort')}  ($label)',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            // Rule 32: the month's size is the doctors' numbers when they
+            // exceed the cover, and the difference is the surplus. The same
+            // line the month card carries is carried here too - a number this
+            // size is not a fact for one screen only, and Check is where the
+            // head goes to judge the month.
+            if (schedule!.report.surplusPlaced > 0) ...[
+              const SizedBox(height: 6),
+              Text(
+                l
+                    .t('surplusLine')
+                    .replaceAll(
+                        '{posts}', '${schedule!.report.baseRequirement}')
+                    .replaceAll(
+                        '{surplus}', '${schedule!.report.surplusPlaced}'),
+                style: base,
+              ),
+            ],
+          ],
         ),
       ),
       const SizedBox(height: 14),
