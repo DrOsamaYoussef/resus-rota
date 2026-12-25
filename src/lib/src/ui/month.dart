@@ -22,6 +22,7 @@ import 'widgets.dart';
 /// an Arabic department signed an English-headed page. Everything the paper says
 /// comes from here now, and the direction follows the language with it.
 ExportLabels exportLabelsFor(L10n l, DepartmentConfig config) => ExportLabels(
+  covered: l.t('coveredShifts'),
       date: l.t('exportDate'),
       day: l.t('exportDay'),
       post: l.t('exportPost'),
@@ -262,6 +263,7 @@ class _MonthPageState extends State<MonthPage> {
                   onSave: () => store.saveMonthForActive(schedule),
                   onApprove: () => _approve(context, store, l, month),
                   onForce: () => _force(context, store, l, month),
+                  onSendForReview: () => _sendForReview(context, store, l, month),
                   onRevert: () => store.revertActive(month),
                 ),
               ],
@@ -283,6 +285,7 @@ class _MonthPageState extends State<MonthPage> {
               onSave: () => store.saveMonthForActive(schedule),
               onApprove: () => _approve(context, store, l, month),
               onForce: () => _force(context, store, l, month),
+              onSendForReview: () => _sendForReview(context, store, l, month),
               onRevert: () => store.revertActive(month),
             );
           }
@@ -494,6 +497,62 @@ class _MonthPageState extends State<MonthPage> {
     if (reason == null || reason.trim().isEmpty) return;
     if (!context.mounted) return;
     await store.approveActive(month, overrideReason: reason);
+  }
+
+  /// Sends the month to the doctors, after telling the head exactly what that
+  /// means: who it goes to, how long they have, and that nobody can answer yet.
+  Future<void> _sendForReview(BuildContext context, AppStore store, L10n l,
+      MonthSchedule month) async {
+    final config = store.activeDepartment;
+    if (config == null) return;
+    final hours = config.reviewHours;
+    final to = <String>[];
+    for (final doctor in config.doctors) {
+      final number = month.terms.numberFor(doctor.id) ?? doctor.targetShifts;
+      if (number > 0) to.add(doctor.name);
+    }
+    if (to.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l.t('sendRefusedNoDoctors'))));
+      return;
+    }
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.t('sendToDoctors')),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('${l.t('sendToCount')} ${to.length}'),
+            const SizedBox(height: 6),
+            Text('${l.t('sendWindow')} $hours ${l.t('hours')}',
+                style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 6),
+            // Said here rather than discovered later: this build has no doctor
+            // side, so the window opens for nobody. It is not a warning about a
+            // mistake, it is the state of the build.
+            Text(l.t('sendNobodyYet'),
+                style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.t('cancel'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l.t('send'))),
+        ],
+      ),
+    );
+    if (go != true || !context.mounted) return;
+    final refusal = await store.sendActiveForReview(month);
+    if (!context.mounted) return;
+    if (refusal != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l.t(refusal))));
+    }
   }
 
   /// The head ends a review that the window can no longer end: an objection is
@@ -1331,6 +1390,7 @@ class _MonthActions extends StatelessWidget {
   final VoidCallback onApprove;
   final VoidCallback onRevert;
   final VoidCallback? onForce;
+  final VoidCallback? onSendForReview;
 
   const _MonthActions({
     required this.schedule,
@@ -1340,6 +1400,7 @@ class _MonthActions extends StatelessWidget {
     required this.onApprove,
     required this.onRevert,
     this.onForce,
+    this.onSendForReview,
   });
 
   /// Capacity against requirement, and the signed difference, on one line.
@@ -1405,6 +1466,19 @@ class _MonthActions extends StatelessWidget {
               child: Text(l.t('forceAction')),
             ),
           ],
+        ],
+        // A month that can still be sent. Not an approved month (it is signed),
+        // and not one already in review. The head identity is required: a notice
+        // that names nobody as the sender is not a notice.
+        if (!approved &&
+            !inReview &&
+            (config?.headSignature.isNotEmpty ?? false)) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: onSendForReview,
+            icon: const Icon(Icons.send_outlined, size: 18),
+            label: Text(l.t('sendToDoctors')),
+          ),
         ],
         const SizedBox(height: 6),
         if (!inReview)
