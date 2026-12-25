@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../export/exporter.dart';
 import '../export/native_print.dart';
 import '../export/sheet_launcher.dart';
+import '../engine/fairness_stages.dart';
 import '../engine/repair.dart';
 import '../l10n/l10n.dart';
 import '../model/model.dart';
@@ -962,6 +963,15 @@ class _MonthHeader extends StatelessWidget {
                     // change that would fill it.
                     for (final change in schedule.report.smallestChanges)
                       smallestChangeLine(l, config!, change),
+                    // Rule 44, reported and never gated: a doctor whose month
+                    // carries more than one stretch of a family is named here
+                    // with his count. His decision on 22 December is that the
+                    // rule informs the head who judges the month and does not
+                    // stop the month being built, so this line reports and the
+                    // build goes on.
+                    for (final finding
+                        in doctorsAboveOneStretch(config!, schedule))
+                      rule44Line(l, finding),
                   ],
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
@@ -1621,6 +1631,14 @@ String absenceLine(L10n l, DepartmentConfig config, MonthAbsence absence) {
       : l.dateKeyLabel(absence.to!);
   return '$who · ${l.t('absenceLine')} $from → $to';
 }
+
+/// Rule 44: one doctor whose month carries more than one stretch of the same
+/// family, by name and by count. The finding comes from the engine's own
+/// fairness pass, so this line and the analysis cannot state two numbers.
+String rule44Line(L10n l, Rule44Finding finding) => l
+    .t('rule44Line')
+    .replaceAll('{doctor}', finding.doctorName)
+    .replaceAll('{count}', '${finding.switches}');
 
 /// Item 7: one post nobody holds and the smallest single change that would fill
 /// it. The engine hands over the kind and the numbers; the sentence is here.
