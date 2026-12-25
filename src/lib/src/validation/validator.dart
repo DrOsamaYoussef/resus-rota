@@ -211,7 +211,15 @@ class Validator {
     71: 'The house logo',
     72: 'A doctor whose contract ends',
     73: 'Annual leave: the request, the decision, and the automatic entry',
+    74: 'عند نقص الطاقة عن الغطاء، يُعالج النقص بسلّم مرتّب، ولا يُخفَّض المطلوب ولا تُكسر قواعد الأمان',
+    75: "On an approved month the department's primary account alone edits; anyone else sends a request",
   };
+
+  /// The one door to the title table. Rule 74 shipped while the table stopped
+  /// at 73, and the fallback hid it: the rule was shown as "rule 74" and every
+  /// test passed. Routing every read through here makes a missing title a test
+  /// failure instead of something only an eye catches on a screen.
+  static String titleFor(int rule) => _titles[rule] ?? 'rule $rule';
 
   ValidationReport run(MonthSchedule schedule) {
     // Rule 8: judge the month by the settings it was built with. The month's
@@ -853,7 +861,7 @@ class Validator {
       if (results.any((r) => r.rule == rule)) continue;
       results.add(RuleResult(
         rule: rule,
-        title: _titles[rule] ?? 'rule $rule',
+        title: titleFor(rule),
         kind: RuleKind.notImplemented,
         evaluated: 0,
         breaches: const [],
@@ -880,3 +888,4 @@ class Validator {
         againstSnapshot: terms?.settings != null);
   }
 }
+
