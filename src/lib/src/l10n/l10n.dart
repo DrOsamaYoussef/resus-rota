@@ -1023,7 +1023,8 @@ const Map<String, String> _en = {
 };
 
 const Map<String, String> _ar = {
-  'appTitle': 'ريسوس-روتا',
+  // The product name stays Latin in both languages: the brand is not translated.
+  'appTitle': 'Resus-Rota',
   'tagline': 'جداول الشيفتات لأقسام المستشفيات',
   'home': 'الرئيسية',
   'setup': 'إعداد القسم',
@@ -1247,13 +1248,13 @@ const Map<String, String> _ar = {
       'بُني قبل أن يحفظ الشهر إعداداته، فيُحكم عليه بالإعدادات الحالية',
   'grid': 'شبكة',
   'list': 'قائمة',
-  'weekday_short_1': 'اثنين',
-  'weekday_short_2': 'ثلاثاء',
-  'weekday_short_3': 'أربعاء',
-  'weekday_short_4': 'خميس',
-  'weekday_short_5': 'جمعة',
-  'weekday_short_6': 'سبت',
-  'weekday_short_7': 'أحد',
+  'weekday_short_1': 'الاثنين',
+  'weekday_short_2': 'الثلاثاء',
+  'weekday_short_3': 'الأربعاء',
+  'weekday_short_4': 'الخميس',
+  'weekday_short_5': 'الجمعة',
+  'weekday_short_6': 'السبت',
+  'weekday_short_7': 'الأحد',
   'weekday_letter_1': 'ن',
   'weekday_letter_2': 'ث',
   'weekday_letter_3': 'ر',
@@ -1756,3 +1757,4 @@ String shortWhyAr(Map<String, String> args) {
       return '';
   }
 }
+
