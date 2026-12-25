@@ -671,6 +671,9 @@ class AppStore extends ChangeNotifier implements RosterStore {
     final index = _requests.indexWhere((r) => r.id == id);
     if (index < 0) return null;
     final request = _requests[index];
+    // A swap still with the other doctor is not the head's to decide: the two
+    // doctors answer each other first, and he reads both answers before his own.
+    if (!request.canHeadDecide) return null;
     final head = config?.headSignature ?? '';
     final at = DateTime.now().toIso8601String();
     _requests[index] = accepted
@@ -1657,3 +1660,4 @@ Future<bool> _setBackupPreference(SharedPreferences prefs, String key, String? v
 class DeviceBackupRollbackFailed implements Exception {
   const DeviceBackupRollbackFailed();
 }
+
