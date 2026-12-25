@@ -904,6 +904,73 @@ class AppStore extends ChangeNotifier implements RosterStore {
     await saveMonth(id, schedule);
   }
 
+  /// Sends a month to the doctors for review.
+  ///
+  /// This writes the record the doctor side will read - the same `MonthReview`,
+  /// with the same keys - and moves the month. The recipients are every doctor
+  /// who has a number in this month, and their names are written now, because a
+  /// notice names people as they were when it went out: a doctor renamed or
+  /// departed later keeps the name he was sent under.
+  ///
+  /// Nothing is sent anywhere. The app has no channel that could reach a doctor:
+  /// this writes to storage and stops. A month sent here cannot be answered
+  /// until the doctor side exists, and the panel says so plainly rather than
+  /// pretending a window is running for nobody.
+  ///
+  /// Returns null when it sent, or the key of the reason it refused.
+  Future<String?> sendMonthForReview(String departmentId, MonthSchedule month,
+      {String? at}) async {
+    DepartmentConfig? department;
+    for (final d in _departments) {
+      if (d.id == departmentId) department = d;
+    }
+    if (department == null) return 'needHead';
+    final key = monthKeyFor(departmentId, month.year, month.month);
+    final existing = _months[key] ?? month;
+    if (existing.state == MonthState.approved) return 'sendRefusedApproved';
+    final open = existing.review;
+    if (open != null && open.status == MonthStatus.inReview) {
+      return 'sendRefusedAlreadySent';
+    }
+    final head = department.headSignature;
+    if (head.isEmpty) return 'needHead';
+    // A doctor has a number in this month when the month's own terms give him
+    // one, or when his standing number is above zero. A doctor with no number is
+    // not asked to answer for a month he is not in.
+    final to = <String>[];
+    for (final doctor in department.doctors) {
+      final number = existing.terms.numberFor(doctor.id) ?? doctor.targetShifts;
+      if (number > 0) to.add(doctor.id);
+    }
+    if (to.isEmpty) return 'sendRefusedNoDoctors';
+    final sentAt = at ?? DateTime.now().toIso8601String();
+    final review = (existing.review ?? const MonthReview(revision: 0))
+        .sendForReview(
+      headId: head,
+      at: sentAt,
+      hours: department.reviewHours,
+      to: to,
+      names: {
+        for (final id in to) id: department.doctorById(id)?.name ?? id,
+      },
+    );
+    _months[key] = existing.copyWith(
+      state: MonthState.inReview,
+      review: review,
+      revision: existing.revision + 1,
+      updatedAt: sentAt,
+    );
+    notifyListeners();
+    await _persist();
+    return null;
+  }
+
+  Future<String?> sendActiveForReview(MonthSchedule month, {String? at}) async {
+    final id = activeDepartment?.id;
+    if (id == null) return 'needHead';
+    return sendMonthForReview(id, month, at: at);
+  }
+
   /// Approval makes the month official and locks it (rule 13), but only after
   /// the rules are checked again, and only under the department's own head
   /// identity: an approval never names a doctor who did not approve.
