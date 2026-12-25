@@ -14,7 +14,6 @@ on:
       run_id:
         description: 'the run whose resus-rota-web artifact is published'
         required: true
-        default: '51516549976'
 
 permissions:
   contents: write
@@ -24,10 +23,18 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Refuse a run that is not green
+      - name: Refuse a run that is not green, or whose commit is no longer main
         # The same rule as the tag and the APK: nothing is published from a red
         # build. Here it is checked rather than inherited, because this job is
         # triggered by hand and does not share the other run's status.
+        #
+        # A green run is not enough on its own: a run_id typed by hand can point
+        # at a run built from a commit main has since left behind, and publishing
+        # it would move the site backwards on purpose. So the run's commit is
+        # compared with main's head, and a mismatch publishes nothing and says so
+        # instead of failing - nothing is wrong with the run, it is just not
+        # current.
+        id: guard
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -38,8 +45,22 @@ jobs:
             echo "::error::run ${{ inputs.run_id }} is $c; nothing is published"
             exit 1
           fi
+          sha=$(gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${{ inputs.run_id }}" --jq .head_sha)
+          head=$(git ls-remote "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+          echo "run commit: ${sha:-unread}  main head: ${head:-unread}"
+          if [ -z "$head" ] || [ -z "$sha" ]; then
+            echo "::error::main's head or the run's commit could not be read; publishing blind is not allowed"
+            exit 1
+          fi
+          if [ "$head" != "$sha" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "run ${{ inputs.run_id }} built $sha and main is at $head: publishing it would move the site backwards. Nothing published."
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Download the web bundle the run built
+        if: steps.guard.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -50,6 +71,7 @@ jobs:
           ls -l out | head
 
       - name: Put the bytes on the web-bundle branch
+        if: steps.guard.outputs.publish == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -77,6 +99,17 @@ jobs:
           git add -A
           git commit -qm "web bundle from run ${{ inputs.run_id }}"
           git push -q origin HEAD:web-bundle
+
+      - name: Summary of a skipped publish
+        if: steps.guard.outputs.publish != 'true'
+        run: |
+          {
+            echo "### nothing published"
+            echo '```'
+            echo "run: ${{ inputs.run_id }}"
+            echo "reason: the run's commit is not main's head, so publishing it would move the site backwards"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Summary
         run: |
