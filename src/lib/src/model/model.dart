@@ -1333,6 +1333,18 @@ class MonthTerms {
   /// he is short for a day he was resting.
   final Map<String, List<String>> offDays;
 
+  /// The code decisions the person made on the import screen, the sheet's own
+  /// text -> the kind it was decided to be (`shift`, `leave`, `dayOff`,
+  /// `ignore`). Stored with the month for the same reason the settings snapshot
+  /// is: an imported month that cannot say what its own codes meant is a month
+  /// nobody can read back, and reopening the import asks the same questions a
+  /// second time as if the first answers never existed.
+  final Map<String, String> importMapping;
+
+  /// The hospital the sheet's header named, as the sheet wrote it. Null on a
+  /// generated month, and on an imported one whose header named no hospital.
+  final String? importHospital;
+
   const MonthTerms({
     this.numbers = const {},
     this.settings,
@@ -1342,6 +1354,8 @@ class MonthTerms {
     this.startDates = const {},
     this.joins = const [],
     this.offDays = const {},
+    this.importMapping = const {},
+    this.importHospital,
   });
 
   bool get isEmpty =>
@@ -1350,7 +1364,9 @@ class MonthTerms {
       absences.isEmpty &&
       startDates.isEmpty &&
       joins.isEmpty &&
-      offDays.isEmpty;
+      offDays.isEmpty &&
+      importMapping.isEmpty &&
+      importHospital == null;
 
   /// The number for a doctor this month, or null when this record does not
   /// carry him (an older month, or a doctor who joined after it was built).
@@ -1367,6 +1383,8 @@ class MonthTerms {
         startDates: startDates,
         joins: joins,
         offDays: offDays,
+        importMapping: importMapping,
+        importHospital: importHospital,
       );
 
   /// The absence record for a doctor, or null when the month has none.
@@ -1400,6 +1418,8 @@ class MonthTerms {
         startDates: startDates,
         joins: joins,
         offDays: offDays,
+        importMapping: importMapping,
+        importHospital: importHospital,
       );
 
   /// Rule 67: the absence record for a doctor is dropped, when the head says he
@@ -1416,6 +1436,8 @@ class MonthTerms {
         startDates: startDates,
         joins: joins,
         offDays: offDays,
+        importMapping: importMapping,
+        importHospital: importHospital,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1428,6 +1450,8 @@ class MonthTerms {
         if (startDates.isNotEmpty) 'startDates': startDates,
         if (joins.isNotEmpty) 'joins': joins.map((j) => j.toJson()).toList(),
         if (offDays.isNotEmpty) 'offDays': offDays,
+        if (importMapping.isNotEmpty) 'importMapping': importMapping,
+        if (importHospital != null) 'importHospital': importHospital,
       };
 
   static MonthTerms fromJson(Map<String, dynamic>? j) {
@@ -1450,6 +1474,9 @@ class MonthTerms {
       ],
       offDays: ((j['offDays'] as Map?) ?? const {}).map((k, v) => MapEntry(
           '$k', [for (final d in (v as List?) ?? const []) '$d'])),
+      importMapping: ((j['importMapping'] as Map?) ?? const {})
+          .map((k, v) => MapEntry('$k', '$v')),
+      importHospital: j['importHospital'] as String?,
     );
   }
 }
