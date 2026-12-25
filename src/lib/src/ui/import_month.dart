@@ -259,6 +259,11 @@ class _WorkbookImportPageState extends State<WorkbookImportPage> {
                       const SizedBox(height: 8),
                     ],
                     Text(l.t('importReviewWorkbook')),
+                    // Put errors that need a decision before the editable
+                    // fields and roster cards, above the fixed save action.
+                    for (final (i, sheet) in sheets.indexed)
+                      if (sheet.unreadable)
+                        _sheetCard(i, sheet, null, config, l, false, false),
                     if (_isNew) ...[
                       const SizedBox(height: 16),
                       TextField(
@@ -304,8 +309,9 @@ class _WorkbookImportPageState extends State<WorkbookImportPage> {
                     if (config == null) Text(l.t('importDepartmentChanged')),
                     if (sheets.isEmpty) Text(l.t('importFileError')),
                     for (final (i, sheet) in sheets.indexed)
-                      _sheetCard(i, sheet, reads[sheet], config, l,
-                          savedAlready(sheet), repeated(sheet)),
+                      if (!sheet.unreadable)
+                        _sheetCard(i, sheet, reads[sheet], config, l,
+                            savedAlready(sheet), repeated(sheet)),
                   ])),
         ));
   }

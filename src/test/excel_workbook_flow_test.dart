@@ -17,6 +17,7 @@ import 'package:resus_rota/src/model/model.dart';
 import 'package:resus_rota/src/store/store.dart';
 import 'package:resus_rota/src/theme/theme.dart';
 import 'package:resus_rota/src/ui/import_month.dart';
+import 'package:resus_rota/src/ui/month.dart';
 
 final _fixtureDir = 'test/fixtures/excel_import';
 
@@ -35,6 +36,15 @@ class _Picker extends FileSelectorPlatform {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    // Widget tests otherwise use the square Ahem test font, even when ThemeData
+    // asks for Tajawal. Exercise the folded viewport with the shipped metrics.
+    final fonts = FontLoader('Tajawal')
+      ..addFont(rootBundle.load('assets/fonts/Tajawal-Regular.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/Tajawal-Bold.ttf'));
+    await fonts.load();
+  });
   final confirm = find.byKey(const Key('confirm-workbook-import'));
   final start = find.byKey(const Key('start-workbook-import'));
   final picks = FileSelectorPlatform.instance;
@@ -80,12 +90,11 @@ void main() {
             name: name);
     const fontPath = String.fromEnvironment('IMPORT_ICON_FONT');
     if (fontPath.isNotEmpty) {
-      FontLoader loader(String family, List<String> files) => FontLoader(family)
-        ..addFont(Future.value(
-            ByteData.sublistView(File(files.first).readAsBytesSync())));
       await tester.runAsync(() async {
-        await loader('Tajawal', ['assets/fonts/Tajawal-Regular.ttf']).load();
-        await loader('MaterialIcons', [fontPath]).load();
+        final icons = FontLoader('MaterialIcons')
+          ..addFont(Future.value(
+              ByteData.sublistView(File(fontPath).readAsBytesSync())));
+        await icons.load();
       });
     }
     final picker = _Picker(file);
@@ -126,6 +135,20 @@ void main() {
     return picker;
   }
 
+  Future<void> captureReview(WidgetTester tester, String path) async {
+    if (path.isEmpty) return;
+    await tester.runAsync(() async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(const Key('import-pixels')));
+      final image = await boundary.toImage();
+      final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!
+          .buffer
+          .asUint8List();
+      File(path).writeAsBytesSync(bytes);
+      image.dispose();
+    });
+  }
+
   testWidgets(
       'clean device imports two independent unapproved months without typing',
       (tester) async {
@@ -141,18 +164,7 @@ void main() {
     expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
     expect(find.byKey(const Key('import-sheet-0')), findsOneWidget);
     expect(find.byKey(const Key('import-sheet-1')), findsOneWidget);
-    const capture = String.fromEnvironment('IMPORT_CAPTURE');
-    if (capture.isNotEmpty) {
-      await tester.runAsync(() async {
-        final boundary = tester.renderObject<RenderRepaintBoundary>(
-            find.byKey(const Key('import-pixels')));
-        final image = await boundary.toImage();
-        final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!
-            .buffer
-            .asUint8List();
-        File(capture).writeAsBytesSync(bytes);
-      });
-    }
+    await captureReview(tester, const String.fromEnvironment('IMPORT_CAPTURE'));
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(result, isTrue);
@@ -192,7 +204,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
     expect(store.months, isEmpty);
-    await tester.tap(find.byKey(const Key('skip-unreadable-sheet-1')));
+    final skip = find.byKey(const Key('skip-unreadable-sheet-1'));
+    expect(skip.hitTestable(), findsOneWidget);
+    await captureReview(
+        tester, const String.fromEnvironment('IMPORT_CAPTURE_UNREADABLE'));
+    await tester.tap(skip);
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
     await tester.tap(confirm);
@@ -226,6 +242,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.monthFor(2027, 1)!.toJson(), existing);
     expect(store.monthFor(2027, 2)!.isApproved, isFalse);
+    expect(tester.widget<MonthPage>(find.byType(MonthPage)).schedule.month, 2);
   });
 
   testWidgets('cancel at review is read-only', (tester) async {
