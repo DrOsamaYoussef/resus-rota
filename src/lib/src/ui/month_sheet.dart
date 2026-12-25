@@ -199,25 +199,33 @@ class MonthSheet extends StatelessWidget {
 
   Widget _legend(BuildContext context) {
     final l = L10n.of(context);
-    final placed = schedule.days.values
-        .expand((slots) => slots)
-        .where((slot) => slot.doctorId != null)
-        .length;
     final core = CoreCoverage.of(config, schedule);
+    final gaps = [
+      for (final day in core.days)
+        if (day.missing.isNotEmpty) day
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Two numbers that can differ, named instead of left to be subtracted
-        // by the reader: a shift is a body on a post, a covered post is a post
-        // with a body. Two shifts on one post is one covered post and two
-        // shifts, and a sheet that printed only one of them would be hiding a
-        // five-shift gap behind a silent column.
-        if (placed != core.needed || placed != core.filled)
+        // Three numbers about the same thing, in the same unit: the posts the
+        // month asks for, the posts with somebody on them, and the posts left
+        // empty. Nothing here counts a code twice or calls a duplicate a gap.
+        Text(
+          '${l.t('sheetRequired')} ${core.needed} · '
+          '${l.t('sheetFilled')} ${core.filled} · '
+          '${l.t('sheetEmpty')} ${core.needed - core.filled}',
+          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700),
+        ),
+        // And where: a number without a day is a number the head has to hunt
+        // for. The day is named with the posts that are empty on it.
+        if (gaps.isNotEmpty)
           Text(
-            '${l.t('sheetShiftsPlaced')} $placed · '
-            '${l.t('sheetPostsCovered')} ${core.filled}'
-            '${placed > core.filled ? ' · ${l.t('sheetAboveCover')} ${placed - core.filled}' : ''}',
-            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700),
+            [
+              for (final day in gaps)
+                '${day.date.day} ${labels.months[day.date.month - 1]}: '
+                    '${day.missing.join(', ')}'
+            ].join(' · '),
+            style: const TextStyle(fontSize: 9),
           ),
         const SizedBox(height: 2),
         _codes(context),
