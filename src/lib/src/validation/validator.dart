@@ -5,7 +5,7 @@
 /// scratch. A bug in the placement code cannot hide behind the same bug in the
 /// check, because the check is different code.
 ///
-/// Every one of the 72 rules is reported, with how many times it was evaluated
+/// Every one of the 73 rules is reported, with how many times it was evaluated
 /// and every breach it found. A rule that is not implemented yet says so in its
 /// own row instead of quietly passing.
 library;
@@ -210,6 +210,7 @@ class Validator {
     70: 'Importing an old roster',
     71: 'The house logo',
     72: 'A doctor whose contract ends',
+    73: 'Annual leave: the request, the decision, and the automatic entry',
   };
 
   ValidationReport run(MonthSchedule schedule) {
