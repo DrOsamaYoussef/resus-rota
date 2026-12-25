@@ -182,7 +182,7 @@ class RequestsPage extends StatelessWidget {
                                       _answer(context, l, store, request, false),
                                   child: Text(l.t('refuse')),
                                 ),
-                                TextButton(
+                                OutlinedButton(
                                   key: Key('return-${request.id}'),
                                   onPressed: () =>
                                       _return(context, l, store, request),
