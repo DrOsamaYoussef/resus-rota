@@ -318,6 +318,13 @@ class RosterImport {
         keys.add(dateKey(DateTime(year, month, day)));
       }
     }
+    // The decisions the person made about the sheet's codes travel with the
+    // month. Without them the month can show a code it cannot explain, and the
+    // next person to open the import is asked the same questions again.
+    final importMapping = <String, String>{
+      for (final decision in codes.decisions)
+        if (decision.decided) decision.text: decision.kind.name,
+    };
     final draft = MonthSchedule(
       year: year,
       month: month,
@@ -332,6 +339,8 @@ class RosterImport {
         takenAt: DateTime.now().toIso8601String(),
         absences: absences,
         offDays: offDays,
+        importMapping: importMapping,
+        importHospital: hospitalLine,
       ),
     );
     return recountMonth(config, draft);
