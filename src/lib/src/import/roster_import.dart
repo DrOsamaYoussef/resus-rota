@@ -43,6 +43,13 @@ class ImportRow {
   /// Days the sheet marks as a day off rather than leave or work.
   final List<int> offDays;
 
+  /// Days this row leaves empty. A blank cell inside a doctor's row is not
+  /// "nothing happened": it is a day the sheet does not describe, and a merged
+  /// cell shows up exactly this way - one code on the first day and blanks
+  /// after it. Skipping it silently made the month look short for days nobody
+  /// had spoken about, so the row keeps them and the import stops on them.
+  final List<int> blankDays;
+
   /// The number the sheet's own total column holds for this row, as written.
   final int? sheetNumber;
 
@@ -61,6 +68,7 @@ class ImportRow {
     this.shiftsByDay = const {},
     this.leaveByDay = const {},
     this.offDays = const [],
+    this.blankDays = const [],
     this.sheetNumber,
     this.target,
   });
@@ -73,6 +81,7 @@ class ImportRow {
         shiftsByDay: shiftsByDay,
         leaveByDay: leaveByDay,
         offDays: offDays,
+        blankDays: blankDays,
         sheetNumber: sheetNumber,
         target: target ?? this.target,
       );
@@ -159,9 +168,15 @@ class RosterImport {
     if (!codes.complete) return false;
     for (final r in rows) {
       if (r.doctorId == null) return false;
+      // A row with a day the sheet never describes is a question, not a month.
+      if (r.blankDays.isNotEmpty) return false;
     }
     return true;
   }
+
+  /// The rows that leave a day undescribed, in sheet order.
+  List<ImportRow> get withBlanks =>
+      [for (final r in rows) if (r.blankDays.isNotEmpty) r];
 
   /// The names still waiting for a person, in sheet order.
   List<ImportRow> get unowned => [for (final r in rows) if (r.doctorId == null) r];
@@ -430,9 +445,15 @@ class RosterReader {
       final shifts = <int, String>{};
       final leave = <int, String>{};
       final off = <int>[];
+      final blankDays = <int>[];
       for (final entry in dayColumns) {
         final text = grid.textAt(row, entry.key).trim();
-        if (text.isEmpty) continue;
+        if (text.isEmpty) {
+          // Not "nothing happened": the sheet does not say. Kept so the import
+          // asks instead of building a month that is quietly short.
+          blankDays.add(entry.value);
+          continue;
+        }
         final decision = codeMap.decisionFor(text);
         if (decision == null || !decision.decided) continue;
         switch (decision.kind) {
