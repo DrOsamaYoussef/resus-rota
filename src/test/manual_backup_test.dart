@@ -269,20 +269,26 @@ void main() {
     expect(store.departments.map((d) => d.id), ['ed', 'icu']);
   });
 
-  testWidgets(
-      'first-run restore and starting from scratch are separate actions',
+  testWidgets('all three first-run choices call their own action',
       (tester) async {
     var restores = 0;
     var starts = 0;
+    var imports = 0;
     await tester.pumpWidget(MaterialApp(
         home: FirstRunChoices(
       onRestore: () => restores++,
+      onImport: () => imports++,
       onStart: () => starts++,
     )));
     await tester.tap(find.byKey(const Key('first-run-restore-backup')));
     expect(restores, 1);
     expect(starts, 0);
+    expect(imports, 0);
+    await tester.tap(find.byKey(const Key('first-run-import-workbook')));
+    expect(imports, 1);
+    expect(starts, 0);
     await tester.tap(find.byKey(const Key('first-run-start-fresh')));
+    expect(imports, 1);
     expect(restores, 1);
     expect(starts, 1);
   });

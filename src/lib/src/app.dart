@@ -8,6 +8,7 @@ import 'ui/backup_restore.dart';
 import 'ui/doctor.dart';
 import 'ui/doctor_entry.dart';
 import 'ui/first_run_choices.dart';
+import 'ui/import_month.dart';
 import 'ui/setup.dart';
 import 'ui/shell.dart';
 import 'ui/splash.dart';
@@ -91,6 +92,10 @@ class _FirstRunGateState extends State<_FirstRunGate> {
     if (needs && !_startFromScratch) {
       return FirstRunChoices(
         onStart: () => setState(() => _startFromScratch = true),
+        onImport: () async {
+          final imported = await importFirstRosterFlow(context, store);
+          if (mounted && imported) setState(() => _needsWizard = false);
+        },
         onRestore: () async {
           await Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => const BackupRestorePage(),
