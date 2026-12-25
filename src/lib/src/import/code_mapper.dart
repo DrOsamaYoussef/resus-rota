@@ -29,6 +29,22 @@ enum CodeKind {
   ignore,
 }
 
+/// The hours a legend entry states, in minutes from midnight.
+///
+/// Rule 70 item 3: the sheet's legend is the source of the hours, so a legend
+/// that says "S = 08:00 - 16:00" is telling the import what that code's hours
+/// are. Reading the meaning and dropping the hours hands the department its own
+/// hours back under a code the sheet defined, which is the import doing half
+/// the job.
+class LegendHours {
+  final int startMin;
+  final int endMin;
+  const LegendHours(this.startMin, this.endMin);
+
+  @override
+  String toString() => '$startMin-$endMin';
+}
+
 /// One distinct text found in the table body, with what the sheet says about it
 /// and what a person has decided.
 class CodeDecision {
@@ -49,6 +65,9 @@ class CodeDecision {
   /// What the sheet itself says the text means, when it has a legend.
   final String? definition;
 
+  /// The hours the legend states for this text, when it states any.
+  final LegendHours? hours;
+
   /// Why the text still needs a person, or that it does not.
   /// `codeKnown` - it is one of the department's codes.
   /// `codeFromLegend` - the sheet's legend defines it; confirm what it is.
@@ -65,6 +84,7 @@ class CodeDecision {
     this.kind = CodeKind.undecided,
     this.code,
     this.definition,
+    this.hours,
     required this.reasonKey,
     this.suggested,
   });
@@ -164,6 +184,7 @@ class CodeMapper {
           text: text,
           cells: entry.value,
           definition: definition,
+          hours: timesOf(definition),
           reasonKey: 'codeFromLegend',
           suggested: suggested,
         ));
@@ -238,6 +259,51 @@ class CodeMapper {
           (r >= 65 && r <= 90) ||
           (r >= 97 && r <= 122) ||
           (r >= 0x0600 && r <= 0x06FF));
+
+  /// The hours a legend entry states, when it states them. Two written times
+  /// make a shift: "07:00 - 15:00", "7:00–15:00", "7am-3pm", "من 7:00 إلى 15:00".
+  /// One time, or none, is not a shift and returns null - guessing the other end
+  /// would invent an hour the sheet never wrote.
+  static LegendHours? timesOf(String definition) {
+    final text = definition.toLowerCase();
+    final colon = RegExp(r'(\d{1,2}):(\d{2})').allMatches(text).toList();
+    if (colon.length >= 2) {
+      final start = int.parse(colon[0].group(1)!) * 60 +
+          int.parse(colon[0].group(2)!);
+      final end =
+          int.parse(colon[1].group(1)!) * 60 + int.parse(colon[1].group(2)!);
+      if (_plausible(start) && _plausible(end)) {
+        return LegendHours(start, end);
+      }
+    }
+    final ampm = RegExp(r'(\d{1,2})(?::(\d{2}))?\s*(am|pm)')
+        .allMatches(text)
+        .toList();
+    if (ampm.length >= 2) {
+      final start = _fromAmPm(ampm[0]);
+      final end = _fromAmPm(ampm[1]);
+      if (start != null &&
+          end != null &&
+          _plausible(start) &&
+          _plausible(end)) {
+        return LegendHours(start, end);
+      }
+    }
+    return null;
+  }
+
+  /// A time of day, and nothing else: a legend that says "24 hours" or a date
+  /// is not a shift's hours.
+  static bool _plausible(int minutes) => minutes >= 0 && minutes < 24 * 60;
+
+  static int? _fromAmPm(RegExpMatch match) {
+    var hour = int.tryParse(match.group(1)!);
+    if (hour == null || hour < 1 || hour > 12) return null;
+    final minute = int.tryParse(match.group(2) ?? '0') ?? 0;
+    if (hour == 12) hour = 0;
+    if (match.group(3) == 'pm') hour += 12;
+    return hour * 60 + minute;
+  }
 
   static CodeKind? _suggestFrom(String definition) {
     final d = definition.toLowerCase();
