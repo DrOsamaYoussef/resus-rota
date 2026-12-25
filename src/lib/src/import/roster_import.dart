@@ -11,6 +11,8 @@
 /// beside the doctor's number, never trusted as the number.
 library;
 
+import 'dart:convert';
+
 import '../engine/ledger.dart';
 import '../model/model.dart';
 import 'code_mapper.dart';
@@ -253,6 +255,25 @@ class RosterImport {
       byDay[dateKey(date)] = slots;
     }
 
+    // Rule 70 item 3: the hours the sheet's legend stated for a code are the
+    // hours this month is written with. The snapshot is copied before it is
+    // touched - toJson() hands back the department's own lists, and a month
+    // that edited them would change the department it was imported from.
+    final settings =
+        jsonDecode(jsonEncode(config.toJson())) as Map<String, dynamic>;
+    final codeRows = (settings['shiftCodes'] as List?) ?? const [];
+    for (final decision in codes.decisions) {
+      final hours = decision.hours;
+      final code = decision.code;
+      if (hours == null || code == null) continue;
+      for (final row in codeRows) {
+        if (row is Map && row['code'] == code) {
+          row['start'] = _hhmm(hours.startMin);
+          row['end'] = _hhmm(hours.endMin);
+        }
+      }
+    }
+
     final monthNumbers = numbers ??
         {
           for (final doctor in config.doctors) doctor.id: doctor.targetShifts,
@@ -266,12 +287,19 @@ class RosterImport {
       solverVersion: 'imported-sheet-1',
       terms: MonthTerms(
         numbers: monthNumbers,
-        settings: config.toJson(),
+        settings: settings,
         settingsVersion: config.settingsVersion,
         takenAt: DateTime.now().toIso8601String(),
       ),
     );
     return recountMonth(config, draft);
+  }
+
+  /// Minutes from midnight as the settings write a shift's time.
+  static String _hhmm(int minutes) {
+    final hour = (minutes ~/ 60).toString().padLeft(2, '0');
+    final minute = (minutes % 60).toString().padLeft(2, '0');
+    return '$hour:$minute';
   }
 
   /// What the next month learns from this one: the year's counts so far, which
