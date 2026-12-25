@@ -13,6 +13,7 @@ library;
 
 import 'dart:convert';
 
+import '../engine/ledger.dart';
 import '../model/model.dart';
 import 'code_mapper.dart';
 import 'grid_finder.dart';
@@ -317,6 +318,13 @@ class RosterImport {
         keys.add(dateKey(DateTime(year, month, day)));
       }
     }
+    // The decisions the person made about the sheet's codes travel with the
+    // month. Without them the month can show a code it cannot explain, and the
+    // next person to open the import is asked the same questions again.
+    final importMapping = <String, String>{
+      for (final decision in codes.decisions)
+        if (decision.decided) decision.text: decision.kind.name,
+    };
     final draft = MonthSchedule(
       year: year,
       month: month,
@@ -331,6 +339,8 @@ class RosterImport {
         takenAt: DateTime.now().toIso8601String(),
         absences: absences,
         offDays: offDays,
+        importMapping: importMapping,
+        importHospital: hospitalLine,
       ),
     );
     return recountMonth(config, draft);
@@ -343,6 +353,12 @@ class RosterImport {
     return '$hour:$minute';
   }
 
+  /// What the next month learns from this one: the year's counts so far, which
+  /// is what the look-back rules read. Built from the month this sheet
+  /// describes, so an imported month teaches the next month exactly as a
+  /// generated one does.
+  YearLedger ledger() =>
+      YearLedger(year: year).add(config, toSchedule(), asRecord: true);
 }
 
 /// One thing the sheet says that stops it, or that a person should see.
