@@ -196,18 +196,23 @@ def doctor_quota(doc, year, month, dates, blocked=None):
     """
     target = int(doc.get('targetShifts') or 0)
     start = doc.get('startDate')
-    if not start:
-        return target
     if blocked is None:
         blocked = set(doc.get('unavailableDates') or []) | absent_days(
             doc, year, month, dates)
-    if start > dates[-1]:
+    if start and start > dates[-1]:
         return 0
-    month_available = [ds for ds in dates if ds not in blocked]
-    if not month_available:
+    # Rule 67: a day he is away is not a day he can work, so it is not a day his
+    # number is measured over. The ratio is the days he can work over the days
+    # of the month, which is what makes a leave reduce the number and a leave
+    # covering the month reduce it to nothing. A doctor with no start date is
+    # prorated on his leave alone, not handed the month's whole number.
+    available = [ds for ds in dates
+                 if ds not in blocked and (not start or ds >= start)]
+    if not available:
         return 0
-    from_start = [ds for ds in month_available if ds >= start]
-    return _round_half_up(target * len(from_start) / len(month_available))
+    if len(available) == len(dates):
+        return target
+    return _round_half_up(target * len(available) / len(dates))
 
 
 def month_capacity(config, year, month, dates=None):
@@ -1239,4 +1244,5 @@ if __name__ == '__main__':
     print(json.dumps({k: v for k, v in result.items() if k != 'assignments'},
                      indent=2))
     json.dump(result, open(f'/tmp/cpsat_{year}_{month}.json', 'w'), indent=1)
+
 
