@@ -45,7 +45,7 @@ DepartmentConfig _department({required int nightStart}) => DepartmentConfig(
         // 22:00 to 06:00: a night under either definition.
         ShiftCode(code: 'L', startMin: 22 * 60, endMin: 6 * 60, label: 'Night'),
       ],
-      rules: DeptRules(nightStartMin: nightStart, nightEndMin: 5 * 60),
+      rules: DeptRules(nightStartMin: nightStart),
       doctors: const [
         Doctor(id: 'doc-one', name: 'Dr One', targetShifts: 14),
         Doctor(id: 'doc-two', name: 'Dr Two', targetShifts: 14),

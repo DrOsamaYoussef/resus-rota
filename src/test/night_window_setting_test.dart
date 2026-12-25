@@ -60,7 +60,6 @@ void main() {
     // Unset is not missing. The window still has a value, so nothing is
     // blocked while nobody has answered - only the flag says who chose it.
     expect(_department().rules.nightStartMin, 18 * 60);
-    expect(_department().rules.nightEndMin, 5 * 60);
   });
 
   test('choosing a window sets the flag and keeps the value', () {

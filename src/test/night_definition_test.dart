@@ -16,7 +16,7 @@ import 'package:resus_rota/src/model/model.dart';
 /// What it does not prove: that the consecutive-night limit reads the setting -
 /// that is `_edgeAllows` in the engine, which needs a hand-built previous month
 /// to reach and is checked by review here, not by a test.
-DepartmentConfig _dept({int nightStart = 19 * 60, int nightEnd = 5 * 60}) =>
+DepartmentConfig _dept({int nightStart = 19 * 60}) =>
     DepartmentConfig(
       id: 'dept-night',
       name: 'Night',
@@ -37,8 +37,7 @@ DepartmentConfig _dept({int nightStart = 19 * 60, int nightEnd = 5 * 60}) =>
         ShiftCode(code: 'B*', startMin: 18 * 60 + 30, endMin: 2 * 60 + 30),
         // 23:00-07:00: a night wherever the window falls.
         ShiftCode(code: 'N', startMin: 23 * 60, endMin: 7 * 60),
-        // 03:00-11:00: inside a night window that crosses midnight, outside one
-        // that does not.
+        // 03:00-11:00: a night only when the setting is at or before 03:00.
         ShiftCode(code: 'E', startMin: 3 * 60, endMin: 11 * 60),
         // 17:00-23:00, flagged night by the department. The rule's "if and only
         // if" means the flag cannot make it one.
@@ -47,7 +46,7 @@ DepartmentConfig _dept({int nightStart = 19 * 60, int nightEnd = 5 * 60}) =>
       doctors: const [
         Doctor(id: 'd1', name: 'Dr One', targetShifts: 10),
       ],
-      rules: DeptRules(nightStartMin: nightStart, nightEndMin: nightEnd),
+      rules: DeptRules(nightStartMin: nightStart),
     );
 
 void main() {
@@ -95,22 +94,23 @@ void main() {
     });
   });
 
-  group('the wrap case', () {
-    test('a window that crosses midnight covers both sides of it', () {
-      final config = _dept(nightStart: 22 * 60, nightEnd: 6 * 60);
+  group('the setting is the whole window, with no end', () {
+    test('a 22:00 start makes 23:00 a night and 03:00 not', () {
+      // G-25 and R-44: the window has no end, so a shift that starts before
+      // the setting is not a night however far into the small hours it runs.
+      final config = _dept(nightStart: 22 * 60);
       expect(config.isNightShift('N'), isTrue); // 23:00
-      expect(config.isNightShift('E'), isTrue); // 03:00
+      expect(config.isNightShift('E'), isFalse); // 03:00
       expect(config.isNightShift('A'), isFalse); // 07:00
     });
 
-    test('a window that does not cross midnight does not swallow the day', () {
-      // 01:00 to 05:00. The device model's `start >= nightStart || start <
-      // nightEnd` would call every code a night here; the department's own
-      // definition does not.
-      final config = _dept(nightStart: 1 * 60, nightEnd: 5 * 60);
+    test('a 01:00 start puts every later start on the night side', () {
+      // Not an accident of the fixture: with no end to the window, a setting
+      // of 01:00 makes every start in this department a night.
+      final config = _dept(nightStart: 1 * 60);
       expect(config.isNightShift('E'), isTrue); // 03:00
-      expect(config.isNightShift('A'), isFalse); // 07:00
-      expect(config.isNightShift('N'), isFalse); // 23:00
+      expect(config.isNightShift('A'), isTrue); // 07:00
+      expect(config.isNightShift('N'), isTrue); // 23:00
     });
   });
 }
