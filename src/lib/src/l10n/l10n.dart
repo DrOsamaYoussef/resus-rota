@@ -929,6 +929,8 @@ const Map<String, String> _en = {
   'importSheetNumber': 'the sheet says',
   'importCounted': 'counted',
   'importOpen': 'Open as a draft month',
+  'importSheetAmbiguous':
+      '{count} tabs in this file name this month. Choose the right tab before opening the month.',
   'importNeedDecisions': 'Decide every code and every name first',
   'importFileError': 'The file could not be opened as a workbook.',
   'importProblems': 'What stops this sheet',
@@ -1598,6 +1600,8 @@ const Map<String, String> _ar = {
   'importSheetNumber': 'الجدول يقول',
   'importCounted': 'المحسوب',
   'importOpen': 'افتح كشهر مسودة',
+  'importSheetAmbiguous':
+      '{count} أوراق في هذا الملف تسمّي هذا الشهر. اختر الورقة الصحيحة قبل فتح الشهر.',
   'importNeedDecisions': 'حدِّد كل رمز وكل اسم أولًا',
   'importFileError': 'تعذّر فتح الملف كجدول إكسل.',
   'importProblems': 'ما يمنع هذا الجدول',
