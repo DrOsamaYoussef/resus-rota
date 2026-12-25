@@ -626,6 +626,21 @@ class _MonthTab extends StatelessWidget {
                 StatPill(label: l.t('version'), value: '${s.revision}'),
               ],
             ),
+            // Rule 32 makes a month of 156 shifts against 93 posts correct,
+            // and a head reading "156 / 156" has no way to see the split: the
+            // surplus looks like over-staffing until someone explains it. The
+            // card on this tab is the first thing he opens, so the two numbers
+            // are said here, not one tap inside the month page.
+            if (s.report.surplusPlaced > 0) ...[
+              const SizedBox(height: 8),
+              Text(
+                l
+                    .t('surplusLine')
+                    .replaceAll('{posts}', '${s.report.baseRequirement}')
+                    .replaceAll('{surplus}', '${s.report.surplusPlaced}'),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ],
             const SizedBox(height: 12),
             Text(
               s.canExport ? l.t('monthReady') : l.t('exportNeedsApproval'),
