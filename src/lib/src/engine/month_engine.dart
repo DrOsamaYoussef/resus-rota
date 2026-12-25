@@ -586,9 +586,10 @@ MonthSchedule scheduleFromServer(
 }
 
 /// Rule 16 and rule 41: what each doctor last worked in the month before this
-/// one - the date, the code, and the moment that shift ended.
+/// one - the date, the code, the moment that shift ended, and how long the run
+/// he ended the month on is.
 ///
-/// The source is the previous month's saved roster, never a guess. Three states
+/// The source is the previous month's saved roster, never a guess. Four states
 /// are kept apart instead of collapsed into one:
 ///
 ///  * no previous month is saved, so the whole map is null and the request says
@@ -596,7 +597,11 @@ MonthSchedule scheduleFromServer(
 ///  * the previous month is saved and this doctor worked nothing in it, so his
 ///    entry is null - he carries no shift into this month;
 ///  * the previous month is saved and he worked, so his entry is the last of
-///    those shifts, with the end time a rest check needs.
+///    those shifts with the end time a rest check needs, plus the length of the
+///    run of working days and of nights that ended the month;
+///  * that run reaches the saved month's own first day, so its length is only a
+///    lower bound - the run may have begun before the month we hold. The entry
+///    says so rather than reporting a minimum as the count.
 ///
 /// A code the department no longer defines keeps its date and its code and
 /// carries no end: the shift happened, and its hours are not knowable here.
@@ -604,14 +609,27 @@ Map<String, dynamic>? lastShiftPayload(
     DepartmentConfig config, MonthSchedule? previousMonth) {
   if (previousMonth == null) return null;
   final byCode = {for (final code in config.shiftCodes) code.code: code};
+  final rules = config.rules;
+  // Rule 19: a code is a night by the department's own window, not by a flag.
+  bool isNight(String code) {
+    final info = byCode[code];
+    if (info == null) return false;
+    if (info.night) return true;
+    return info.startMin >= rules.nightStartMin ||
+        info.startMin < rules.nightEndMin;
+  }
+
   final dates = previousMonth.days.keys.toList()..sort();
   final out = <String, dynamic>{};
   for (final doctor in config.doctors) {
+    List<Slot> slotsOn(String date) => [
+          for (final slot in previousMonth.days[date] ?? const <Slot>[])
+            if (slot.doctorId == doctor.id) slot,
+        ];
     Map<String, dynamic>? last;
     String? lastEnd;
     for (final date in dates) {
-      for (final slot in previousMonth.days[date] ?? const <Slot>[]) {
-        if (slot.doctorId != doctor.id) continue;
+      for (final slot in slotsOn(date)) {
         final code = byCode[slot.code];
         final end = code == null ? null : shiftEnd(date, code);
         // Two shifts on one day: the last one is the later end, and a shift
@@ -624,6 +642,42 @@ Map<String, dynamic>? lastShiftPayload(
         lastEnd = end;
       }
     }
+    if (last == null) {
+      out[doctor.id] = null;
+      continue;
+    }
+    // Rule 38, with rule 16: consecutive working days and consecutive nights
+    // are capped, and a run that crosses the month edge is one run rather than
+    // two. The cap can only be checked if the length of the run that ended the
+    // month travels with the request, so it is measured here from the same
+    // saved roster as the last shift.
+    var workRun = 0;
+    var nightRun = 0;
+    var workOpen = true;
+    var nightOpen = true;
+    for (final date in dates.reversed) {
+      if (!workOpen && !nightOpen) break;
+      final slots = slotsOn(date);
+      if (workOpen) {
+        if (slots.isNotEmpty) {
+          workRun++;
+        } else {
+          workOpen = false;
+        }
+      }
+      if (nightOpen) {
+        if (slots.any((slot) => isNight(slot.code))) {
+          nightRun++;
+        } else {
+          nightOpen = false;
+        }
+      }
+    }
+    last['trailingNights'] = nightRun;
+    last['trailingWorkDays'] = workRun;
+    // A run still counting on the saved month's first day may have begun
+    // before it: the number is a floor, and the request says so.
+    last['trailingAtLeast'] = workOpen || nightOpen;
     out[doctor.id] = last;
   }
   return out;
