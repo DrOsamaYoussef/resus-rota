@@ -72,8 +72,14 @@ class MonthPage extends StatefulWidget {
   /// the month lands on that column with it marked; null opens on nothing in
   /// particular and the table starts at the first of the month.
   final DateTime? focusDay;
+
+  /// Drawn inside the shell's Month tab instead of on a page of its own. The
+  /// month is one screen (his decision, 25 December: a thing that has two
+  /// places ends up different in each), so the tab hosts this body rather than
+  /// keeping a summary card of its own beside it.
+  final bool embedded;
   const MonthPage({super.key, required this.schedule, this.isPreview = false,
-      this.focusDoctorId, this.focusDay});
+      this.focusDoctorId, this.focusDay, this.embedded = false});
 
   @override
   State<MonthPage> createState() => _MonthPageState();
@@ -183,7 +189,9 @@ class _MonthPageState extends State<MonthPage> {
     final month = store.monthFor(schedule.year, schedule.month) ?? schedule;
 
     return Scaffold(
-      appBar: titledBar(context,
+      // Embedded in the Month tab the shell already carries the bar, so the
+      // page contributes the month and nothing else.
+      appBar: widget.embedded ? null : titledBar(context,
           title: '${l.month(schedule.month)} ${l.number(schedule.year)}',
           actions: [
           IconButton(
@@ -227,6 +235,8 @@ class _MonthPageState extends State<MonthPage> {
           ),
         ]),
       body: ListView.separated(
+        shrinkWrap: widget.embedded,
+        physics: widget.embedded ? const NeverScrollableScrollPhysics() : null,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         itemCount: asList ? dates.length + 2 : 2,
         separatorBuilder: (_, __) => const SizedBox(height: 8),

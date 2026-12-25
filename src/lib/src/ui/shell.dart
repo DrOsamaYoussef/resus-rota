@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../engine/feasibility.dart';
 import '../l10n/l10n.dart';
 import '../model/model.dart';
 import '../store/store.dart';
 import '../validation/validator.dart';
-import 'generate.dart';
 import 'import_month.dart';
 import 'month.dart';
-import 'month_table.dart';
 import 'setup.dart';
 import 'settings.dart';
 import 'today.dart';
@@ -594,119 +591,29 @@ class _MonthTab extends StatelessWidget {
       ]);
     }
     final s = schedule!;
+    final approved = s.state == MonthState.approved;
     return _TabBody(children: [
       _MonthBar(label: label, onShiftMonth: onShiftMonth),
-      const SizedBox(height: 6),
-      SectionCard(
-        title: l.t('month'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ReportLine(schedule: s, monthLabel: label),
-            const SizedBox(height: 10),
-            // v1.12 (main, 22 Dec 21:38): THE TAB OPENS ON THE GRID. The grid
-            // used to sit one tap behind a button on this card, so the screen he
-            // opens first showed three numbers and an invitation instead of the
-            // month. The month is the thing he came for; the numbers describe it
-            // and now sit under it, where they read as its totals.
-            MonthTable(
-              focusDay: focusDay,
-              schedule: s,
-              config: config,
-              dates: [for (final key in (s.days.keys.toList()..sort()))
-                parseDateKey(key)],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                StatPill(label: l.t('filled'), value: '${s.report.filled}'),
-                StatPill(label: l.t('required'), value: '${s.report.required}'),
-                StatPill(label: l.t('version'), value: '${s.revision}'),
-              ],
-            ),
-            // Rule 32 makes a month of 156 shifts against 93 posts correct,
-            // and a head reading "156 / 156" has no way to see the split: the
-            // surplus looks like over-staffing until someone explains it. The
-            // card on this tab is the first thing he opens, so the two numbers
-            // are said here, not one tap inside the month page.
-            if (s.report.surplusPlaced > 0) ...[
-              const SizedBox(height: 8),
-              Text(
-                l
-                    .t('surplusLine')
-                    .replaceAll('{posts}', '${s.report.baseRequirement}')
-                    .replaceAll('{surplus}', '${s.report.surplusPlaced}'),
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ],
-            const SizedBox(height: 12),
-            Text(
-              s.canExport ? l.t('monthReady') : l.t('exportNeedsApproval'),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted),
-            ),
-          ],
+      const SizedBox(height: 4),
+      // One small line, not a block: the month's state in the head's words.
+      // The orange panel that used to sit here was the biggest thing on the
+      // screen and it was about the code, not about the month.
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+              color: approved ? p.muted : const Color(0xFF1E9E5A),
+              shape: BoxShape.circle),
         ),
-      ),
-      const SizedBox(height: 14),
-      OutlinedButton.icon(
-        onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => MonthPage(schedule: s))),
-        icon: const Icon(Icons.open_in_full, size: 18),
-        label: Text(l.t('month')),
-      ),
-      // Rebuilding a month that already exists. It used to live on Today, and
-      // when it left there the month screen kept no way to build again: the
-      // only button left was the empty state's, so the door closed the moment
-      // the month was first built. His decision, 24 December: the button goes
-      // where the month is, with the same spinner and the same state.
-      if (onGenerate != null && blocker == null) ...[
-        const SizedBox(height: 10),
-        FilledButton(
-          key: const Key('regenerate-month'),
-          onPressed: generating ? null : () => onGenerate!(),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(44),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          child: generating
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(l.t('generating')),
-                  ],
-                )
-              : Text(l.t('regenerate')),
-        ),
-      ],
-      // Importing an old roster: the other way a month gets here. It is an
-      // outlined button, not a second filled one - building a month is the
-      // action, importing is the alternative - and it says what it does
-      // without naming a file type.
-      if (onImport != null) ...[
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          key: const Key('import-roster'),
-          onPressed: generating ? null : () => onImport!(),
-          icon: const Icon(Icons.upload_file, size: 18),
-          label: Text(l.t('importRoster')),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(44),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        ),
-      ],
+        const SizedBox(width: 8),
+        Text(approved ? l.t('approved') : l.t('savedStillEditable'),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted)),
+      ]),
+      const SizedBox(height: 8),
+      // The month is one screen. The tab hosts it; the page is not repeated
+      // here as a summary card with its own buttons (his decision, 25 Dec).
+      MonthPage(schedule: s, focusDay: focusDay, embedded: true),
     ]);
   }
 }
