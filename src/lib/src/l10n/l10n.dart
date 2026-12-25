@@ -346,6 +346,8 @@ const Map<String, String> _en = {
   'rule44Line': '{doctor}: more than one stretch of the same shift family this month ({count} switches). Rule 44 is reported, not enforced: the month can still be built and approved.',
   'monthNotBuilt': 'This month has not been built yet, so there are no build numbers to report.',
   'monthNumbers': 'Numbers for this month',
+  'surplusLine': '{posts} posts the department needs \u00b7 {surplus} surplus distributed',
+  'importedMonth': 'Imported from a sheet',
   'monthLockedBody': 'An approved month is locked and is not built again. Take it back to draft on the month screen if it has to change, or build a different month.',
   'export': 'Export',
   'exportCsv': 'Spreadsheet (CSV)',
@@ -896,7 +898,11 @@ const Map<String, String> _en = {
   'checkClean': 'The month holds',
   'checkShort': 'The month does not hold',
   'checkNothing': 'No rule is reported against this month.',
-  'required': 'Required',
+  // The month's own count, not the department's need: rule 32 makes the
+  // month's size the doctors' numbers when they exceed the cover, so a tile
+  // called Required read as if the department needed 156 posts. What it
+  // counts is the shifts the month holds.
+  'required': 'Month shifts',
   'version': 'Version',
   'monthReady': 'Approved and ready to export',
   'guidedBlocked': 'Finish the guided path first: a month is built from your department, not from a default.',
@@ -1052,6 +1058,8 @@ const Map<String, String> _ar = {
   'rule44Line': '{doctor}: عنده أكتر من مقطع واحد من نفس عائلة الشيفتات هذا الشهر ({count} مقاطع). القاعدة 44 تُبلَّغ ولا تمنع: الشهر يتُبنى ويُعتمد عادي.',
   'monthNotBuilt': 'الشهر لسه ما اتبناش، فمفيش أرقام بناء تتقال.',
   'monthNumbers': 'أرقام هذا الشهر',
+  'surplusLine': '{posts} بوست مطلوب من القسم \u00b7 {surplus} فايض موزّع',
+  'importedMonth': 'شهر مستورد من ملف',
   'monthLockedBody': 'الشهر المعتمد مقفول ولا يُبنى من جديد. أرجعه إلى مسودة من شاشة الشهر إن كان لابد أن يتغير، أو ابنِ شهرًا آخر.',
   'export': 'تصدير',
   'exportCsv': 'ملف جدول (CSV)',
@@ -1567,7 +1575,7 @@ const Map<String, String> _ar = {
   'checkClean': 'الشهر سليم',
   'checkShort': 'الشهر لا يسلم',
   'checkNothing': 'لا توجد قاعدة مُخالَفة في هذا الشهر.',
-  'required': 'المطلوب',
+  'required': 'شيفتات الشهر',
   'version': 'الإصدار',
   'monthReady': 'معتمد وجاهز للتصدير',
   'guidedBlocked': 'أكمل المسار أولًا: الشهر يُبنى من قسمك، لا من قيمة افتراضية.',
