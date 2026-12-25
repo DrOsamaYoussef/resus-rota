@@ -432,6 +432,16 @@ class _DepartmentTab extends StatefulWidget {
   State<_DepartmentTab> createState() => _DepartmentTabState();
 }
 
+/// What is missing, named. "Set both" left the reader looking at a field that
+/// already reads as filled - the department's own name is shown as a hint in
+/// the same grey a value would use - so the sentence says which field is
+/// empty instead of counting them.
+String _missingSentence(L10n l, bool nameMissing, bool hospitalMissing) {
+  if (nameMissing && hospitalMissing) return l.t('needNameAndHospital');
+  if (nameMissing) return l.t('needName');
+  return l.t('needHospital');
+}
+
 class _DepartmentTabState extends State<_DepartmentTab> {
   late final TextEditingController _name =
       TextEditingController(text: widget.config.name);
@@ -468,8 +478,9 @@ class _DepartmentTabState extends State<_DepartmentTab> {
   Widget build(BuildContext context) {
     final l = L10n.of(context);
     final p = paletteOf(context);
-    final missing = widget.config.name.trim().isEmpty ||
-        widget.config.hospital.trim().isEmpty;
+    final nameMissing = widget.config.name.trim().isEmpty;
+    final hospitalMissing = widget.config.hospital.trim().isEmpty;
+    final missing = nameMissing || hospitalMissing;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
       children: [
@@ -479,23 +490,31 @@ class _DepartmentTabState extends State<_DepartmentTab> {
         // new element, a new focus node, and the browser drops the caret after
         // the first character.
         Padding(
-          padding: EdgeInsets.only(bottom: missing ? 12 : 0),
-          child: missing
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.info_outline, size: 18, color: p.warning),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(l.t('nameAndHospitalNeeded'),
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: p.warning)),
-                    ),
-                  ],
-                )
-              : const SizedBox.shrink(),
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Visibility(
+            // The row keeps its height when it has nothing to say. Collapsing
+            // it moved every field under it up by the notice's height, so a
+            // field could slide out from under the finger that was typing in
+            // it - the very thing the comment above promised would not happen.
+            visible: missing,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline, size: 18, color: p.warning),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(_missingSentence(l, nameMissing, hospitalMissing),
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: p.warning)),
+                ),
+              ],
+            ),
+          ),
         ),
         _Field(
           label: l.t('department'),
@@ -599,6 +618,14 @@ class _Field extends StatelessWidget {
           controller: controller,
           decoration: InputDecoration(
             hintText: hint,
+            // A hint is not a value. The department's own name is hinted with
+            // the very name a department would carry, so in the value's colour
+            // and weight it read as already filled and the Next button looked
+            // broken. Italic and muted, it reads as an example.
+            hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: p.muted,
+                  fontStyle: FontStyle.italic,
+                ),
             border: const OutlineInputBorder(),
           ),
           onChanged: onChanged,
@@ -1025,15 +1052,6 @@ class _NightWindowCard extends StatelessWidget {
                   rules: rules.copyWith(
                       nightStartMin: v * 60, nightWindowSet: true))),
             ),
-            _NumberRule(
-              label: l.t('nightEndsAt'),
-              value: rules.nightEndMin ~/ 60,
-              min: 0,
-              max: 23,
-              onChanged: (v) => onChanged(config.copyWith(
-                  rules: rules.copyWith(
-                      nightEndMin: v * 60, nightWindowSet: true))),
-            ),
           ],
         ),
       ),
@@ -1299,46 +1317,6 @@ class _RulesTab extends StatelessWidget {
         _NightWindowCard(config: config, onChanged: onChanged),
         _SurplusOrderCard(config: config, onChanged: onChanged),
         _WeekStartCard(config: config, onChanged: onChanged),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l.t('nightWindow'),
-                      style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 4),
-                  Text('${hhmm(rules.nightStartMin)} - ${hhmm(rules.nightEndMin)}',
-                      style: Theme.of(context).textTheme.bodyMedium),
-                  const SizedBox(height: 6),
-                  // Two steppers do not fit one phone row: they overflowed by
-                  // 78 px on a 430-wide screen. A Wrap drops the second to its
-                  // own line instead of drawing stripes over the panel.
-                  Wrap(
-                    spacing: 16,
-                    runSpacing: 8,
-                    children: [
-                      _HourStepper(
-                        label: l.t('start'),
-                        minutes: rules.nightStartMin,
-                        onChanged: (m) => onChanged(config.copyWith(
-                            rules: rules.copyWith(nightStartMin: m))),
-                      ),
-                      _HourStepper(
-                        label: l.t('end'),
-                        minutes: rules.nightEndMin,
-                        onChanged: (m) => onChanged(config.copyWith(
-                            rules: rules.copyWith(nightEndMin: m))),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
         _NumberRule(
           label: l.t('blockTarget'),
           value: rules.blockTarget,

@@ -437,13 +437,12 @@ const Map<String, String> _en = {
   'nightWindow': 'Night window',
   'nightWindowHint': 'Night is any shift starting at or after this time.',
   'nightWindowUnset':
-      'Not set yet: the default 18:00-05:00 is being used. Confirm it so the '
-          'night count is the department\'s own.',
+      'Not set yet: the default 18:00 night start is being used. Confirm it so '
+          'the night count is the department\'s own.',
   'nightStartsAt': 'Night starts at',
-  'nightEndsAt': 'Night ends at',
   'nightWindowAsk':
-      'Night is currently 18:00-05:00, the default. Confirm or change it, and '
-          'the month is built with it.',
+      'Night starts at 18:00, the default. Confirm or change it, and the month '
+          'is built with it.',
   'confirmNightWindow': 'Build with this window',
   'overtimeAcceptPercent': 'Overtime: share of accepters used',
   'overtimeDays': 'Overtime days',
@@ -820,6 +819,10 @@ const Map<String, String> _en = {
   'departmentHint': 'Accident and Emergency',
   'hospitalHint': 'The hospital this department belongs to',
   'nameAndHospitalNeeded': 'The sheet is headed with the hospital and the department, so set both before you print it.',
+  'needName': 'The department has no name yet: the sheet is headed with it.',
+  'needHospital': 'The hospital is not set yet: the sheet is headed with it.',
+  'needNameAndHospital':
+      'Neither the department nor its hospital is set yet: the sheet is headed with both.',
   'setDepartmentFirst': 'Name the department and its hospital first',
   'provisional': 'This month was built on this device. Check it before you publish.',
   'builtByEngine': 'Built by the department engine',
@@ -1141,12 +1144,11 @@ const Map<String, String> _ar = {
   'nightWindow': 'نافذة الليل',
   'nightWindowHint': 'الليل هو أي شيفت يبدأ في هذا الوقت أو بعده.',
   'nightWindowUnset':
-      'لم تُحدَّد بعد: يُستخدم الافتراضي 18:00-05:00. أكِّدها ليكون عدّ الليل '
+      'لم تُحدَّد بعد: يُستخدم الافتراضي 18:00 كبداية ليل. أكِّدها ليكون عدّ الليل '
           'خاصًّا بقسمك.',
   'nightStartsAt': 'يبدأ الليل عند',
-  'nightEndsAt': 'ينتهي الليل عند',
   'nightWindowAsk':
-      'الليل الآن 18:00-05:00، وهو الافتراضي. أكِّده أو غيِّره، ويُبنى الشهر به.',
+      'الليل يبدأ 18:00، وهو الافتراضي. أكِّده أو غيِّره، ويُبنى الشهر به.',
   'confirmNightWindow': 'ابنِ الشهر بهذه النافذة',
   'overtimeAcceptPercent': 'العمل الإضافي: نسبة من يقبله',
   'overtimeDays': 'أيام العمل الإضافي',
@@ -1497,6 +1499,9 @@ const Map<String, String> _ar = {
   'departmentHint': 'الطوارئ',
   'hospitalHint': 'المستشفى التابع له القسم',
   'nameAndHospitalNeeded': 'تُطبع الورقة باسم المستشفى والقسم، فاكتبهما قبل الطباعة.',
+  'needName': 'القسم بلا اسم بعد، والورقة تُطبع باسمه.',
+  'needHospital': 'المستشفى لم يُحدَّد بعد، والورقة تُطبع باسمه.',
+  'needNameAndHospital': 'لا القسم ولا مستشفاه محددان بعد، والورقة تُطبع بالاثنين.',
   'setDepartmentFirst': 'اكتب اسم القسم والمستشفى أولًا',
   'provisional': 'هذا الشهر بُني على هذا الجهاز. راجعه قبل النشر.',
   'builtByEngine': 'بُني بمحرك القسم',

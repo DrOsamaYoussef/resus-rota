@@ -614,9 +614,10 @@ Map<String, dynamic>? lastShiftPayload(
   bool isNight(String code) {
     final info = byCode[code];
     if (info == null) return false;
-    if (info.night) return true;
-    return info.startMin >= rules.nightStartMin ||
-        info.startMin < rules.nightEndMin;
+    // R-44 and G-25: a night is decided by the start time alone. There is no
+    // window with an end, so a code that starts before the night start is not a
+    // night however far into the small hours it runs.
+    return info.startMin >= rules.nightStartMin;
   }
 
   final dates = previousMonth.days.keys.toList()..sort();
