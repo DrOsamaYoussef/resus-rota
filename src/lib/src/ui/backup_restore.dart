@@ -157,7 +157,9 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
       if (!mounted) return;
       setState(() {
         _plan = null;
-        _status = tr('Backup restored.', 'تمت استعادة النسخة.');
+        _status = store.languageCode == 'ar'
+            ? 'تمت استعادة النسخة.'
+            : 'Backup restored.';
       });
     } on StaleRestorePlan {
       if (!mounted) return;
@@ -252,7 +254,7 @@ class _RestorePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     String tr(String en, String ar) => _tr(context, en, ar);
     final dates = MaterialLocalizations.of(context);
-    final created = dates.formatMediumDate(plan.writtenAt.toLocal());
+    final created = dates.formatFullDate(plan.writtenAt.toLocal());
     final incoming = plan.incoming;
     final current = plan.current;
     return Card(

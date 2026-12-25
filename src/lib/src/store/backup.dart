@@ -18,10 +18,13 @@ class DeviceBackupFile {
   static DeviceBackupFile capture(AppStore store, {DateTime? now}) {
     final stamp = (now ?? DateTime.now()).toUtc().toIso8601String();
     final document = _snapshot(store)..['writtenAt'] = stamp;
-    final bytes = utf8.encode(jsonEncode(document));
+    final text = jsonEncode(document);
+    final bytes = utf8.encode(text);
     if (bytes.length > deviceBackupMaxBytes) {
       throw const FormatException('backup exceeds the supported size');
     }
+    // Never save a file that this build cannot read back.
+    _decode(text, {store.themeId});
     return DeviceBackupFile(
       'resus-rota-backup-${stamp.replaceAll(':', '-').replaceAll('.', '-')}.json',
       bytes,
@@ -68,9 +71,9 @@ class BackupContents {
   );
 
   int get monthCount => monthsByDepartment.values.fold<int>(
-    0,
-    (count, months) => count + months.length,
-  );
+        0,
+        (count, months) => count + months.length,
+      );
 
   List<MonthSchedule> monthsOf(String departmentId) =>
       monthsByDepartment[departmentId] ?? const [];
@@ -187,12 +190,12 @@ class _Decoded {
   );
 
   BackupContents get contents => _contents(
-    preview.departments,
-    preview.months,
-    preview.requests.length,
-    preview.ledgers.length,
-    _historyCount(settingsHistory),
-  );
+        preview.departments,
+        preview.months,
+        preview.requests.length,
+        preview.ledgers.length,
+        _historyCount(settingsHistory),
+      );
 }
 
 _Decoded _decode(String file, Set<String> allowedThemes) {
@@ -227,6 +230,10 @@ _Decoded _decode(String file, Set<String> allowedThemes) {
             entry.key == AppStore.monthKeyFor(id, month.year, month.month),
       );
       _check(_canonical(json) == _canonical(month.toJson()));
+      for (final key in month.days.keys) {
+        final date = DateTime.tryParse(key);
+        _check(date != null && dateKey(date) == key);
+      }
       months[entry.key] = month;
     }
     final ledgers = <String, YearLedger>{};
@@ -266,10 +273,9 @@ _Decoded _decode(String file, Set<String> allowedThemes) {
               config.settingsVersion == version &&
               config.id == entry.key,
         );
-        _check(
-          row['at'] is String &&
-              _canonical(settings) == _canonical(config.toJson()),
-        );
+        // History is preserved verbatim, including old settings schemas;
+        // it is not re-encoded through today's department model.
+        _check(row['at'] is String);
         previous = version as int;
         return row;
       }).toList();

@@ -180,6 +180,8 @@ void main() {
     reject((doc) => doc.remove('settings_history_v1'));
     reject((doc) => (doc['months'] as Map)['ed|2026-06'] =
         (doc['months'] as Map)['ed|2026-11']);
+    reject((doc) => ((((doc['months'] as Map)['ed|2026-11'] as Map)['days'])
+        as Map)['2026-11-31'] = []);
     reject((doc) => doc['backupVersion'] = 1);
     reject((doc) => doc['scope'] = 'clear-rosters');
   });
