@@ -152,7 +152,17 @@ class _HomeShellState extends State<HomeShell> {
     // success while nine doctors sat under their number. The line carries both
     // facts: the posts, and how many doctors are under. Silence about the
     // second is the part that misled.
-    final under = report?.numberGaps.length ?? 0;
+    //
+    // The gaps are read off the same report the month card draws its warning
+    // from - BreachReport.of(config, schedule) - and not off
+    // MonthSchedule.report, which is a GenerationReport and carries no
+    // numberGaps at all. One source, so the line and the card cannot state two
+    // different counts.
+    final underSchedule = stored ?? result.schedule;
+    final department = store.config;
+    final under = (underSchedule == null || department == null)
+        ? 0
+        : BreachReport.of(department, underSchedule).numberGaps.length;
     final underLine = under == 0
         ? ''
         : ' \u00b7 ${l.count('doctor', under)} ${l.t('offNumberShort')}';
