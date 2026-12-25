@@ -1240,7 +1240,15 @@ class _MonthHeader extends StatelessWidget {
                         ?.copyWith(color: p.warning)),
               ] else ...[
                 const SizedBox(height: 6),
-                Text('${l.t('builtByEngine')} · ${schedule.solverVersion}',
+                // A month that came from a sheet is named in the reader's
+                // language. The record still carries the engine's own string -
+                // imported-sheet-1 - because that is what the month was built
+                // with; what a head reads is "Imported from a sheet", not a
+                // version tag he has to decode.
+                Text(
+                    schedule.solverVersion.startsWith('imported')
+                        ? l.t('importedMonth')
+                        : '${l.t('builtByEngine')} · ${schedule.solverVersion}',
                     style: Theme.of(context).textTheme.bodySmall),
               ],
               // Rules 8 and 66, on the month itself: which settings version it
