@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../model/invitation.dart';
 import '../model/model.dart';
 import '../store/store.dart';
+import 'import_month.dart';
 import 'widgets.dart';
 
 /// The department setup: shifts, coverage, rules, doctors. Everything a
@@ -63,6 +64,16 @@ class _SetupPageState extends State<SetupPage> {
   void _update(DepartmentConfig next) {
     setState(() => _draft = next);
     AppScope.of(context).saveConfig(next);
+  }
+
+  /// The import door, the same one the month screen carries. A workbook is the
+  /// other way a month arrives, and a head who is already in the department's
+  /// room should not have to leave it to use it. The month is the one the shell
+  /// is showing when it passed one, and today's otherwise.
+  Future<void> _import() async {
+    final store = AppScope.of(context);
+    final month = widget.month ?? DateTime.now();
+    await importRosterFlow(context, store, month.year, month.month);
   }
 
   static DepartmentConfig _starterConfig() => DepartmentConfig(
@@ -146,7 +157,19 @@ class _SetupPageState extends State<SetupPage> {
           children: [
             Material(
               color: Theme.of(context).colorScheme.surface,
-              child: strip,
+              child: Row(
+                children: [
+                  Expanded(child: strip),
+                  // The import door travels with the department's room: the
+                  // shell owns the app bar here, so the strip carries it.
+                  IconButton(
+                    key: const Key('import-roster-setup'),
+                    tooltip: l.t('importRoster'),
+                    icon: const Icon(Icons.upload_file, size: 20),
+                    onPressed: _import,
+                  ),
+                ],
+              ),
             ),
             Expanded(child: views),
           ],
@@ -165,6 +188,11 @@ class _SetupPageState extends State<SetupPage> {
           // department the page is editing, so nothing is copied and nothing
           // is re-entered.
           actions: [
+            TextButton(
+              key: const Key('import-roster-setup'),
+              onPressed: _import,
+              child: Text(l.t('importRoster')),
+            ),
             TextButton(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => GuidedSetupPage(month: widget.month))),
