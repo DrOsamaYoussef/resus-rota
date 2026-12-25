@@ -4,7 +4,12 @@ on:
   # A push to main is the state the site is served from, so it is tested and
   # deployed without anyone having to open this page: a commit that sits
   # untested until someone remembers to dispatch it is a commit nobody checked.
+  # A branch pushed under verify/ runs the same build and the same tests and
+  # never deploys - the deploy step is main-only. Without it a branch could only
+  # be checked after it landed on main, which is a check after the fact.
   push:
+    branches: [main, 'verify/**']
+  pull_request:
     branches: [main]
   workflow_dispatch:
     inputs:
