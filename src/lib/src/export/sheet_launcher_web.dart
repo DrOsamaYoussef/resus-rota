@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:html' as html;
+import 'dart:typed_data';
 
 /// Delivers a sheet on the web.
 ///
@@ -61,6 +62,25 @@ Future<String?> deliverBackup(String filename, String contents) async {
   final bytes = utf8.encode(contents);
   final url = html.Url.createObjectUrlFromBlob(
       html.Blob([bytes], 'application/json;charset=utf-8'));
+  final anchor = html.AnchorElement(href: url)
+    ..download = filename
+    ..style.display = 'none';
+  html.document.body?.children.add(anchor);
+  anchor.click();
+  anchor.remove();
+  Timer(const Duration(seconds: 30), () => html.Url.revokeObjectUrl(url));
+  return filename;
+}
+
+
+/// Saves bytes as a file: the same door a CSV takes, for a picture.
+///
+/// A PNG is not text, so it cannot go through [deliverSheet]; everything else
+/// about the delivery is the same - a blob, a link the browser clicks, and the
+/// URL kept alive while the browser reads it.
+Future<String?> deliverBytes(String filename, Uint8List bytes,
+    {String type = 'image/png'}) async {
+  final url = html.Url.createObjectUrlFromBlob(html.Blob([bytes], type));
   final anchor = html.AnchorElement(href: url)
     ..download = filename
     ..style.display = 'none';
