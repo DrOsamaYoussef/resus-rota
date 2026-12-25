@@ -14,6 +14,7 @@ abstract class MonthEngine {
   Future<MonthSchedule> generate(DepartmentConfig config, int year, int month,
       {int seed = 0,
       MonthSchedule? existing,
+      MonthSchedule? previousMonth,
       YearLedger? ledger,
       DateTime? frozenUntil});
 }
@@ -31,12 +32,14 @@ class LocalGreedyEngine implements MonthEngine {
   Future<MonthSchedule> generate(DepartmentConfig config, int year, int month,
       {int seed = 0,
       MonthSchedule? existing,
+      MonthSchedule? previousMonth,
       YearLedger? ledger,
       DateTime? frozenUntil}) async {
     final effective = seed == 0 ? year * 100 + month : seed;
     return RosterEngine(config,
             seed: effective,
             existing: existing,
+            previousMonth: previousMonth,
             frozenUntil: frozenUntil,
             // Plan item 4: the fairness stages read the year's ledger when the
             // department has one, and the month alone when it does not.
@@ -88,6 +91,7 @@ class RemoteEngine implements MonthEngine {
   Future<MonthSchedule> generate(DepartmentConfig config, int year, int month,
       {int seed = 0,
       MonthSchedule? existing,
+      MonthSchedule? previousMonth,
       YearLedger? ledger,
       DateTime? frozenUntil}) async {
     final effective = seed == 0 ? year * 100 + month : seed;
@@ -217,6 +221,10 @@ class RemoteEngine implements MonthEngine {
               'month': month,
               'seed': effective,
               if (carried != null) 'carriedNights': carried,
+              // Rule 16 and rule 41: the last shift each doctor worked before
+              // this month, so a night run and the rest a shift owes are read
+              // across the edge rather than starting from nothing on the 1st.
+              'lastShift': lastShiftPayload(config, previousMonth),
               if (fixed.isNotEmpty)
                 'fixedAssignments': fixed.values.toList(),
               if (surplus != null) 'surplus': surplus,
@@ -289,6 +297,11 @@ class RemoteEngine implements MonthEngine {
                   'month': month,
                   'seed': effective,
                   if (carried != null) 'carriedNights': carried,
+                  // Rule 16 and rule 41: the last shift each doctor worked
+                  // before this month, so a night run and the rest a shift owes
+                  // are read across the edge rather than from nothing on the
+                  // 1st.
+                  'lastShift': lastShiftPayload(config, previousMonth),
                   if (fixed.isNotEmpty)
                     'fixedAssignments': fixed.values.toList(),
                   if (surplus != null) 'surplus': surplus,
@@ -570,4 +583,64 @@ MonthSchedule scheduleFromServer(
       takenAt: DateTime.now().toIso8601String(),
     ),
   );
+}
+
+/// Rule 16 and rule 41: what each doctor last worked in the month before this
+/// one - the date, the code, and the moment that shift ended.
+///
+/// The source is the previous month's saved roster, never a guess. Three states
+/// are kept apart instead of collapsed into one:
+///
+///  * no previous month is saved, so the whole map is null and the request says
+///    it does not know;
+///  * the previous month is saved and this doctor worked nothing in it, so his
+///    entry is null - he carries no shift into this month;
+///  * the previous month is saved and he worked, so his entry is the last of
+///    those shifts, with the end time a rest check needs.
+///
+/// A code the department no longer defines keeps its date and its code and
+/// carries no end: the shift happened, and its hours are not knowable here.
+Map<String, dynamic>? lastShiftPayload(
+    DepartmentConfig config, MonthSchedule? previousMonth) {
+  if (previousMonth == null) return null;
+  final byCode = {for (final code in config.shiftCodes) code.code: code};
+  final dates = previousMonth.days.keys.toList()..sort();
+  final out = <String, dynamic>{};
+  for (final doctor in config.doctors) {
+    Map<String, dynamic>? last;
+    String? lastEnd;
+    for (final date in dates) {
+      for (final slot in previousMonth.days[date] ?? const <Slot>[]) {
+        if (slot.doctorId != doctor.id) continue;
+        final code = byCode[slot.code];
+        final end = code == null ? null : shiftEnd(date, code);
+        // Two shifts on one day: the last one is the later end, and a shift
+        // whose end cannot be known never displaces one whose end can.
+        if (last != null && lastEnd != null) {
+          if (end == null) continue;
+          if (end.compareTo(lastEnd) <= 0) continue;
+        }
+        last = {'date': date, 'code': slot.code, 'end': end};
+        lastEnd = end;
+      }
+    }
+    out[doctor.id] = last;
+  }
+  return out;
+}
+
+/// When a shift ends, as a local date-time: `2027-01-01T07:00`.
+///
+/// A shift whose end is at or before its start runs past midnight, so its end
+/// belongs to the next day - which is exactly the fact a rest check across the
+/// month edge needs.
+String shiftEnd(String date, ShiftCode code) {
+  final day = DateTime.parse(date);
+  var end = DateTime(day.year, day.month, day.day, 0, code.endMin);
+  if (code.endMin <= code.startMin) {
+    end = end.add(const Duration(days: 1));
+  }
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${end.year}-${two(end.month)}-${two(end.day)}'
+      'T${two(end.hour)}:${two(end.minute)}';
 }
