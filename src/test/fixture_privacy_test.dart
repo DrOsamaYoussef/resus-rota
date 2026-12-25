@@ -101,6 +101,11 @@ const Set<String> inventedPeople = {
   'Dr Full',
   'Dr Part',
   'Dr Leave',
+  // Added 25 December 2026, at the review this test exists to force: 'Dr
+  // Zero' is the doctor in send_for_review_test.dart who carries a number of
+  // zero, and the send is what must leave him out of the review. He is a case
+  // label for that rule, not a person. Listed deliberately.
+  'Dr Zero',
 };
 
 /// A value that is built at run time (it interpolates something) cannot be
