@@ -13,6 +13,7 @@ import 'package:resus_rota/src/model/invitation.dart';
 import 'package:resus_rota/src/model/model.dart';
 import 'package:resus_rota/src/ui/doctor.dart';
 import 'package:resus_rota/src/ui/month_table.dart';
+import 'support/material_fonts.dart';
 
 /// The head's preview of a doctor's page: the whole month on one read-only
 /// table, with the doctor's own row marked so he finds himself without
@@ -68,7 +69,7 @@ MonthSchedule _month(DepartmentConfig config) {
 /// which paints every glyph as a solid box - a screenshot full of boxes is a
 /// screenshot of the test's fonts, not of the screen.
 Future<void> _loadFonts() async {
-  const fonts = '/workspace/flutter/bin/cache/artifacts/material_fonts';
+  final fonts = materialFontsDir();
   for (final f in const [
     'Roboto-Regular.ttf',
     'Roboto-Medium.ttf',

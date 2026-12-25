@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resus_rota/src/export/sheet_pdf.dart';
 import 'package:resus_rota/src/model/model.dart';
 import 'package:resus_rota/src/ui/month_sheet.dart';
+import 'support/material_fonts.dart';
 
 DepartmentConfig _dept() => DepartmentConfig(
       id: 'dept-sheet',
@@ -51,7 +52,7 @@ MonthSchedule _month() {
 void main() {
   testWidgets('the staged sheet captures to a PNG, and that PNG prints as a PDF',
       (tester) async {
-    const fonts = '/workspace/flutter/bin/cache/artifacts/material_fonts';
+    final fonts = materialFontsDir();
     for (final f in const ['Roboto-Regular.ttf', 'Roboto-Medium.ttf']) {
       final bytes = File('$fonts/$f').readAsBytesSync();
       await (FontLoader('Roboto')

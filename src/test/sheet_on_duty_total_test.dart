@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:resus_rota/src/model/model.dart';
 import 'package:resus_rota/src/ui/month_sheet.dart';
+import 'support/material_fonts.dart';
 
 /// A department the size of a real one: fourteen doctors, thirty-one days,
 /// three posts on the busiest weekday. A two-doctor sheet cannot show whether
@@ -59,7 +60,7 @@ MonthSchedule _month(DepartmentConfig config) {
 }
 
 Future<void> _loadFonts() async {
-  const fonts = '/workspace/flutter/bin/cache/artifacts/material_fonts';
+  final fonts = materialFontsDir();
   for (final f in const ['Roboto-Regular.ttf', 'Roboto-Medium.ttf']) {
     final bytes = File('$fonts/$f').readAsBytesSync();
     await (FontLoader('Roboto')
