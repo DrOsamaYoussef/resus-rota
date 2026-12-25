@@ -12,7 +12,7 @@ import 'package:resus_rota/src/ui/month_sheet.dart';
 DepartmentConfig _dept() => DepartmentConfig(
       id: 'dept-sheet',
       name: 'Emergency Department',
-      hospital: 'Northwind General Hospital',
+      hospital: 'Northwind Hospital',
       headName: 'Dr Head',
       headTitle: 'Consultant',
       weekendDays: [5, 6],
