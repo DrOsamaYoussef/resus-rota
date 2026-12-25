@@ -610,12 +610,13 @@ Map<String, dynamic>? lastShiftPayload(
   if (previousMonth == null) return null;
   final byCode = {for (final code in config.shiftCodes) code.code: code};
   final rules = config.rules;
-  // Rule 19 with R-44 and G-25: a code is a night by the department's own
-  // night start, not by a flag and not by a window with an end. A code that
-  // starts before the night start is not a night, however late it runs.
+  // Rule 19: a code is a night by the department's own window, not by a flag.
   bool isNight(String code) {
     final info = byCode[code];
     if (info == null) return false;
+    // R-44 and G-25: a night is decided by the start time alone. There is no
+    // window with an end, so a code that starts before the night start is not a
+    // night however far into the small hours it runs.
     return info.startMin >= rules.nightStartMin;
   }
 
