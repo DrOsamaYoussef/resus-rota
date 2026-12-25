@@ -1327,6 +1327,12 @@ class MonthTerms {
   final Map<String, String> startDates;
   final List<MonthJoin> joins;
 
+  /// Days a doctor was off rather than working or away: the sheet's own "off"
+  /// mark, which is neither a shift nor leave. Kept per doctor as date keys,
+  /// because a month that counts an off day as a missing shift tells the doctor
+  /// he is short for a day he was resting.
+  final Map<String, List<String>> offDays;
+
   const MonthTerms({
     this.numbers = const {},
     this.settings,
@@ -1335,6 +1341,7 @@ class MonthTerms {
     this.absences = const [],
     this.startDates = const {},
     this.joins = const [],
+    this.offDays = const {},
   });
 
   bool get isEmpty =>
@@ -1342,7 +1349,8 @@ class MonthTerms {
       settings == null &&
       absences.isEmpty &&
       startDates.isEmpty &&
-      joins.isEmpty;
+      joins.isEmpty &&
+      offDays.isEmpty;
 
   /// The number for a doctor this month, or null when this record does not
   /// carry him (an older month, or a doctor who joined after it was built).
@@ -1358,6 +1366,7 @@ class MonthTerms {
         absences: absences,
         startDates: startDates,
         joins: joins,
+        offDays: offDays,
       );
 
   /// The absence record for a doctor, or null when the month has none.
@@ -1367,6 +1376,9 @@ class MonthTerms {
     }
     return null;
   }
+
+  /// The days this month records the doctor as off rather than working.
+  List<String> offDaysFor(String doctorId) => offDays[doctorId] ?? const [];
 
   /// Rule 68: the day a doctor's contract starts this month, or null when he
   /// was there from the first day.
@@ -1387,6 +1399,7 @@ class MonthTerms {
         ],
         startDates: startDates,
         joins: joins,
+        offDays: offDays,
       );
 
   /// Rule 67: the absence record for a doctor is dropped, when the head says he
@@ -1402,6 +1415,7 @@ class MonthTerms {
         ],
         startDates: startDates,
         joins: joins,
+        offDays: offDays,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1413,6 +1427,7 @@ class MonthTerms {
           'absences': absences.map((a) => a.toJson()).toList(),
         if (startDates.isNotEmpty) 'startDates': startDates,
         if (joins.isNotEmpty) 'joins': joins.map((j) => j.toJson()).toList(),
+        if (offDays.isNotEmpty) 'offDays': offDays,
       };
 
   static MonthTerms fromJson(Map<String, dynamic>? j) {
@@ -1433,6 +1448,8 @@ class MonthTerms {
         for (final m in (j['joins'] as List?) ?? const [])
           MonthJoin.fromJson((m as Map).cast<String, dynamic>()),
       ],
+      offDays: ((j['offDays'] as Map?) ?? const {}).map((k, v) => MapEntry(
+          '$k', [for (final d in (v as List?) ?? const []) '$d'])),
     );
   }
 }

@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import '../import/code_mapper.dart';
 import '../import/roster_import.dart';
 import '../import/sheet_grid.dart';
+import '../import/sheet_month.dart';
 import '../import/xlsx_archive.dart';
 import '../l10n/l10n.dart';
 import '../model/model.dart';
@@ -108,6 +109,12 @@ class _ImportMonthPageState extends State<ImportMonthPage> {
     _started = true;
     _selectSheet(0);
   }
+
+  /// The tabs whose name is this month. Two of them is a question, not a
+  /// choice: a file carrying JANURARY and JANUARY built its month from whichever
+  /// came first, in silence.
+  List<int> get _matchingSheets => sheetsMatchingMonth(
+      [for (final part in widget.book.sheets) part.name], widget.month);
 
   void _selectSheet(int index) {
     final book = widget.book;
@@ -242,6 +249,15 @@ class _ImportMonthPageState extends State<ImportMonthPage> {
               _selectSheet(i);
             },
           ),
+          if (_matchingSheets.length > 1) ...[
+            const SizedBox(height: 10),
+            Text(
+              l
+                  .t('importSheetAmbiguous')
+                  .replaceAll('{count}', '${_matchingSheets.length}'),
+              style: muted,
+            ),
+          ],
           if (read == null) ...[
             const SizedBox(height: 14),
             Text(l.t('importFileError'), style: muted),
@@ -356,7 +372,9 @@ class _ImportMonthPageState extends State<ImportMonthPage> {
             ],
             const SizedBox(height: 18),
             FilledButton(
-              onPressed: read.ready ? () => _open(store, l) : null,
+              onPressed: read.ready && _matchingSheets.length <= 1
+                  ? () => _open(store, l)
+                  : null,
               child: Text(read.ready
                   ? l.t('importOpen')
                   : l.t('importNeedDecisions')),

@@ -43,6 +43,13 @@ class ImportRow {
   /// Days the sheet marks as a day off rather than leave or work.
   final List<int> offDays;
 
+  /// Days this row leaves empty. A blank cell inside a doctor's row is not
+  /// "nothing happened": it is a day the sheet does not describe, and a merged
+  /// cell shows up exactly this way - one code on the first day and blanks
+  /// after it. Skipping it silently made the month look short for days nobody
+  /// had spoken about, so the row keeps them and the import stops on them.
+  final List<int> blankDays;
+
   /// The number the sheet's own total column holds for this row, as written.
   final int? sheetNumber;
 
@@ -61,6 +68,7 @@ class ImportRow {
     this.shiftsByDay = const {},
     this.leaveByDay = const {},
     this.offDays = const [],
+    this.blankDays = const [],
     this.sheetNumber,
     this.target,
   });
@@ -73,6 +81,7 @@ class ImportRow {
         shiftsByDay: shiftsByDay,
         leaveByDay: leaveByDay,
         offDays: offDays,
+        blankDays: blankDays,
         sheetNumber: sheetNumber,
         target: target ?? this.target,
       );
@@ -159,9 +168,15 @@ class RosterImport {
     if (!codes.complete) return false;
     for (final r in rows) {
       if (r.doctorId == null) return false;
+      // A row with a day the sheet never describes is a question, not a month.
+      if (r.blankDays.isNotEmpty) return false;
     }
     return true;
   }
+
+  /// The rows that leave a day undescribed, in sheet order.
+  List<ImportRow> get withBlanks =>
+      [for (final r in rows) if (r.blankDays.isNotEmpty) r];
 
   /// The names still waiting for a person, in sheet order.
   List<ImportRow> get unowned => [for (final r in rows) if (r.doctorId == null) r];
@@ -278,6 +293,31 @@ class RosterImport {
         {
           for (final doctor in config.doctors) doctor.id: doctor.targetShifts,
         };
+    // The sheet tells three kinds of day apart - worked, away, off - and the
+    // month used to keep only the first. A doctor away for a week, or off for
+    // two days, was handed a month that counted those days as missing shifts:
+    // a number about his own leave, which is the number he would argue with.
+    // Leave becomes the month's own absence record, off becomes its own list,
+    // and the numbers follow what the sheet actually says.
+    final absences = <MonthAbsence>[
+      for (final entry in leaveByDoctor().entries)
+        for (final range in entry.value)
+          MonthAbsence(
+            doctorId: entry.key,
+            from: range.from,
+            to: range.to,
+            reason: range.type,
+          ),
+    ];
+    final offDays = <String, List<String>>{};
+    for (final row in rows) {
+      final id = row.doctorId;
+      if (id == null || row.offDays.isEmpty) continue;
+      final keys = offDays.putIfAbsent(id, () => []);
+      for (final day in row.offDays) {
+        keys.add(dateKey(DateTime(year, month, day)));
+      }
+    }
     final draft = MonthSchedule(
       year: year,
       month: month,
@@ -290,6 +330,8 @@ class RosterImport {
         settings: settings,
         settingsVersion: config.settingsVersion,
         takenAt: DateTime.now().toIso8601String(),
+        absences: absences,
+        offDays: offDays,
       ),
     );
     return recountMonth(config, draft);
@@ -403,9 +445,15 @@ class RosterReader {
       final shifts = <int, String>{};
       final leave = <int, String>{};
       final off = <int>[];
+      final blankDays = <int>[];
       for (final entry in dayColumns) {
         final text = grid.textAt(row, entry.key).trim();
-        if (text.isEmpty) continue;
+        if (text.isEmpty) {
+          // Not "nothing happened": the sheet does not say. Kept so the import
+          // asks instead of building a month that is quietly short.
+          blankDays.add(entry.value);
+          continue;
+        }
         final decision = codeMap.decisionFor(text);
         if (decision == null || !decision.decided) continue;
         switch (decision.kind) {
