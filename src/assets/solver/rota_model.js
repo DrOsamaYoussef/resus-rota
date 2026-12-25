@@ -302,6 +302,82 @@ export function buildModel(payload, { CpModel, LinearExpr }, options = {}) {
     }
   }
 
+  // ---- The month edge -----------------------------------------------------
+  // Rule 16: the month before is read, not typed. Rule 41: rest is the gap from
+  // the previous shift's start plus its duration to the next shift's start, and
+  // a month boundary is not an exception - 31 January and 1 February are
+  // consecutive days like any other. Rule 38: a run of working days, or of
+  // nights, that crosses the edge is one run and is capped like any other.
+  // Rule 44: a month that ended on nights opens on nights. Rule 42: the night
+  // count and the rest a night owes are read from the same object, so a
+  // boundary night is never counted for fairness while its rest is ignored.
+  //
+  // What crosses the edge arrives in the request as lastShift, per doctor, from
+  // the previous month's saved roster. Nothing here is guessed from the month
+  // being built; a request that does not carry it says so in the result.
+  const lastShift = options.lastShift ?? payload.lastShift ?? null;
+  const boundary = [];
+  if (lastShift) {
+    const startOf = (dateStr, minutes) =>
+      Date.parse(`${dateStr}T00:00:00`) + minutes * 60000;
+    for (let i = 0; i < D; i++) {
+      const doc = doctors[i];
+      const tail = lastShift[doc.id] ?? null;
+      const entry = { doctorId: doc.id, known: Boolean(tail) };
+      boundary.push(entry);
+      if (!tail) {
+        // He worked nothing in the month we hold, or no previous month is
+        // saved. For this month the two are the same fact: nothing to carry.
+        continue;
+      }
+      entry.date = tail.date ?? null;
+      entry.code = tail.code ?? null;
+      entry.end = tail.end ?? null;
+      entry.trailingNights = Number(tail.trailingNights ?? 0);
+      entry.trailingWorkDays = Number(tail.trailingWorkDays ?? 0);
+      // Rule 38, and the one place this can be short: a run that reaches the
+      // saved month's own first day may have begun before it, so the number we
+      // hold is a floor. The cap is applied to that floor and the result says
+      // it is a floor rather than reporting it as the count.
+      entry.trailingAtLeast = Boolean(tail.trailingAtLeast);
+
+      const endMs = tail.end ? Date.parse(tail.end) : NaN;
+      for (const c of codesFor[0]) {
+        const v = x.get(key(i, 0, c));
+        if (!v) continue;
+        if (Number.isFinite(endMs)) {
+          // Rule 41: minutes from the shift that ended the previous month to
+          // this one's first shift, on the clock, across the edge.
+          const gap =
+            Math.round((startOf(dates[0], codes[c].start) - endMs) / 60000);
+          if (gap < minRest * 60) m.add(one(v).eq(0));
+        }
+        // Rule 44: a month that ended on nights opens on nights, so his first
+        // shift here cannot be a day shift.
+        if (isNight(tail.code) && !isNight(c)) m.add(one(v).eq(0));
+      }
+      // Rule 38, nights: the run already has trailingNights behind it, so at
+      // most the remainder of the cap can be worked from day one.
+      const allowedNights =
+        Math.max(0, maxNights - Number(tail.trailingNights ?? 0));
+      const nightWin = [];
+      for (let d = 0; d <= allowedNights && d < days; d++) {
+        for (const c of codesFor[d]) {
+          const v = x.get(key(i, d, c));
+          if (v && isNight(c)) nightWin.push(v);
+        }
+      }
+      if (nightWin.length) m.add(sum(nightWin).le(allowedNights));
+      // Rule 38, working days: the same for the run of days that ended the
+      // previous month.
+      const allowedWork =
+        Math.max(0, maxRun - Number(tail.trailingWorkDays ?? 0));
+      const workWin = [];
+      for (let d = 0; d <= allowedWork && d < days; d++) workWin.push(work[i][d]);
+      if (workWin.length) m.add(sum(workWin).le(allowedWork));
+    }
+  }
+
   const dur = {};
   for (const [code, info] of Object.entries(codes)) {
     if (info.noHours) { dur[code] = 0; continue; }
@@ -450,6 +526,8 @@ export function buildModel(payload, { CpModel, LinearExpr }, options = {}) {
       softPreferenceCount,
       rules,
       isNight,
+      boundary,
+      minRest,
     },
   };
 }
@@ -526,6 +604,7 @@ export async function solveRequest(payload, lib, options = {}) {
     nightsSpread: null,
     maxDeviationScaled: null,
     carriedNights: {},
+    boundary: [],
     pinsApplied: meta.pinsApplied,
     pinsHonoured: 0,
     softPreference: null,
@@ -562,6 +641,30 @@ export async function solveRequest(payload, lib, options = {}) {
       if (o) out.over[doctors[i].id] = o;
       out.carriedNights[doctors[i].id] = meta.carriedVals[i];
     }
+    // The edge, measured rather than asserted: for every doctor, what the first
+    // two days of this month hold and the rest the first of them leaves him,
+    // in minutes, against minRestHours.
+    out.boundary = meta.boundary.map((b) => {
+      const byDate = new Map();
+      for (const a of out.assignments) {
+        if (a.doctorId === b.doctorId) byDate.set(a.date, a.code);
+      }
+      const first = byDate.get(meta.dates[0]) ?? null;
+      const second = meta.dates[1] ? byDate.get(meta.dates[1]) ?? null : null;
+      let restMinutes = null;
+      if (b.end && first && meta.codes[first]) {
+        const startMs =
+          Date.parse(`${meta.dates[0]}T00:00:00`) + meta.codes[first].start * 60000;
+        restMinutes = Math.round((startMs - Date.parse(b.end)) / 60000);
+      }
+      return {
+        ...b,
+        firstDay: first,
+        secondDay: second,
+        restMinutes,
+        minRestMinutes: meta.minRest,
+      };
+    });
     for (const [k, v] of meta.extras.entries()) {
       if (Number(result.value(v)) === 1) {
         const [d, c] = k.split('|');
