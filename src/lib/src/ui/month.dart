@@ -335,6 +335,10 @@ class _MonthPageState extends State<MonthPage> {
                     onSelected: (choice) {
                       if (choice == 'regenerate') widget.onGenerate?.call();
                       if (choice == 'import') widget.onImport?.call();
+                      // Printing lives where the month is, not on a bar the
+                      // reader has to guess at: the sheet, the pages and the
+                      // export all come from here (rule 50).
+                      if (choice == 'print') _print(context, store, l, month);
                     },
                     itemBuilder: (context) => [
                       if (widget.onGenerate != null)
@@ -347,6 +351,8 @@ class _MonthPageState extends State<MonthPage> {
                         PopupMenuItem(
                             value: 'import',
                             child: Text(l.t('importRoster'))),
+                      PopupMenuItem(
+                          value: 'print', child: Text(l.t('exportHtml'))),
                     ],
                   ),
                 ),
