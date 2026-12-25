@@ -745,6 +745,13 @@ class DepartmentConfig {
   /// which numbers and limits produced it.
   final int settingsVersion;
 
+  /// How long the doctors have to answer when a month is sent for review, in
+  /// hours. A department setting rather than a constant: departments differ, and
+  /// the head should not have to ask for a code change to move his own window.
+  /// The review records the hours it was sent under, so moving this later does
+  /// not rewrite a month already sent.
+  final int reviewHours;
+
   /// Where the logo sits in the header: left, center or right. The app header
   /// and the printed sheet both follow it.
   final String logoPosition;
@@ -777,6 +784,7 @@ class DepartmentConfig {
     this.isStarter = false,
     this.paperSize = 'A4',
     this.settingsVersion = 1,
+    this.reviewHours = 72,
     this.holidays = const [],
     this.leaveTypes = const [],
     this.prorateTarget = true,
@@ -924,6 +932,7 @@ class DepartmentConfig {
     String? paperSize,
     List<String>? holidays,
     int? settingsVersion,
+    int? reviewHours,
     List<String>? leaveTypes,
     bool? prorateTarget,
   }) =>
@@ -951,6 +960,7 @@ class DepartmentConfig {
         paperSize: paperSize ?? this.paperSize,
         holidays: holidays ?? this.holidays,
         settingsVersion: settingsVersion ?? this.settingsVersion,
+        reviewHours: reviewHours ?? this.reviewHours,
         leaveTypes: leaveTypes ?? this.leaveTypes,
         prorateTarget: prorateTarget ?? this.prorateTarget,
       );
@@ -980,6 +990,7 @@ class DepartmentConfig {
         'prorateTarget': prorateTarget,
         'holidays': holidays,
         'settingsVersion': settingsVersion,
+        'reviewHours': reviewHours,
         'leaveTypes': leaveTypes,
       };
 
@@ -1020,6 +1031,7 @@ class DepartmentConfig {
         prorateTarget: (j['prorateTarget'] as bool?) ?? true,
         holidays: ((j['holidays'] as List?) ?? const []).cast<String>().toList(),
         settingsVersion: (j['settingsVersion'] as num?)?.toInt() ?? 1,
+        reviewHours: (j['reviewHours'] as num?)?.toInt() ?? 72,
         leaveTypes: ((j['leaveTypes'] as List?) ?? const [])
             .cast<String>()
             .toList(),
