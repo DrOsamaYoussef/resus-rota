@@ -145,9 +145,18 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           set -eo pipefail
+          # A step that exits 0 without doing its job is worse than a red one:
+          # on 25 Dec this step passed in 0s with no secret set, wrote no
+          # key.properties, and the run only failed later at Gradle - a run that
+          # had not failed there would have looked release-signed and was not.
+          # So a missing secret stops the run here, by name.
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set - this build stays debug-signed and will not install over the release build on his phone"
-            exit 0
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not set, so no keystore can be written and nothing here is release-signed. Add the secret, or run the debug apk workflow instead."
+            exit 1
+          fi
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::ANDROID_KEYSTORE_PASSWORD is not set, so the keystore cannot be opened. Add the secret before building."
+            exit 1
           fi
           KS="$RUNNER_TEMP/release.jks"
           # A secret pasted into a web form can carry a trailing newline. base64
@@ -179,6 +188,11 @@ jobs:
               "$KS" "$KEYSTORE_PASSWORD" "$ALIAS" "${ANDROID_KEY_PASSWORD:-$KEYSTORE_PASSWORD}" \
               > src/android/key.properties
             echo "key.properties written: $(wc -l < src/android/key.properties) lines"
+            # Prove the file the Gradle gate looks for is really there, by size
+            # and digest. The contents carry the password, so only these are printed.
+            test -s src/android/key.properties || { echo "::error::key.properties was not written"; exit 1; }
+            echo "key.properties bytes: $(wc -c < src/android/key.properties)"
+            echo "key.properties sha256: $(sha256sum src/android/key.properties | cut -d' ' -f1)"
           else
             echo "::error::no private key entry alias could be read from the keystore, so the build cannot be release-signed"
             exit 1
@@ -499,6 +513,12 @@ jobs:
         run: |
           set -e
           set -o pipefail
+          # No token means no deploy. Fail by name rather than letting the
+          # deploy step pass without publishing anything.
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not set, so this run cannot publish the bundle it built. Add the secret, or dispatch with the deploy step disabled."
+            exit 1
+          fi
           # The `if:` above is a branch check, not a head check: a run queued on
           # main still passes it after main has moved on, and would put an older
           # tree live over a newer one. Ask the remote what main is right now.
