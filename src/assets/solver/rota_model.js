@@ -442,7 +442,11 @@ export function buildModel(payload, { CpModel, LinearExpr }, options = {}) {
   const spread = m.newIntVar(0, days, 'spread');
   m.add(one(spread).eq(sum([maxN, LinearExpr.term(minN, -1)])));
 
-  const carried = options.carriedNights ?? {};
+  // The request itself carries the count; an option overrides it for a caller
+  // that wants to substitute one. Reading only the option is how the field sat
+  // in the payload being ignored: the worker did not pass it and the model
+  // never looked at the request.
+  const carried = options.carriedNights ?? payload.carriedNights ?? {};
   const carriedVals = doctors.map((doc) => Number(carried[doc.id] ?? 0));
   const maxCarried = Math.max(0, ...carriedVals);
   const totalNights = [];
