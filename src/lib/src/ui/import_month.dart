@@ -156,7 +156,8 @@ class _WorkbookImportPageState extends State<WorkbookImportPage> {
   }
 
   Future<void> _save(DepartmentConfig config, List<RosterImport> reads) async {
-    if (_busy) return;
+    if (_busy || widget.sheets.any((s) => s.unreadable && !s.skipUnreadable))
+      return;
     final store = widget.store;
     // Recheck availability before the first write. The current store has one
     // slot per department/year/month, so never replace a different record.
@@ -216,21 +217,22 @@ class _WorkbookImportPageState extends State<WorkbookImportPage> {
       if (config != null)
         for (final sheet in chosen) sheet: sheet.preview(config),
     };
-    bool collision(SheetPlan sheet) {
+    bool repeated(SheetPlan sheet) => (countByDate[sheet.period] ?? 0) > 1;
+    bool savedAlready(SheetPlan sheet) {
       final d = sheet.period;
       return d != null &&
-          ((countByDate[d] ?? 0) > 1 ||
-              (config != null &&
-                  widget.store.monthForDepartment(config.id, d.year, d.month) !=
-                      null));
+          config != null &&
+          widget.store.monthForDepartment(config.id, d.year, d.month) != null;
     }
 
     final ready = config != null &&
         reads.isNotEmpty &&
+        sheets.every((s) => !s.unreadable || s.skipUnreadable) &&
         (!_isNew ||
             (_hospital.text.trim().isNotEmpty &&
                 _name.text.trim().isNotEmpty)) &&
-        chosen.every((s) => !collision(s) && (reads[s]?.ready ?? false));
+        chosen.every((s) =>
+            !repeated(s) && !savedAlready(s) && (reads[s]?.ready ?? false));
     return PopScope(
         canPop: !_busy,
         child: Scaffold(
@@ -302,15 +304,18 @@ class _WorkbookImportPageState extends State<WorkbookImportPage> {
                     if (config == null) Text(l.t('importDepartmentChanged')),
                     if (sheets.isEmpty) Text(l.t('importFileError')),
                     for (final (i, sheet) in sheets.indexed)
-                      _sheetCard(
-                          i, sheet, reads[sheet], config, l, collision(sheet)),
+                      _sheetCard(i, sheet, reads[sheet], config, l,
+                          savedAlready(sheet), repeated(sheet)),
                   ])),
         ));
   }
 
   Widget _sheetCard(int index, SheetPlan sheet, RosterImport? read,
-      DepartmentConfig? config, L10n l, bool collision) {
+      DepartmentConfig? config, L10n l, bool savedAlready, bool repeated) {
     final period = sheet.period;
+    final monthName = period == null
+        ? ''
+        : MaterialLocalizations.of(context).formatMonthYear(period);
     final roster = sheet.table?.found == true;
     return Card(
         child: Padding(
@@ -318,12 +323,24 @@ class _WorkbookImportPageState extends State<WorkbookImportPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!roster) ...[
-                  Text(sheet.part.name,
-                      style: Theme.of(context).textTheme.titleSmall),
-                  Text(l.t(sheet.grid == null
-                      ? 'importFileError'
-                      : 'importP_noTable')),
+                if (sheet.isReferenceSheet)
+                  Text(l
+                      .t('importReferenceSheet')
+                      .replaceAll('{sheet}', sheet.part.name))
+                else if (!roster) ...[
+                  Text(
+                      l
+                          .t('importUnreadableSheet')
+                          .replaceAll('{sheet}', sheet.part.name),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.error)),
+                  CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      key: Key('skip-unreadable-sheet-$index'),
+                      title: Text(l.t('importSkipUnreadableSheet')),
+                      value: sheet.skipUnreadable,
+                      onChanged: (value) => setState(
+                          () => sheet.skipUnreadable = value ?? false)),
                 ] else ...[
                   CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
@@ -341,9 +358,16 @@ class _WorkbookImportPageState extends State<WorkbookImportPage> {
                             onPressed: () => _pickDate(sheet),
                             label: Text(period == null
                                 ? l.t('importMissingPeriod')
-                                : MaterialLocalizations.of(context)
-                                    .formatMonthYear(period)))),
-                    if (collision) Text(l.t('importMonthCollision')),
+                                : monthName))),
+                    if (savedAlready && config != null)
+                      Text(l
+                          .t('importMonthAlreadySaved')
+                          .replaceAll('{month}', monthName)
+                          .replaceAll('{department}', config.name)),
+                    if (repeated)
+                      Text(l
+                          .t('importMonthRepeated')
+                          .replaceAll('{month}', monthName)),
                     if (read != null && config != null) ...[
                       Text(
                           '${read.rows.length} ${l.t('doctors')} · ${read.placed} ${l.t('importShiftsWord')}'),

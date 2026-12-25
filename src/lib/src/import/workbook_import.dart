@@ -17,6 +17,17 @@ class SheetPlan {
   DateTime? period;
   bool included;
   bool blanksAreOff = false;
+  bool skipUnreadable = false;
+
+  /// Only plainly labeled extra tabs get a quiet skip. An unrecognized or
+  /// missing sheet is reported, even when another sheet in the file works.
+  bool get isReferenceSheet =>
+      grid != null &&
+      table?.found != true &&
+      RegExp(r'^(?:notes?|instructions?|summary|readme|ملاحظات|تعليمات|ملخص)$',
+              caseSensitive: false)
+          .hasMatch(part.name.trim());
+  bool get unreadable => table?.found != true && !isReferenceSheet;
   final choices = <String, ImportCodeChoice>{};
   final owners = <int, String>{};
 

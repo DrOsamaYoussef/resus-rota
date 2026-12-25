@@ -183,6 +183,51 @@ void main() {
     }
   });
 
+  testWidgets('an unreadable roster is never skipped without a choice',
+      (tester) async {
+    final store = await empty();
+    bool? result;
+    await mount(tester, 'unreadable-schedule.xlsx', store, (r) => result = r);
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    expect(store.months, isEmpty);
+    await tester.tap(find.byKey(const Key('skip-unreadable-sheet-1')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
+    expect(store.months.keys, ['2027-01']);
+  });
+
+  testWidgets('an existing month is left alone when importing another month',
+      (tester) async {
+    final store = await empty();
+    final sheets = SheetPlan.read(XlsxArchive.open(
+        File('$_fixtureDir/two-months.xlsx').readAsBytesSync()));
+    final config = firstDepartment(
+        sheets: sheets,
+        id: 'stepdown',
+        name: 'Stepdown',
+        hospital: 'Northwind Hospital');
+    await store.saveConfig(config);
+    await store.saveMonth(
+        config.id, sheets.first.preview(config)!.toSchedule());
+    final existing = store.monthFor(2027, 1)!.toJson();
+    await mount(tester, 'two-months.xlsx', store, (_) {}, first: false);
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.tap(find.byKey(const Key('import-sheet-0')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(store.monthFor(2027, 1)!.toJson(), existing);
+    expect(store.monthFor(2027, 2)!.isApproved, isFalse);
+  });
+
   testWidgets('cancel at review is read-only', (tester) async {
     final store = await empty();
     bool? result;
