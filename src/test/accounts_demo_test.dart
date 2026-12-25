@@ -76,6 +76,16 @@ Widget _app(Widget child) => MaterialApp(
       home: child,
     );
 
+/// The page is one long list, and a list builds only what fits the window: a
+/// card below the fold is not in the tree at all, so a test that reads the
+/// refusal or the invite link at the bottom has to give the window room for it.
+/// Without this the finder reports the sentence missing when the screen simply
+/// had not scrolled to it.
+Future<void> _tallWindow(WidgetTester tester) async {
+  await tester.binding.setSurfaceSize(const Size(500, 1600));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+}
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -93,6 +103,7 @@ void main() {
 
   testWidgets('a right password opens the department, a wrong one says so and stays on the form',
       (tester) async {
+    await _tallWindow(tester);
     final api = _FakeApi();
     await tester.pumpWidget(_app(AccountsDemoPage(
       api: api,
@@ -126,6 +137,7 @@ void main() {
 
   testWidgets('the invite link is the token the service made, shown with its expiry',
       (tester) async {
+    await _tallWindow(tester);
     final api = _FakeApi();
     await tester.pumpWidget(_app(AccountsDemoPage(
       api: api,
