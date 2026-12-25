@@ -596,6 +596,7 @@ class _MonthPageState extends State<MonthPage> {
     // decision was taken when it was not. Save is refused in the dialog, with
     // the reason under the field, until there is a name to record it under.
     var missingName = false;
+    var noConfig = false;
     final saved = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -606,12 +607,26 @@ class _MonthPageState extends State<MonthPage> {
           children: [
             Text(l.t('headIdentityBody'),
                 style: Theme.of(context).textTheme.bodySmall),
+            // A store with no department has nowhere to keep the name. Save
+            // used to close the dialog and return false, which reads as "your
+            // decision was taken" when nothing was written. The dialog now
+            // stays open and says what is missing.
+            if (noConfig) ...[
+              const SizedBox(height: 8),
+              Text(l.t('headIdentityNoConfig'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
             const SizedBox(height: 12),
             TextField(
               controller: name,
               autofocus: true,
               onChanged: (_) {
-                if (missingName) setDialogState(() => missingName = false);
+                if (missingName || noConfig) {
+                  setDialogState(() {
+                    missingName = false;
+                    noConfig = false;
+                  });
+                }
               },
               decoration: InputDecoration(
                 labelText: l.t('headName'),
@@ -637,6 +652,10 @@ class _MonthPageState extends State<MonthPage> {
             onPressed: () {
               if (name.text.trim().isEmpty) {
                 setDialogState(() => missingName = true);
+                return;
+              }
+              if (store.config == null) {
+                setDialogState(() => noConfig = true);
                 return;
               }
               Navigator.pop(context, true);
