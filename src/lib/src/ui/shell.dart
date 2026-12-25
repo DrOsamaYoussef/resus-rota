@@ -140,7 +140,17 @@ class _HomeShellState extends State<HomeShell> {
           : '${l.t('generateFailed')}: $reason');
       return;
     }
-    _say(l.t('generateDone'));
+    // Rule 44's completion line, with its numbers: the month the store now
+    // holds is the record the table draws, so the filled/required pair is read
+    // off it rather than counted here. A count made on the screen can look
+    // right while describing a different month, which is the failure this line
+    // exists to end.
+    final stored = store.monthFor(year, month);
+    final report = stored?.report ?? result.schedule?.report;
+    _say(report == null
+        ? l.t('generateDone')
+        : '${l.t('generateDone')} ${l.t('coveredNeeded')}: '
+            '${report.filled} / ${report.required}');
   }
 
   void _say(String text) => ScaffoldMessenger.of(context)
@@ -665,7 +675,11 @@ class _MonthEmpty extends StatelessWidget {
             const SizedBox(height: 26),
             if (canGenerate)
               FilledButton(
-                onPressed: () => onGenerate!(),
+                // Disabled, not just guarded: the guard inside _generate() already
+                // swallows a second press, but a button that stays lit while the
+                // month is building is a button that looks pressable and answers
+                // nothing. Null is the only state Flutter draws as disabled.
+                onPressed: generating ? null : () => onGenerate!(),
                 style: FilledButton.styleFrom(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 34, vertical: 16),
