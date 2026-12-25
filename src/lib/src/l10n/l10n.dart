@@ -437,13 +437,12 @@ const Map<String, String> _en = {
   'nightWindow': 'Night window',
   'nightWindowHint': 'Night is any shift starting at or after this time.',
   'nightWindowUnset':
-      'Not set yet: the default 18:00-05:00 is being used. Confirm it so the '
-          'night count is the department\'s own.',
+      'Not set yet: the default 18:00 night start is being used. Confirm it so '
+          'the night count is the department\'s own.',
   'nightStartsAt': 'Night starts at',
-  'nightEndsAt': 'Night ends at',
   'nightWindowAsk':
-      'Night is currently 18:00-05:00, the default. Confirm or change it, and '
-          'the month is built with it.',
+      'Night starts at 18:00, the default. Confirm or change it, and the month '
+          'is built with it.',
   'confirmNightWindow': 'Build with this window',
   'overtimeAcceptPercent': 'Overtime: share of accepters used',
   'overtimeDays': 'Overtime days',
@@ -1141,12 +1140,11 @@ const Map<String, String> _ar = {
   'nightWindow': 'نافذة الليل',
   'nightWindowHint': 'الليل هو أي شيفت يبدأ في هذا الوقت أو بعده.',
   'nightWindowUnset':
-      'لم تُحدَّد بعد: يُستخدم الافتراضي 18:00-05:00. أكِّدها ليكون عدّ الليل '
+      'لم تُحدَّد بعد: يُستخدم الافتراضي 18:00 كبداية ليل. أكِّدها ليكون عدّ الليل '
           'خاصًّا بقسمك.',
   'nightStartsAt': 'يبدأ الليل عند',
-  'nightEndsAt': 'ينتهي الليل عند',
   'nightWindowAsk':
-      'الليل الآن 18:00-05:00، وهو الافتراضي. أكِّده أو غيِّره، ويُبنى الشهر به.',
+      'الليل يبدأ 18:00، وهو الافتراضي. أكِّده أو غيِّره، ويُبنى الشهر به.',
   'confirmNightWindow': 'ابنِ الشهر بهذه النافذة',
   'overtimeAcceptPercent': 'العمل الإضافي: نسبة من يقبله',
   'overtimeDays': 'أيام العمل الإضافي',
