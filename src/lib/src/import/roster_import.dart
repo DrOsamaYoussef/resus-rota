@@ -278,6 +278,31 @@ class RosterImport {
         {
           for (final doctor in config.doctors) doctor.id: doctor.targetShifts,
         };
+    // The sheet tells three kinds of day apart - worked, away, off - and the
+    // month used to keep only the first. A doctor away for a week, or off for
+    // two days, was handed a month that counted those days as missing shifts:
+    // a number about his own leave, which is the number he would argue with.
+    // Leave becomes the month's own absence record, off becomes its own list,
+    // and the numbers follow what the sheet actually says.
+    final absences = <MonthAbsence>[
+      for (final entry in leaveByDoctor().entries)
+        for (final range in entry.value)
+          MonthAbsence(
+            doctorId: entry.key,
+            from: range.from,
+            to: range.to,
+            reason: range.type,
+          ),
+    ];
+    final offDays = <String, List<String>>{};
+    for (final row in rows) {
+      final id = row.doctorId;
+      if (id == null || row.offDays.isEmpty) continue;
+      final keys = offDays.putIfAbsent(id, () => []);
+      for (final day in row.offDays) {
+        keys.add(dateKey(DateTime(year, month, day)));
+      }
+    }
     final draft = MonthSchedule(
       year: year,
       month: month,
@@ -290,6 +315,8 @@ class RosterImport {
         settings: settings,
         settingsVersion: config.settingsVersion,
         takenAt: DateTime.now().toIso8601String(),
+        absences: absences,
+        offDays: offDays,
       ),
     );
     return recountMonth(config, draft);
