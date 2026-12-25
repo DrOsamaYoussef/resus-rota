@@ -146,9 +146,11 @@ class MonthSheet extends StatelessWidget {
               ]),
             _row(context, cell: cell, covered: true, cells: [
               const _Cell('', width: 40),
-              _Cell(labels.covered, width: 56, start: true),
+              _Cell(L10n.of(context).t('sheetOnDuty'),
+                  width: 56, start: true),
               for (final key in dates)
-                _Cell('${core.forDate(parseDateKey(key))?.filled ?? 0}'),
+                _Cell('${_onDuty(key)}',
+                    warn: _onDuty(key) < _neededOn(key)),
               _Cell('${core.filled}', width: 56),
             ]),
           ],
@@ -156,6 +158,20 @@ class MonthSheet extends StatelessWidget {
       },
     );
   }
+
+  /// How many doctors are on the table that day: every post that has somebody
+  /// on it counts, so a day with two A posts and a B is five doctors and not
+  /// four codes. A post left empty is not a doctor and is not counted.
+  int _onDuty(String dateKey) {
+    var n = 0;
+    for (final slot in schedule.days[dateKey] ?? const <Slot>[]) {
+      if (slot.doctorId != null) n++;
+    }
+    return n;
+  }
+
+  /// The posts the department asks for on that day, counted as posts.
+  int _neededOn(String dateKey) => config.postsFor(parseDateKey(dateKey)).length;
 
   String _codeOn(String dateKey, String doctorId) {
     for (final slot in schedule.days[dateKey] ?? const <Slot>[]) {
@@ -187,6 +203,7 @@ class MonthSheet extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontSize: c.weekday ? 9 : 10,
+                    color: c.warn ? const Color(0xFFB00020) : null,
                     fontWeight: (c.start || covered)
                         ? FontWeight.w700
                         : FontWeight.normal),
@@ -198,7 +215,6 @@ class MonthSheet extends StatelessWidget {
   }
 
   Widget _legend(BuildContext context) {
-    final l = L10n.of(context);
     final core = CoreCoverage.of(config, schedule);
     final gaps = [
       for (final day in core.days)
@@ -207,15 +223,6 @@ class MonthSheet extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Three numbers about the same thing, in the same unit: the posts the
-        // month asks for, the posts with somebody on them, and the posts left
-        // empty. Nothing here counts a code twice or calls a duplicate a gap.
-        Text(
-          '${l.t('sheetRequired')} ${core.needed} · '
-          '${l.t('sheetFilled')} ${core.filled} · '
-          '${l.t('sheetEmpty')} ${core.needed - core.filled}',
-          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700),
-        ),
         // And where: a number without a day is a number the head has to hunt
         // for. The day is named with the posts that are empty on it.
         if (gaps.isNotEmpty)
@@ -289,7 +296,13 @@ class _Cell {
   final double? width;
   final bool start;
   final bool weekday;
-  const _Cell(this.text, {this.width, this.start = false, this.weekday = false});
+
+  /// A number the reader has to act on: the day is short of the posts it asks
+  /// for, so the count is printed in the warning colour rather than left for
+  /// him to work out against the posts row above it.
+  final bool warn;
+  const _Cell(this.text,
+      {this.width, this.start = false, this.weekday = false, this.warn = false});
 }
 
 /// Puts the sheet in the tree without showing it.
