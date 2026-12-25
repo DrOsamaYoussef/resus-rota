@@ -884,6 +884,12 @@ class _MonthHeader extends StatelessWidget {
     ];
   }
 
+  /// Whether this month has been built at all. A month with no day and no
+  /// requirement is a draft holding nothing; any numbers it carries belong to
+  /// a build that is not this one, so the card does not print them as a report.
+  bool _built(MonthSchedule schedule) =>
+      schedule.days.isNotEmpty && schedule.report.required > 0;
+
   /// Doctors on the department today who hold nothing in this month. A month
   /// built before a doctor joined is not a month about today's department, and
   /// the screen has to say so rather than show his row as a row of zeros.
@@ -944,7 +950,9 @@ class _MonthHeader extends StatelessWidget {
               const SizedBox(height: 8),
               // One line, tappable. The month shows the month; the detail opens
               // when a head asks for it.
-              if (config != null) ...[
+              // A month that was never built has nothing to warn about: the
+              // counts below are the build's own, and a draft carries none.
+              if (config != null && _built(schedule)) ...[
                 const SizedBox(height: 10),
                 WarningBar(
                   report: BreachReport.of(config!, schedule),
@@ -982,13 +990,23 @@ class _MonthHeader extends StatelessWidget {
               // when something is wrong is a line nobody has seen work.
               if (config != null) ...[
                 const SizedBox(height: 10),
-                PlanLine(
-                  report: schedule.report,
-                  breaches: BreachReport.of(config!, schedule),
-                  config: config,
-                  schedule: schedule,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+                // A month that holds nothing has no report to show. A stored
+                // draft carried whatever the last build wrote, and the card
+                // printed it as this month's report - 144 against 93 posts
+                // before the first build, 156 after it, on the same month.
+                // The card now says which it is: nothing built yet, or the
+                // numbers of the build stored here.
+                if (!_built(schedule))
+                  Text(l.t('monthNotBuilt'),
+                      style: Theme.of(context).textTheme.bodySmall)
+                else
+                  PlanLine(
+                    report: schedule.report,
+                    breaches: BreachReport.of(config!, schedule),
+                    config: config,
+                    schedule: schedule,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 // Rule 51: what the engine reported, in the reader's language.
                 // The generator has always emitted these facts and the widget
                 // to write them has always existed; no screen mounted it, so a
