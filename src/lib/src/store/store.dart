@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config.dart';
 import '../engine/background.dart';
+import '../engine/month_engine.dart';
 import '../engine/generator.dart';
 import '../engine/ledger.dart';
 import '../model/model.dart';
@@ -1377,16 +1379,54 @@ class AppStore extends ChangeNotifier implements RosterStore {
     final m = month ?? now.month;
     try {
       final previous = m == 1 ? monthFor(y - 1, 12) : monthFor(y, m - 1);
-      // Off the screen's thread. A big roster takes seconds in RosterEngine, and
-      // a screen that cannot paint for those seconds is the freeze the head
-      // reported: the button said nothing until the month was already built.
-      final schedule = await generation.run(
+      final standing = monthFor(y, m);
+      // Rule 27: a month rebuilt while it is running keeps the days that have
+      // already passed, exactly as the other two routes do.
+      final freeze = standing != null && now.year == y && now.month == m
+          ? DateTime(now.year, now.month, now.day)
+          : null;
+      // The button takes the same route every other build takes: the server
+      // when the department has one, and the app's own engine only when the
+      // server does not answer. It used to go straight to the page's engine,
+      // and on the web that engine runs on the screen's own thread - which is
+      // the freeze the head reported, seconds with a button that cannot say
+      // anything, while a server that solves off the page sat one call away.
+      MonthSchedule? schedule;
+      if (AppConfig.hasServer) {
+        try {
+          schedule =
+              await RemoteEngine(Uri.parse(AppConfig.engineUrl)).generate(
+            department,
+            y,
+            m,
+            existing: standing,
+            previousMonth: previous,
+            frozenUntil: freeze,
+            ledger: ledgerFor(department.id, y),
+          );
+        } on EngineRefused catch (error) {
+          // The engine reached a decision about this month. Building a
+          // different one with the page's engine would hide it.
+          return MonthGeneration(
+              errorKey: 'generateFailed', detail: error.message);
+        } on Object catch (error) {
+          // Unreachable is not a refusal: the page's engine still gets the
+          // month, which is what a department with no network has always had.
+          debugPrint('engine unreachable: $error');
+          schedule = null;
+        }
+      }
+      // Off the screen's thread where the platform has one. A big roster takes
+      // seconds in RosterEngine, and a screen that cannot paint for those
+      // seconds is the freeze the head reported: the button said nothing until
+      // the month was already built.
+      schedule ??= await generation.run(
         department,
         y,
         m,
         seed: y * 100 + m,
         previousMonth: previous,
-        existing: monthFor(y, m),
+        existing: standing,
       );
       if (schedule == null) {
         return const MonthGeneration(errorKey: 'generateTooLong');
