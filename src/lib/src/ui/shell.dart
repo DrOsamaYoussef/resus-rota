@@ -147,10 +147,19 @@ class _HomeShellState extends State<HomeShell> {
     // exists to end.
     final stored = store.monthFor(year, month);
     final report = stored?.report ?? result.schedule?.report;
+    // A month whose posts are all covered can still leave doctors below their
+    // own numbers, and "The month is built. covered / needed: 93 / 93" read as
+    // success while nine doctors sat under their number. The line carries both
+    // facts: the posts, and how many doctors are under. Silence about the
+    // second is the part that misled.
+    final under = report?.numberGaps.length ?? 0;
+    final underLine = under == 0
+        ? ''
+        : ' \u00b7 ${l.count('doctor', under)} ${l.t('offNumberShort')}';
     _say(report == null
         ? l.t('generateDone')
         : '${l.t('generateDone')} ${l.t('coveredNeeded')}: '
-            '${report.filled} / ${report.required}');
+            '${report.filled} / ${report.required}$underLine');
   }
 
   /// The import door. A workbook is the other way a month arrives, and it had
