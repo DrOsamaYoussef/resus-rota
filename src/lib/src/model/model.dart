@@ -199,10 +199,13 @@ class DeptRules {
   /// Preferred run of the same shift, used as a soft preference only.
   final int blockTarget;
 
-  /// Where the department's night begins and ends. A setting, not a constant:
-  /// one department's night starts at 20:00 and another's at 22:00.
+  /// Where the department's night begins. A setting, not a constant: one
+  /// department's night starts at 20:00 and another's at 22:00. There is no end
+  /// to it: G-25 forbids a night window with an end, a near-night category or a
+  /// per-code night flag, and R-44 makes night a question of the start time
+  /// alone. A shift that begins before the night start is not a night, however
+  /// late it runs.
   final int nightStartMin;
-  final int nightEndMin;
   /// True when the department has actually chosen its night window. The window
   /// has a default (18:00-05:00) so a department is never blocked by it, but a
   /// default the code supplies is not a decision the department made: rule 42
@@ -272,7 +275,6 @@ class DeptRules {
     this.noBackwardShiftWithoutDayOff = true,
     this.blockTarget = 3,
     this.nightStartMin = 18 * 60,
-    this.nightEndMin = 5 * 60,
     this.nightWindowSet = false,
     this.lookBackDays = 5,
     this.blockMaxDays,
@@ -301,7 +303,6 @@ class DeptRules {
     bool? noBackwardShiftWithoutDayOff,
     int? blockTarget,
     int? nightStartMin,
-    int? nightEndMin,
     bool? nightWindowSet,
     int? lookBackDays,
     int? blockMaxDays,
@@ -330,7 +331,6 @@ class DeptRules {
             noBackwardShiftWithoutDayOff ?? this.noBackwardShiftWithoutDayOff,
         blockTarget: blockTarget ?? this.blockTarget,
         nightStartMin: nightStartMin ?? this.nightStartMin,
-        nightEndMin: nightEndMin ?? this.nightEndMin,
         nightWindowSet: nightWindowSet ?? this.nightWindowSet,
         lookBackDays: lookBackDays ?? this.lookBackDays,
         blockMaxDays: blockMaxDays ?? this.blockMaxDays,
@@ -361,7 +361,6 @@ class DeptRules {
         'noBackwardShiftWithoutDayOff': noBackwardShiftWithoutDayOff,
         'blockTarget': blockTarget,
         'nightStart': hhmm(nightStartMin),
-        'nightEnd': hhmm(nightEndMin),
         'nightWindowSet': nightWindowSet,
         'lookBackDays': lookBackDays,
         'blockMaxDays': blockMaxDays,
@@ -399,9 +398,6 @@ class DeptRules {
       nightStartMin: j['nightStart'] is String
           ? parseHhmm(j['nightStart'] as String)
           : 18 * 60,
-      nightEndMin: j['nightEnd'] is String
-          ? parseHhmm(j['nightEnd'] as String)
-          : 5 * 60,
       nightWindowSet: (j['nightWindowSet'] as bool?) ?? false,
       lookBackDays: intOf('lookBackDays') ?? 5,
       blockMaxDays: intOf('blockMaxDays'),
@@ -802,11 +798,10 @@ class DepartmentConfig {
   bool isNightShift(String code) {
     final shift = shiftByCode(code);
     if (shift == null) return false;
-    final start = shift.startMin;
-    if (rules.nightStartMin > rules.nightEndMin) {
-      return start >= rules.nightStartMin || start < rules.nightEndMin;
-    }
-    return start >= rules.nightStartMin && start < rules.nightEndMin;
+    // R-44 and G-25: a night is decided by the start time alone. There is no
+    // window with an end, so a shift that starts before the night start is not
+    // a night however far into the small hours it runs.
+    return shift.startMin >= rules.nightStartMin;
   }
 
   ShiftCode? shiftByCode(String code) {
