@@ -226,6 +226,13 @@ Future<EngineAttempt> _runPath(
   MonthSchedule? standing,
   DateTime? freeze,
 ) async {
+  // Rule 16: the month before is read, not typed. Every path is handed the
+  // previous month's saved roster, so a doctor's last shift and the run he
+  // ended the month on cross into this month on the server, on the phone and
+  // offline alike. The store reads it the same way in AppStore.generateMonth.
+  final previous = month == 1
+      ? store.monthFor(year - 1, 12)
+      : store.monthFor(year, month - 1);
   switch (path) {
     case EnginePath.server:
       try {
@@ -241,6 +248,7 @@ Future<EngineAttempt> _runPath(
             year,
             month,
             existing: standing,
+            previousMonth: previous,
             frozenUntil: freeze,
             ledger: store.ledgerFor(config.id, year),
           ),
@@ -327,6 +335,10 @@ Future<EngineAttempt> _onDevice(
   MonthSchedule? standing,
   DateTime? freeze,
 ) async {
+  // Rule 16: the phone is handed the same previous month the server is.
+  final previous = month == 1
+      ? store.monthFor(year - 1, 12)
+      : store.monthFor(year, month - 1);
   final host = DeviceSolveHost();
   var ready = false;
   try {
@@ -344,6 +356,7 @@ Future<EngineAttempt> _onDevice(
       year,
       month,
       existing: standing,
+      previousMonth: previous,
       frozenUntil: freeze,
       ledger: store.ledgerFor(config.id, year),
     );
@@ -522,6 +535,10 @@ Future<MonthSchedule?> _inBackground(
   DateTime? freeze,
 ) async {
   final l = L10n.of(context);
+  // Rule 16: the offline engine reads the previous month too.
+  final previous = month == 1
+      ? store.monthFor(year - 1, 12)
+      : store.monthFor(year, month - 1);
   final job = BackgroundGeneration();
   var stopped = false;
   var dismissed = false;
@@ -559,6 +576,7 @@ Future<MonthSchedule?> _inBackground(
         .run(config, year, month,
             seed: year * 100 + month,
             existing: standing,
+            previousMonth: previous,
             frozenUntil: freeze,
             ledger: store.ledgerFor(config.id, year))
         .timeout(const Duration(seconds: 90));
