@@ -44,6 +44,11 @@ const Set<String> inventedHospitals = {
   'First Hospital',
   'Second Hospital',
   'Test',
+  // Added 25 Dec: 'Test Hospital' is invented for import_blank_day_test.dart,
+  // which builds a doctor's row with a blank day. This test flagged it, the
+  // name is invented, and the list was what was short - the test was not
+  // renamed to satisfy a check.
+  'Test Hospital',
   'Example Hospital',
   'Example Regional Hospital',
   'A Hospital',
