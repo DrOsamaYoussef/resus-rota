@@ -1123,33 +1123,29 @@ class _MonthCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L10n.of(context);
     final p = paletteOf(context);
-    return SectionCard(
-      title: l.t('month'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            l.t('generateHint'),
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: p.muted, height: 1.4),
-          ),
-          const SizedBox(height: 10),
-          // A door, not a rebuild. Building the month belongs on the month
-          // screen, where the reader is looking at what will change; Today is
-          // opened twenty times a day for a glance, and a button there that
-          // rebuilds a month is a button that can move another doctor's shifts
-          // from a screen that looks read-only. His decision, 24 December.
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: onOpenMonth,
-              icon: const Icon(Icons.chevron_right, size: 18),
-              label: Text(l.t('openMonth')),
+    // One line, and it is a door. The card used to hold a sentence about how a
+    // month is built and a button that said it again; Today is opened twenty
+    // times a day for a glance, so it says where the month is and gets out of
+    // the way (his decision, 25 December: the month lives in one place).
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onOpenMonth,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(children: [
+            Icon(Icons.calendar_month_outlined, size: 20, color: p.muted),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(l.t('month'),
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w600)),
             ),
-          ),
-        ],
+            Icon(Icons.chevron_right, size: 20, color: p.muted),
+          ]),
+        ),
       ),
     );
   }
