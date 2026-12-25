@@ -420,6 +420,25 @@ if r:
         f"filled={len(r['assignments'])} rows={rows} tuesdays={len(tuesdays)} "
         f"extras={sum(per_day.values())} gap={gap} short={r['short']}"))
 
+# ------------------------------------------------------- 17: the number arrives
+# prorated. The app computes Doctor.targetFor (model.dart) from the contract
+# dates and the leave, and posts it as targetShifts; the engine takes that number
+# as data. A doctor on 12 with a mid-month start and two days of leave must leave
+# the engine reporting capacity 12 - a second proration here reports less.
+b = copy()
+b["config"]["doctors"] = [{
+    "id": "d1", "name": "Dr. Invented One", "targetShifts": 12,
+    "startDate": "2027-01-15", "unavailableDates": ["2027-01-05", "2027-01-06"],
+    "allowedCodes": ["A"], "preferredCodes": ["A"]}]
+for wd in range(1, 8):
+    b["config"]["coverage"][str(wd)] = ["A"]
+r = solve("the number is not prorated twice", b)
+if r:
+    results.append(check("a prorated number is taken as data",
+        r.get("capacity") == 12,
+        f"capacity={r.get('capacity')} (expected 12) short={r.get('short')} "
+        f"requirement={r.get('requirement')}"))
+
 print()
 print(f"{sum(1 for x in results if x)}/{len(results)} checks passed")
 sys.exit(0 if all(results) and results else 1)
