@@ -66,7 +66,11 @@ void main() {
     await tester.pump();
     final l = L10n.of(tester.element(find.byType(TodayScreen)));
 
-    expect(find.text(l.t('todayDraftMonth')), findsOneWidget,
+    // The sentence names the month today falls in, not the month in the bar.
+    expect(
+        find.text(
+            l.t('todayDraftMonth').replaceAll('{month}', l.month(built.month))),
+        findsOneWidget,
         reason: 'a built month waiting for approval is not "not built"');
     expect(find.text(l.t('todayNoMonth')), findsNothing,
         reason: 'the not-built sentence belongs to the case where nothing exists');

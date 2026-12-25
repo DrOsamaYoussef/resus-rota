@@ -292,6 +292,8 @@ class _OnDutyCard extends StatelessWidget {
     final l = L10n.of(context);
     final p = paletteOf(context);
     final slots = schedule?.days[todayKey] ?? const <Slot>[];
+    // A local, so the draft month promotes to non-null where its name is read.
+    final draft = draftMonth;
 
     return SectionCard(
       title: l.t('onDuty'),
@@ -303,9 +305,14 @@ class _OnDutyCard extends StatelessWidget {
       ),
       child: schedule == null
           ? Text(
-              draftMonth == null
+              draft == null
                   ? l.t('todayNoMonth')
-                  : l.t('todayDraftMonth'),
+                  // The card speaks about today, so it names the month today
+                  // falls in - not the month in the bar above, which is the one
+                  // the reader is browsing.
+                  : l
+                      .t('todayDraftMonth')
+                      .replaceAll('{month}', l.month(draft.month)),
               style: Theme.of(context).textTheme.bodyMedium)
           : slots.isEmpty
               ? Text(l.t('todayNoPosts'),
