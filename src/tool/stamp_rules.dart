@@ -42,14 +42,32 @@ void main() {
       .toList()
     ..sort((a, b) => a.path.compareTo(b.path));
   if (candidates.isEmpty) _refuse('no rules-v<version>.txt in assets/rules');
-  if (candidates.length > 1) {
-    _refuse('${candidates.length} rules texts in assets/rules '
-        '(${candidates.map((f) => f.path).join(', ')}); the build must ship one');
+
+  // The newest text is the one the build is written against. An older file may
+  // stay beside it - the document that superseded it is still the document some
+  // month was judged by - but two files claiming the same version is a
+  // contradiction nobody can resolve by looking at the names.
+  int compareVersions(String a, String b) {
+    final pa = a.split('.').map(int.parse).toList();
+    final pb = b.split('.').map(int.parse).toList();
+    for (var i = 0; i < (pa.length < pb.length ? pa.length : pb.length); i++) {
+      if (pa[i] != pb[i]) return pa[i].compareTo(pb[i]);
+    }
+    return pa.length.compareTo(pb.length);
   }
 
-  final file = candidates.single;
-  final versionFromName =
-      RegExp(r'rules-v([0-9][0-9.]*)\.txt$').firstMatch(file.path)!.group(1)!;
+  final byVersion = <String, File>{};
+  for (final f in candidates) {
+    final v = RegExp(r'rules-v([0-9][0-9.]*)\.txt$').firstMatch(f.path)!.group(1)!;
+    if (byVersion.containsKey(v)) {
+      _refuse('two rules texts both claim v$v: '
+          '${byVersion[v]!.path} and ${f.path}');
+    }
+    byVersion[v] = f;
+  }
+  final newest = byVersion.keys.reduce((a, b) => compareVersions(a, b) >= 0 ? a : b);
+  final file = byVersion[newest]!;
+  final versionFromName = newest;
 
   final sidecar = File('${file.path}.declared');
   if (!sidecar.existsSync()) {
@@ -78,6 +96,16 @@ void main() {
   final bytes = file.readAsBytesSync();
   final text = utf8.decode(bytes);
   final shipped = sha256.convert(bytes).toString();
+
+  // A version the text states about itself is checked; a text that states none
+  // is not a contradiction. The canonical block of v1.18 carries no version
+  // marker at all - the version lives on the document's face, outside the
+  // hashed block - so demanding one would fail a text that is exactly right.
+  final stated = RegExp(r'\b[Vv]ersion[:\s]+v?([0-9]+\.[0-9]+)').firstMatch(text);
+  if (stated != null && stated.group(1) != versionInDocument) {
+    _refuse('the text states version ${stated.group(1)} but the name and the '
+        'sidecar say v$versionInDocument');
+  }
 
   final lines = text.split('\n');
   // A trailing newline at the end of the file is not a line of the block.
