@@ -271,23 +271,27 @@ class _MonthPageState extends State<MonthPage> {
                 // look like a separate box about something else.
                 MonthSummaryCard(schedule: schedule, config: config),
                 // Under the grid, not above it: he reads the month, then signs.
-                _MonthActions(
-                  // The store's copy, not the snapshot this page was opened
-                  // with: an action that changed the month (approving, forcing,
-                  // reverting) has already written to the store, and a panel
-                  // that keeps drawing the state it held before the write tells
-                  // the head his press did nothing. `month` is read from the
-                  // store on every build, so the screen cannot be stale even if
-                  // a future path forgets to tell it.
-                  schedule: month,
-                  config: config,
-                  isPreview: widget.isPreview,
-                  onSave: () => store.saveMonthForActive(schedule),
-                  onApprove: () => _approve(context, store, l, month),
-                  onForce: () => _force(context, store, l, month),
-                  onSendForReview: () => _sendForReview(context, store, l, month),
-                  onRevert: () => store.revertActive(month),
-                ),
+                // Embedded, the month's one action is the Approve row at the
+                // top of the screen; a second set of buttons under the grid is
+                // the duplication he named.
+                if (!widget.embedded)
+                  _MonthActions(
+                    // The store's copy, not the snapshot this page was opened
+                    // with: an action that changed the month (approving, forcing,
+                    // reverting) has already written to the store, and a panel
+                    // that keeps drawing the state it held before the write tells
+                    // the head his press did nothing. `month` is read from the
+                    // store on every build, so the screen cannot be stale even if
+                    // a future path forgets to tell it.
+                    schedule: month,
+                    config: config,
+                    isPreview: widget.isPreview,
+                    onSave: () => store.saveMonthForActive(schedule),
+                    onApprove: () => _approve(context, store, l, month),
+                    onForce: () => _force(context, store, l, month),
+                    onSendForReview: () => _sendForReview(context, store, l, month),
+                    onRevert: () => store.revertActive(month),
+                  ),
               ],
             );
           }
@@ -347,7 +351,7 @@ class _MonthPageState extends State<MonthPage> {
               ]),
             );
           }
-          if (index - off == 0) {
+          if (!widget.embedded && index - off == 0) {
             return _MonthHeader(
               schedule: month,
               config: config,
@@ -356,16 +360,17 @@ class _MonthPageState extends State<MonthPage> {
             );
           }
           if (asList && index - off == dates.length + 1) {
-            return _MonthActions(
-              schedule: month,
-              config: config,
-              isPreview: widget.isPreview,
-              onSave: () => store.saveMonthForActive(schedule),
-              onApprove: () => _approve(context, store, l, month),
-              onForce: () => _force(context, store, l, month),
-              onSendForReview: () => _sendForReview(context, store, l, month),
-              onRevert: () => store.revertActive(month),
-            );
+            if (!widget.embedded)
+              return _MonthActions(
+                schedule: month,
+                config: config,
+                isPreview: widget.isPreview,
+                onSave: () => store.saveMonthForActive(schedule),
+                onApprove: () => _approve(context, store, l, month),
+                onForce: () => _force(context, store, l, month),
+                onSendForReview: () => _sendForReview(context, store, l, month),
+                onRevert: () => store.revertActive(month),
+              );
           }
           final key = dates[index - off - 1];
           final date = parseDateKey(key);

@@ -735,7 +735,8 @@ class MonthSummaryCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            _big(context, '${core.daysShort}', l.t('rotaDaysShort'),
+            _big(context, '${core.daysShort}',
+                core.daysShort == 1 ? l.t('rotaDayShortOne') : l.t('rotaDaysShort'),
                 core.daysShort > 0 ? p.warning : p.text),
             const SizedBox(height: 4),
             Text(
@@ -745,7 +746,8 @@ class MonthSummaryCard extends StatelessWidget {
                 style:
                     Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted)),
             Divider(height: 24, color: p.border),
-            _big(context, '${under.length}', l.t('rotaDoctorsUnder'),
+            _big(context, '${under.length}',
+                under.length == 1 ? l.t('rotaDoctorUnderOne') : l.t('rotaDoctorsUnder'),
                 under.isEmpty ? p.text : p.warning),
             const SizedBox(height: 4),
             Text(
@@ -759,7 +761,9 @@ class MonthSummaryCard extends StatelessWidget {
                 style:
                     Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted)),
             Divider(height: 24, color: p.border),
-            _big(context, '${exact.length}', l.t('rotaDoctorsAt'), p.text),
+            _big(context, '${exact.length}',
+                exact.length == 1 ? l.t('rotaDoctorAtOne') : l.t('rotaDoctorsAt'),
+                p.text),
             const SizedBox(height: 4),
             Text(l.t('rotaEachAt'),
                 style:

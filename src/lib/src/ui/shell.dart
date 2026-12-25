@@ -5,6 +5,7 @@ import '../model/model.dart';
 import '../store/store.dart';
 import '../validation/validator.dart';
 import 'import_month.dart';
+import 'backup_restore.dart';
 import 'month.dart';
 import 'setup.dart';
 import 'settings.dart';
@@ -209,6 +210,20 @@ class _HomeShellState extends State<HomeShell> {
         context,
         title: l.t('appTitle'),
         actions: [
+          // The design's header carries the app's own doors in one row: the
+          // backup, the export, and settings. Each opens something real - an
+          // icon that opens nothing is the fault he named on the month.
+          IconButton(
+            tooltip: BackupRestorePage.title(context),
+            icon: const Icon(Icons.save_alt),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => const BackupRestorePage())),
+          ),
+          IconButton(
+            tooltip: l.t('export'),
+            icon: const Icon(Icons.file_download_outlined),
+            onPressed: () => setState(() => _tab = 4),
+          ),
           // One action in the header, and it is the gear. Requests are a card
           // on Today, where the count already is; a second door to the same
           // room is the duplication he asked me to stop drawing.
