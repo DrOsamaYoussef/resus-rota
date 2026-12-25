@@ -610,8 +610,14 @@ class _MonthTab extends StatelessWidget {
     }
     final s = schedule!;
     final approved = s.state == MonthState.approved;
-    return _TabBody(children: [
-      _MonthBar(label: label, onShiftMonth: onShiftMonth),
+    // The month screen owns its own scroll and its own Scaffold, so the tab
+    // gives it a bounded box instead of wrapping it in the tab's scroll view: a
+    // Scaffold inside a SingleChildScrollView has no height and throws.
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+        child: _MonthBar(label: label, onShiftMonth: onShiftMonth),
+      ),
       const SizedBox(height: 4),
       // One small line, not a block: the month's state in the head's words.
       // The orange panel that used to sit here was the biggest thing on the
@@ -631,13 +637,15 @@ class _MonthTab extends StatelessWidget {
       const SizedBox(height: 8),
       // The month is one screen. The tab hosts it; the page is not repeated
       // here as a summary card with its own buttons (his decision, 25 Dec).
-      MonthPage(
-        schedule: s,
-        focusDay: focusDay,
-        embedded: true,
-        onGenerate: onGenerate,
-        onImport: onImport,
-        generating: generating,
+      Expanded(
+        child: MonthPage(
+          schedule: s,
+          focusDay: focusDay,
+          embedded: true,
+          onGenerate: onGenerate,
+          onImport: onImport,
+          generating: generating,
+        ),
       ),
     ]);
   }
