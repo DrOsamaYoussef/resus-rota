@@ -555,10 +555,61 @@ class AppStore extends ChangeNotifier implements RosterStore {
   Future<RosterRequest> addRequest(RosterRequest request) async {
     final existing = _requests.indexWhere((r) => r.id == request.id);
     if (existing >= 0) return _requests[existing];
-    _requests.add(request);
+    // A swap enters with the colleague, not with the head. The model says the
+    // colleague answers before the head sees it, and a swap that arrived
+    // already waiting for the head asked him to approve a move the other
+    // doctor had never agreed to.
+    final entry = request.kind == RequestKind.swap &&
+            request.state == RequestState.awaitingHead &&
+            request.colleagueAt == null
+        ? request.copyWith(state: RequestState.awaitingColleague)
+        : request;
+    _requests.add(entry);
     notifyListeners();
     await _persist();
-    return request;
+    return entry;
+  }
+
+  /// The colleague answers the swap, before the head is asked. Until it is in,
+  /// the head has nothing to decide: the two doctors settle it between
+  /// themselves, and the head reads both answers before his own.
+  Future<RosterRequest?> answerSwap(String id,
+      {required bool accepted, required String reason}) async {
+    final index = _requests.indexWhere((r) => r.id == id);
+    if (index < 0) return null;
+    final request = _requests[index];
+    if (!request.needsColleague) return request;
+    final at = DateTime.now().toIso8601String();
+    _requests[index] = accepted
+        ? request.copyWith(state: RequestState.awaitingHead, colleagueAt: at)
+        : request.copyWith(
+            state: RequestState.refusedByColleague,
+            colleagueAt: at,
+            decisionNote: reason.isEmpty ? null : reason);
+    notifyListeners();
+    await _persist();
+    return _requests[index];
+  }
+
+  /// The head's third answer, and not a refusal: the request stays open, the
+  /// next move is the doctor's, and the note says what to change. The doctor's
+  /// own words stay where he wrote them, in [RosterRequest.reason]; the head's
+  /// note is kept beside them, so a request that comes back still shows what he
+  /// asked for.
+  Future<RosterRequest?> returnRequest(String id, {required String note}) async {
+    final index = _requests.indexWhere((r) => r.id == id);
+    if (index < 0) return null;
+    final request = _requests[index];
+    if (!request.canHeadDecide) return request;
+    _requests[index] = request.copyWith(
+      state: RequestState.returnedForAmendment,
+      headAt: DateTime.now().toIso8601String(),
+      headId: config?.headSignature ?? '',
+      decisionNote: note.isEmpty ? null : note,
+    );
+    notifyListeners();
+    await _persist();
+    return _requests[index];
   }
 
   /// Applies an accepted swap to the month, through the validator. Returns null
@@ -629,6 +680,10 @@ class AppStore extends ChangeNotifier implements RosterStore {
     final index = _requests.indexWhere((r) => r.id == id);
     if (index < 0) return null;
     final request = _requests[index];
+    // Nothing is decided twice, and nothing is carried out before it is
+    // decided: a swap still with its colleague, or a request already answered,
+    // takes no second answer and moves no month.
+    if (!request.canHeadDecide) return null;
     final head = config?.headSignature ?? '';
     final at = DateTime.now().toIso8601String();
     _requests[index] = accepted
