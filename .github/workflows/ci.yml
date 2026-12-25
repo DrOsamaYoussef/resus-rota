@@ -26,6 +26,14 @@ permissions:
 
 jobs:
   apk:
+    # The build lane is the mirror, resuspass-build/resus-rota: it holds the
+    # release keystore and the Cloudflare token, and its push is what deploys.
+    # This repository has neither secret, so a run here can only fail - and it
+    # failed within seconds on every push to main, which mailed a failure for
+    # each one. Skipping the job here is a skip, not a failure: no mail, no
+    # runner, and the mirror still builds every push because there the owner
+    # matches. Remove this guard if this repository is ever wired to build.
+    if: github.repository_owner == 'resuspass-build'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

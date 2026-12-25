@@ -19,6 +19,10 @@ permissions:
 
 jobs:
   apk:
+    # Same guard as ci.yml: the mirror builds, this repository does not. A run
+    # here failed in seconds on every push to main and mailed a failure each
+    # time; a skipped job mails nothing.
+    if: github.repository_owner == 'resuspass-build'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
