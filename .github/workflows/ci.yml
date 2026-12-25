@@ -133,16 +133,11 @@ jobs:
             exit $code
           fi
 
-      - name: Upload the Gradle log
-        # Runs even when the check above failed, which is the only case that
-        # matters: the artifact is how the failure text becomes readable.
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: gradle-log
-          path: /tmp/gradle.log
-          if-no-files-found: warn
-
+      # 25 Dec, by his order: the Gradle log is not uploaded as an artifact.
+      # The artifact store is at its quota, so this upload failed every run and
+      # the job went red on the upload - which hid the Gradle failure it exists
+      # to explain. The step's own output stays in the run log, which is not
+      # charged against the artifact quota.
 
       - name: Release keystore
         env:
@@ -568,4 +563,3 @@ jobs:
             echo "built:       ${GITHUB_SHA}"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-
