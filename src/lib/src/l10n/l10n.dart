@@ -897,7 +897,11 @@ const Map<String, String> _en = {
   'checkClean': 'The month holds',
   'checkShort': 'The month does not hold',
   'checkNothing': 'No rule is reported against this month.',
-  'required': 'Required',
+  // The month's own count, not the department's need: rule 32 makes the
+  // month's size the doctors' numbers when they exceed the cover, so a tile
+  // called Required read as if the department needed 156 posts. What it
+  // counts is the shifts the month holds.
+  'required': 'Month shifts',
   'version': 'Version',
   'monthReady': 'Approved and ready to export',
   'guidedBlocked': 'Finish the guided path first: a month is built from your department, not from a default.',
@@ -1567,7 +1571,7 @@ const Map<String, String> _ar = {
   'checkClean': 'الشهر سليم',
   'checkShort': 'الشهر لا يسلم',
   'checkNothing': 'لا توجد قاعدة مُخالَفة في هذا الشهر.',
-  'required': 'المطلوب',
+  'required': 'شيفتات الشهر',
   'version': 'الإصدار',
   'monthReady': 'معتمد وجاهز للتصدير',
   'guidedBlocked': 'أكمل المسار أولًا: الشهر يُبنى من قسمك، لا من قيمة افتراضية.',
