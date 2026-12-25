@@ -36,6 +36,18 @@ class MonthTable extends StatefulWidget {
   /// on any day but this one.
   final DateTime? now;
 
+  /// A tap on a cell that holds a shift: the date and the slot inside that
+  /// day. Null leaves the table read-only, which is what the doctor's copy is.
+  final void Function(String date, int slotIndex)? onCellTap;
+
+  /// Draw one doctor's row and nothing else.
+  ///
+  /// The doctor's own copy of the month is his row and every day, never a
+  /// colleague's name or a colleague's shift: the link that carries it travels
+  /// on WhatsApp, and a link that lists the department is the department's
+  /// whole table in a message. Null draws every row, which is the head's table.
+  final String? onlyDoctorId;
+
   const MonthTable({
     super.key,
     required this.schedule,
@@ -44,6 +56,8 @@ class MonthTable extends StatefulWidget {
     this.maxBodyHeight,
     this.focusDay,
     this.now,
+    this.onlyDoctorId,
+    this.onCellTap,
   });
 
   @override
@@ -201,6 +215,10 @@ class _MonthTableState extends State<MonthTable> {
     for (final entry in widget.schedule.departedNames.entries) {
       if (out.any((d) => d.id == entry.key)) continue;
       out.add(Doctor(id: entry.key, name: entry.value, targetShifts: 0));
+    }
+    final only = widget.onlyDoctorId;
+    if (only != null) {
+      out.removeWhere((d) => d.id != only);
     }
     if (out.isEmpty) {
       final seen = <String>{};
@@ -550,7 +568,13 @@ class _MonthTableState extends State<MonthTable> {
         ),
       );
     }
-    return Container(
+    final key = dateKey(date);
+    final onTap = widget.onCellTap;
+    final slotIndex = code == null || onTap == null
+        ? -1
+        : (widget.schedule.days[key] ?? const <Slot>[])
+            .indexWhere((s) => s.doctorId == doctor.id);
+    final box = Container(
       width: cell,
       height: _rowH,
       alignment: Alignment.center,
@@ -568,6 +592,15 @@ class _MonthTableState extends State<MonthTable> {
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: codeColour(context, shift, widget.config))),
+    );
+    // A cell with a shift in it is the one the hand can change: the empty ones
+    // hold no slot to edit, and putting a doctor into a post is a different
+    // question with its own rules.
+    if (slotIndex < 0) return box;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onTap!(key, slotIndex),
+      child: box,
     );
   }
 
@@ -750,14 +783,22 @@ class MonthSummaryCard extends StatelessWidget {
                 under.length == 1 ? l.t('rotaDoctorUnderOne') : l.t('rotaDoctorsUnder'),
                 under.isEmpty ? p.text : p.warning),
             const SizedBox(height: 4),
+            // A zero with names under it reads as a problem. When nobody is
+            // under his number the line says so in a word, and the names that
+            // do exist belong to the sentence they answer.
             Text(
-                [
-                  if (under.isNotEmpty) under.join(' · '),
-                  if (over.isEmpty)
-                    l.t('rotaNoneOver')
-                  else
-                    over.join(' · '),
-                ].join(' · '),
+                under.isEmpty ? l.t('rotaNoneUnder') : under.join(' · '),
+                style:
+                    Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted)),
+            Divider(height: 24, color: p.border),
+            // Above his number is its own sentence: a doctor twenty shifts over
+            // is the department's largest fairness problem, and it used to sit
+            // in the detail of the sentence about the doctors who are under.
+            _big(context, '${over.length}',
+                over.length == 1 ? l.t('rotaDoctorOverOne') : l.t('rotaDoctorsOver'),
+                over.isEmpty ? p.text : p.warning),
+            const SizedBox(height: 4),
+            Text(over.isEmpty ? l.t('rotaNoneOver') : over.join(' · '),
                 style:
                     Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted)),
             Divider(height: 24, color: p.border),
