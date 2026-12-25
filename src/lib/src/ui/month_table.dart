@@ -385,7 +385,7 @@ class _MonthTableState extends State<MonthTable> {
                   physics: const NeverScrollableScrollPhysics(),
                   child: Row(children: [
                     for (final date in widget.dates)
-                      _coreCell(context, core.forDate(date)),
+                      _coreCell(context, core.forDate(date), date),
                   ]),
                 ),
               ),
@@ -397,7 +397,7 @@ class _MonthTableState extends State<MonthTable> {
                     border: Border(
                         top: BorderSide(color: p.border),
                         left: BorderSide(color: p.border))),
-                child: Text('${core.filled}/${core.needed}',
+                child: Text('${worked.values.fold<int>(0, (a, b) => a + b)}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -503,6 +503,8 @@ class _MonthTableState extends State<MonthTable> {
     // name. Without it the row reads as a doctor with nothing on those days,
     // which is the failure the rule exists to prevent - a month that looks
     // like it lost cover rather than like a doctor left.
+    final l = L10n.of(context);
+    final start = doctor.startDate;
     final left = doctor.leftDate;
     return Container(
       width: nameWidth,
@@ -512,7 +514,13 @@ class _MonthTableState extends State<MonthTable> {
       decoration: BoxDecoration(
           border: Border(
               bottom: BorderSide(color: p.border.withValues(alpha: 0.6)))),
-      child: Column(
+      // Two lines now: the name and, when the doctor has them, a start date
+      // and an end date. Scaled into the row instead of spilling out of it.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -523,8 +531,20 @@ class _MonthTableState extends State<MonthTable> {
                   .textTheme
                   .bodyMedium
                   ?.copyWith(fontSize: 12.5)),
+          // The word follows the field, never a guess about it: a start date
+          // says starts, an end date says until, and a doctor with both says
+          // both. "left" on a doctor who has not started yet told the head a
+          // doctor had gone when he was arriving.
+          if (start != null && start.isNotEmpty)
+            Text('${l.t('startsOn')} ${_shortDate(start)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(fontSize: 9, color: p.muted)),
           if (left != null && left.isNotEmpty)
-            Text('left ${_shortDate(left)}',
+            Text('${l.t('untilOn')} ${_shortDate(left)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context)
@@ -532,6 +552,7 @@ class _MonthTableState extends State<MonthTable> {
                     .bodySmall
                     ?.copyWith(fontSize: 9, color: p.muted)),
         ],
+      ),
       ),
     );
   }
@@ -622,9 +643,11 @@ class _MonthTableState extends State<MonthTable> {
       // number, and red only when he is off it. The signed difference went out -
       // "0 / 28 -28" is three numbers with no word saying what they mean, and the
       // screen is not a place for a reader to decode arithmetic.
+      // A doctor with no shifts asked of him is on leave, and "0/0" reads as a
+      // doctor who does not work at all. The word says which it is.
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Text('$worked/$number',
+        child: Text(number <= 0 ? L10n.of(context).t('onLeave') : '$worked/$number',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
@@ -633,7 +656,8 @@ class _MonthTableState extends State<MonthTable> {
     );
   }
 
-  Widget _coreCell(BuildContext context, DayCoreCoverage? day) {
+  Widget _coreCell(
+      BuildContext context, DayCoreCoverage? day, DateTime date) {
     final p = paletteOf(context);
     if (day == null) {
       return Container(
@@ -645,7 +669,15 @@ class _MonthTableState extends State<MonthTable> {
                 left: BorderSide(color: p.border.withValues(alpha: 0.6)))),
       );
     }
-    final short = day.isShort;
+    // The row counts doctors, not posts: a day carrying two A posts and a B
+    // has three doctors on it, and three is the number the head is reading for.
+    // Counting the posts instead turned that day into 4/4 and hid the doctor
+    // who was missing.
+    final onDuty = (widget.schedule.days[dateKey(date)] ?? const <Slot>[])
+        .where((slot) => slot.doctorId != null)
+        .length;
+    final needed = widget.config?.postsFor(date).length ?? day.needed;
+    final short = onDuty < needed;
     final colour = short ? p.warning : p.text;
     return Container(
       width: cell,
@@ -663,7 +695,7 @@ class _MonthTableState extends State<MonthTable> {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('${day.filled}/${day.needed}',
+          Text('$onDuty/$needed',
               style: TextStyle(
                   fontFamily: 'Tajawal',
                   fontSize: 12,
