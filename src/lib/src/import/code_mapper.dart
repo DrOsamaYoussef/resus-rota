@@ -166,18 +166,6 @@ class CodeMapper {
     for (final entry in table.bodyTextCounts.entries) {
       final text = entry.key;
       final key = text.trim().toLowerCase();
-      // A cell that carries two codes is not one shift. "A/B" read as A drops
-      // the B without saying so, and the month then shows a post covered by a
-      // doctor the sheet never gave it to. A compound cell stays undecided -
-      // the import stops on it until a person says which code it is.
-      if (isCompound(text)) {
-        out.add(CodeDecision(
-          text: text,
-          cells: entry.value,
-          reasonKey: 'codeAmbiguous',
-        ));
-        continue;
-      }
       final known = byCode[key];
       if (known != null) {
         out.add(CodeDecision(
@@ -202,6 +190,25 @@ class CodeMapper {
         ));
         continue;
       }
+      // A cell that carries two codes is not one shift. "A/B" read as A drops
+      // the B without saying so, and the month then shows a post covered by a
+      // doctor the sheet never gave it to. A compound cell stays undecided -
+      // the import stops on it until a person says which code it is.
+      //
+      // It runs after the sheet's own definitions, not before them: a legend
+      // token may be a phrase with a space in it - "ANNUAL LEAVE: annual
+      // leave" is one token the sheet defined, and `_isLegendToken` says so up
+      // to three words. Read as compound first, every phrase the legend defines
+      // came back ambiguous with no suggestion at all, which is the suggestion
+      // the legend exists to make.
+      if (isCompound(text)) {
+        out.add(CodeDecision(
+          text: text,
+          cells: entry.value,
+          reasonKey: 'codeAmbiguous',
+        ));
+        continue;
+      }
       out.add(CodeDecision(
         text: text,
         cells: entry.value,
@@ -212,8 +219,9 @@ class CodeMapper {
   }
 
   /// True when a cell carries more than one token, which no single shift code
-  /// can describe: "A/B", "A B", "A+B". A legend token is one token, and a
-  /// department code is one token, so nothing legitimate is caught here.
+  /// can describe: "A/B", "A B", "A+B". A department code is one token, and a
+  /// token the sheet defines in its legend is not compound whatever its length
+  /// - which is why `propose` asks the legend first and only asks this after.
   static bool isCompound(String text) =>
       _tokensOf(text).length > 1;
 
