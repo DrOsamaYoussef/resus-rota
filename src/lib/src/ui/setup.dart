@@ -632,7 +632,14 @@ class _CoverageTab extends StatelessWidget {
     final report = Feasibility(config).check(shown.year, shown.month);
     final owed = report.capacity;
     final posts = report.requirement;
-    final blocked = report.issues.where((i) => i.kind != 'capacity').toList();
+    // A cover the numbers cannot reach is the normal case and not a warning -
+    // the fallback places every extra - but numbers that add up to nothing are
+    // not the normal case: they build a month with every post empty and the
+    // page said the department was complete. Zero is a blocker, a shortfall is
+    // not.
+    final blocked = report.issues
+        .where((i) => i.kind != 'capacity' || report.capacity <= 0)
+        .toList();
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
       children: [
@@ -640,7 +647,11 @@ class _CoverageTab extends StatelessWidget {
         const SizedBox(height: 4),
         Text('${config.postsPerWeek()} ${l.t('postsPerWeek')}',
             style: Theme.of(context).textTheme.bodySmall),
-        if (owed > 0) ...[
+        // Shown whenever the month has a post, not only when the numbers are
+        // above zero: a department whose numbers are all zero used to draw
+        // nothing here at all, which is how "complete" and 0 shifts could sit
+        // on the same screen.
+        if (posts > 0) ...[
           const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
