@@ -713,13 +713,50 @@ AppBar titledBar(BuildContext context,
     leading: leading,
     actions: actions,
     toolbarHeight: lines > 1 ? 68 : kToolbarHeight,
-    title: Text(
-      title,
-      maxLines: lines.toInt(),
-      softWrap: true,
-      overflow: TextOverflow.visible,
+    // The lockup: the mark, then the product name, in that order, at the top of
+    // every screen. The mark was missing from the bar while the sheet that
+    // defines the lockup asked for it, so the bar carried the name alone.
+    title: Row(
+      children: [
+        const BrandMark(),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            title,
+            maxLines: lines.toInt(),
+            softWrap: true,
+            overflow: TextOverflow.visible,
+          ),
+        ),
+      ],
     ),
   );
+}
+
+/// The house mark, as the owner defined it (rule 71 / AR15, 21 December 2026
+/// 13:08-13:12; R-12): the Resus pulse in white with the gold barb on the ground
+/// #1E4D3B, with the product's own icon - the 3x3 grid - above it and in front
+/// of it, top-right. An icon alone is not the house mark.
+///
+/// The asset is the approved launcher itself, downscaled: 26 px on screen from a
+/// 104 px file, so the header carries his mark rather than a redrawing of it.
+class BrandMark extends StatelessWidget {
+  const BrandMark({super.key, this.size = 26});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      'assets/brand/mark-104.png',
+      width: size,
+      height: size,
+      filterQuality: FilterQuality.high,
+      // A missing asset leaves the product name alone rather than a broken box
+      // in the header: the name is what the bar carried before the mark.
+      errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+    );
+  }
 }
 
 /// A doctor's name as a screen shows it. The head types "Dr.Osama", "Dr.Hashim",
