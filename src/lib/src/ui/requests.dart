@@ -126,20 +126,67 @@ class RequestsPage extends StatelessWidget {
                             Text(request.reason,
                                 style: Theme.of(context).textTheme.bodyMedium),
                           ],
-                          if (request.state == RequestState.awaitingHead) ...[
+                          // A swap carries the other doctor's answer: the head
+                          // reads both before he decides, and the buttons that
+                          // decide appear only once the second one is in.
+                          if (request.colleagueAt != null &&
+                              request.state !=
+                                  RequestState.refusedByColleague) ...[
+                            const SizedBox(height: 6),
+                            Text(l.t('colleagueAgreed'),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: p.accent)),
+                          ],
+                          if (request.decisionNote != null) ...[
+                            const SizedBox(height: 6),
+                            Text(request.decisionNote!,
+                                style: Theme.of(context).textTheme.bodySmall),
+                          ],
+                          if (request.needsColleague) ...[
                             const SizedBox(height: 10),
-                            Row(
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                OutlinedButton(
+                                  key: Key('colleague-agreed-${request.id}'),
+                                  onPressed: () => _colleague(
+                                      context, l, store, request, true),
+                                  child: Text(l.t('colleagueAgreedAction')),
+                                ),
+                                OutlinedButton(
+                                  key: Key('colleague-refused-${request.id}'),
+                                  onPressed: () => _colleague(
+                                      context, l, store, request, false),
+                                  child: Text(l.t('colleagueRefusedAction')),
+                                ),
+                              ],
+                            ),
+                          ] else if (request.canHeadDecide) ...[
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
                               children: [
                                 FilledButton(
+                                  key: Key('accept-${request.id}'),
                                   onPressed: () =>
                                       _answer(context, l, store, request, true),
                                   child: Text(l.t('accept')),
                                 ),
-                                const SizedBox(width: 8),
                                 OutlinedButton(
+                                  key: Key('refuse-${request.id}'),
                                   onPressed: () =>
                                       _answer(context, l, store, request, false),
                                   child: Text(l.t('refuse')),
+                                ),
+                                TextButton(
+                                  key: Key('return-${request.id}'),
+                                  onPressed: () =>
+                                      _return(context, l, store, request),
+                                  child: Text(l.t('returnForAmendment')),
                                 ),
                               ],
                             ),
@@ -174,6 +221,12 @@ class RequestsPage extends StatelessWidget {
       RequestState.awaitingHead => (l.t('awaitingYou'), p.warning),
       RequestState.approved => (l.t('accepted'), p.accent),
       RequestState.refusedByHead => (l.t('refused'), p.muted),
+      RequestState.returnedForAmendment =>
+        (l.t('stateReturnedForAmendment'), p.warning),
+      RequestState.awaitingColleague =>
+        (l.t('stateAwaitingColleague'), p.muted),
+      RequestState.refusedByColleague =>
+        (l.t('stateRefusedByColleague'), p.muted),
       _ => (request.state.name, p.muted),
     };
     return Container(
@@ -334,6 +387,98 @@ class RequestsPage extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// The other doctor's answer to a swap, recorded here because the two
+  /// doctors settle it between themselves before the head is asked. Nothing is
+  /// applied: the head decides after it, and only his acceptance moves a month.
+  Future<void> _colleague(BuildContext context, L10n l, AppStore store,
+      RosterRequest request, bool accepted) async {
+    final reason = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(accepted
+            ? l.t('colleagueAgreedAction')
+            : l.t('colleagueRefusedAction')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l.t('colleagueHint'),
+                style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 10),
+            TextField(
+              controller: reason,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: l.t('yourAnswer'),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.t('cancel'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l.t('save'))),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await store.answerSwap(request.id,
+        accepted: accepted, reason: reason.text.trim());
+  }
+
+  /// The head sends a request back to the doctor instead of answering it. It is
+  /// not a refusal: the request stays open and the note is what the doctor has
+  /// to change. Without a note he is told to try again with nothing to go on,
+  /// so the button waits for one.
+  Future<void> _return(BuildContext context, L10n l, AppStore store,
+      RosterRequest request) async {
+    final note = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(l.t('returnForAmendment')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l.t('returnHint'),
+                  style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 10),
+              TextField(
+                controller: note,
+                maxLines: 3,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: l.t('yourAnswer'),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(l.t('cancel'))),
+            FilledButton(
+              onPressed: note.text.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(context, true),
+              child: Text(l.t('save')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await store.returnRequest(request.id, note: note.text.trim());
   }
 
   /// A request the head enters himself, chosen from the department's own
