@@ -153,6 +153,16 @@ class _HomeShellState extends State<HomeShell> {
             '${report.filled} / ${report.required}');
   }
 
+  /// The import door. A workbook is the other way a month arrives, and it had
+  /// no door: import_month.dart was imported at the top of this file and never
+  /// called, so the whole flow existed and nothing could reach it. The button
+  /// sits on the month's own screen, beside Generate again, because that is
+  /// where a head is when he wants the month that already exists on paper.
+  Future<void> _import() async {
+    final store = AppScope.of(context);
+    await importRosterFlow(context, store, year, month);
+  }
+
   void _say(String text) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(text)));
 
@@ -270,6 +280,7 @@ class _HomeShellState extends State<HomeShell> {
                 blocker: _blockerFor(config),
                 onGenerate: _generate,
                 generating: _generating,
+                onImport: _import,
                 // The department's own room: the blocked sentence names what
                 // the department has not answered, so the door beside it goes
                 // there and not to the app's settings.
@@ -518,11 +529,12 @@ class _MonthTab extends StatelessWidget {
 
   /// The blocked state's one door: the department's own room.
   final VoidCallback? onOpenSettings;
+  final VoidCallback? onImport;
 
   const _MonthTab({required this.config, required this.schedule,
       required this.label, required this.onShiftMonth, this.blocker,
-      this.onGenerate, this.onOpenSettings, this.generating = false,
-      this.focusDay});
+      this.onGenerate, this.onOpenSettings, this.onImport,
+      this.generating = false, this.focusDay});
 
   @override
   Widget build(BuildContext context) {
@@ -618,6 +630,25 @@ class _MonthTab extends StatelessWidget {
                   ],
                 )
               : Text(l.t('regenerate')),
+        ),
+      ],
+      // Importing an old roster: the other way a month gets here. It is an
+      // outlined button, not a second filled one - building a month is the
+      // action, importing is the alternative - and it says what it does
+      // without naming a file type.
+      if (onImport != null) ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const Key('import-roster'),
+          onPressed: generating ? null : () => onImport!(),
+          icon: const Icon(Icons.upload_file, size: 18),
+          label: Text(l.t('importRoster')),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(44),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
         ),
       ],
     ]);
