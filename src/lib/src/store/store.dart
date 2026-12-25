@@ -1384,13 +1384,27 @@ class AppStore extends ChangeNotifier implements RosterStore {
   Future<MonthGeneration> generateMonth({int? year, int? month}) async {
     final blocked = generationBlockerKey(year: year, month: month);
     if (blocked != null) return MonthGeneration(blockedKey: blocked);
-    final department = activeDepartment!;
+    final active = activeDepartment!;
     final now = DateTime.now();
     final y = year ?? now.year;
     final m = month ?? now.month;
     try {
       final previous = m == 1 ? monthFor(y - 1, 12) : monthFor(y, m - 1);
       final standing = monthFor(y, m);
+      // Rule 18: a month's numbers belong to that month. A number set on the
+      // month itself is what this build is handed, and the department's own row
+      // is left exactly as it is - which is why changing one month cannot move
+      // the next one.
+      final monthNumbers = standing?.terms.numbers ?? const <String, int>{};
+      final department = monthNumbers.isEmpty
+          ? active
+          : active.copyWith(doctors: [
+              for (final doctor in active.doctors)
+                monthNumbers[doctor.id] == null
+                    ? doctor
+                    : doctor.copyWith(
+                        targetShifts: monthNumbers[doctor.id]!),
+            ]);
       // Rule 27: a month rebuilt while it is running keeps the days that have
       // already passed, exactly as the other two routes do.
       final freeze = standing != null && now.year == y && now.month == m
