@@ -1370,6 +1370,17 @@ class AppStore extends ChangeNotifier implements RosterStore {
   /// it editable. The device solver in ui/generate.dart is a separate route and
   /// is not touched here - this calls the pure engine the tests use, so the
   /// button works with no WebView, no server and no network.
+  /// How long a waking engine asked the caller to wait, in seconds. The body
+  /// says `retryAfterSeconds`; anything else, or an unreasonable ask, waits
+  /// five. A cold start is seconds, not minutes.
+  static int wakingSeconds(String message) {
+    final match =
+        RegExp(r'"retryAfterSeconds"\s*:\s*(\d+)').firstMatch(message);
+    final asked = match == null ? null : int.tryParse(match.group(1)!);
+    if (asked == null || asked <= 0 || asked > 30) return 5;
+    return asked;
+  }
+
   Future<MonthGeneration> generateMonth({int? year, int? month}) async {
     final blocked = generationBlockerKey(year: year, month: month);
     if (blocked != null) return MonthGeneration(blockedKey: blocked);
@@ -1393,27 +1404,43 @@ class AppStore extends ChangeNotifier implements RosterStore {
       // anything, while a server that solves off the page sat one call away.
       MonthSchedule? schedule;
       if (AppConfig.hasServer) {
-        try {
-          schedule =
-              await RemoteEngine(Uri.parse(AppConfig.engineUrl)).generate(
-            department,
-            y,
-            m,
-            existing: standing,
-            previousMonth: previous,
-            frozenUntil: freeze,
-            ledger: ledgerFor(department.id, y),
-          );
-        } on EngineRefused catch (error) {
-          // The engine reached a decision about this month. Building a
-          // different one with the page's engine would hide it.
-          return MonthGeneration(
-              errorKey: 'generateFailed', detail: error.message);
-        } on Object catch (error) {
-          // Unreachable is not a refusal: the page's engine still gets the
-          // month, which is what a department with no network has always had.
-          debugPrint('engine unreachable: $error');
-          schedule = null;
+        // The engine sleeps between months. The first call after a quiet spell
+        // answers 503 with `{"status":"waking","retryAfterSeconds":5}`, and
+        // asking once and giving up put the month straight onto the page's own
+        // thread - the freeze - while the engine was waking for the very next
+        // call. Measured on the served site: 8927ms of a frozen page on a
+        // press whose first answer was that 503. Three tries cover a cold
+        // start; after them the page's engine still gets the month.
+        for (var attempt = 1; attempt <= 3 && schedule == null; attempt++) {
+          try {
+            schedule =
+                await RemoteEngine(Uri.parse(AppConfig.engineUrl)).generate(
+              department,
+              y,
+              m,
+              existing: standing,
+              previousMonth: previous,
+              frozenUntil: freeze,
+              ledger: ledgerFor(department.id, y),
+            );
+          } on EngineRefused catch (error) {
+            // The engine reached a decision about this month. Building a
+            // different one with the page's engine would hide it.
+            return MonthGeneration(
+                errorKey: 'generateFailed', detail: error.message);
+          } on EngineUnavailable catch (error) {
+            if (attempt == 3) {
+              debugPrint('engine unavailable: ${error.message}');
+              break;
+            }
+            await Future<void>.delayed(
+                Duration(seconds: wakingSeconds(error.message)));
+          } on Object catch (error) {
+            // Unreachable is not a refusal: the page's engine still gets the
+            // month, which is what a department with no network has always had.
+            debugPrint('engine unreachable: $error');
+            break;
+          }
         }
       }
       // Off the screen's thread where the platform has one. A big roster takes
