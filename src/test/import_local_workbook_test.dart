@@ -100,7 +100,7 @@ void main() {
     expect(counts, [0, 6, 17, 17, 17, 18, 18, 18, 18]);
     expect(read.placed, 129);
     expect(read.requirement, 129);
-  }, skip: y2027 == null);
+  }, skip: y2027 == null ? 'the 2027 workbook is not on this machine' : false);
 
   test('every sheet of 2026 reads, and the months hold what they hold', () {
     if (y2026 == null) {
@@ -123,5 +123,6 @@ void main() {
     }
     // What his year looked like, off his own file, month by month.
     expect(placed, [125, 112, 127, 150, 134, 159, 146, 124, 117, 126, 124, 129]);
-  }, skip: y2026 == null);
+  }, skip: y2026 == null ? 'the 2026 workbook is not on this machine' : false);
 }
+
