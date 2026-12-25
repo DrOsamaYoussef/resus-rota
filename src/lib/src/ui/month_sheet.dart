@@ -84,7 +84,7 @@ class MonthSheet extends StatelessWidget {
             Expanded(child: _grid(context, dates, slice, counts, core)),
             const SizedBox(height: 6),
             _legend(context),
-            const Spacer(),
+            const SizedBox(height: 6),
             _signatures(context),
             Align(
               alignment: AlignmentDirectional.centerEnd,
@@ -120,10 +120,23 @@ class MonthSheet extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final cell = (box.maxWidth - 152) / dates.length;
+        // The table is the page, not a strip on it. A fixed 6.7 mm row drew the
+        // month across half the paper and left the rest blank above the
+        // signatures; the rows now share the height the page actually gives
+        // them - two header rows, one row per doctor, and the on-duty row.
+        final rows = 2 + doctors.length + 1;
+        final rowH = box.maxHeight.isFinite && rows > 0
+            ? (box.maxHeight / rows).clamp(mm(5.0), mm(30.0)).toDouble()
+            : mm(6.7);
+        // The last cell of the on-duty row is that row's own total. It used to
+        // print the core coverage count, which is a different number on the
+        // same line: the row added up to 126 while the cell beside it said 121.
+        final onDuty = {for (final key in dates) key: _onDuty(key)};
+        final onDutyTotal = onDuty.values.fold<int>(0, (a, b) => a + b);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _row(context, cell: cell, cells: [
+            _row(context, rowH: rowH, cell: cell, cells: [
               const _Cell('', width: 40),
               _Cell(labels.doctor, width: 56, start: true),
               for (final key in dates)
@@ -131,27 +144,27 @@ class MonthSheet extends StatelessWidget {
                     weekday: true),
               _Cell(labels.shifts, width: 56),
             ]),
-            _row(context, cell: cell, cells: [
+            _row(context, rowH: rowH, cell: cell, cells: [
               const _Cell('', width: 40),
               const _Cell('', width: 56),
               for (final key in dates) _Cell('${parseDateKey(key).day}'),
               const _Cell('', width: 56),
             ]),
             for (var i = 0; i < doctors.length; i++)
-              _row(context, cell: cell, cells: [
+              _row(context, rowH: rowH, cell: cell, cells: [
                 _Cell('${i + 1}', width: 40),
                 _Cell(doctors[i].name, width: 56, start: true),
                 for (final key in dates) _Cell(_codeOn(key, doctors[i].id)),
                 _Cell('${counts[doctors[i].id] ?? 0}', width: 56),
               ]),
-            _row(context, cell: cell, covered: true, cells: [
+            _row(context, rowH: rowH, cell: cell, covered: true, cells: [
               const _Cell('', width: 40),
               _Cell(L10n.of(context).t('sheetOnDuty'),
                   width: 56, start: true),
               for (final key in dates)
-                _Cell('${_onDuty(key)}',
-                    warn: _onDuty(key) < _neededOn(key)),
-              _Cell('${core.filled}', width: 56),
+                _Cell('${onDuty[key]}',
+                    warn: onDuty[key]! < _neededOn(key)),
+              _Cell('$onDutyTotal', width: 56),
             ]),
           ],
         );
@@ -182,6 +195,7 @@ class MonthSheet extends StatelessWidget {
 
   Widget _row(BuildContext context,
       {required double cell,
+      required double rowH,
       required List<_Cell> cells,
       bool covered = false}) {
     return Row(
@@ -191,7 +205,7 @@ class MonthSheet extends StatelessWidget {
           SizedBox(
             width: c.width ?? cell,
             child: Container(
-              height: mm(6.7),
+              height: rowH,
               alignment:
                   c.start ? Alignment.centerLeft : Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 2),

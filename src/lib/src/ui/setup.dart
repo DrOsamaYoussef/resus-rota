@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../model/invitation.dart';
 import '../model/model.dart';
 import '../store/store.dart';
+import 'doctor.dart';
 import 'import_month.dart';
 import 'widgets.dart';
 
@@ -1967,6 +1968,20 @@ Future<void> _invite(BuildContext context, Doctor doctor) async {
         ),
       ),
       actions: [
+        // The head's own copy of what he is about to send: the same page, with
+        // the whole month on it and the doctor's row marked. It reads the month
+        // on this device - nothing of it goes into the link.
+        TextButton(
+          onPressed: () {
+            final nav = Navigator.of(context);
+            nav.pop();
+            nav.push(MaterialPageRoute(
+              builder: (_) => DoctorPage(
+                  invite: invite, config: config, schedule: schedule),
+            ));
+          },
+          child: Text(l.t('previewDoctorView')),
+        ),
         TextButton(
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: link));

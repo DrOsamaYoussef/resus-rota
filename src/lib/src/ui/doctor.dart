@@ -7,6 +7,7 @@ import '../model/answer_message.dart';
 import '../model/doctor_message.dart';
 import '../model/invitation.dart';
 import '../model/model.dart';
+import 'month_table.dart';
 import 'widgets.dart';
 
 /// The doctor's own screen: his month, his number, and three ways to ask the
@@ -14,7 +15,15 @@ import 'widgets.dart';
 /// sent him, and it holds nothing but his own shifts.
 class DoctorPage extends StatefulWidget {
   final DoctorInvite invite;
-  const DoctorPage({super.key, required this.invite});
+
+  /// The head's own copy of the month, when he opens this page to see what the
+  /// doctor will see. Null on the doctor's device: there the link is all there
+  /// is, and it carries his own days and nothing of anybody else's.
+  final DepartmentConfig? config;
+  final MonthSchedule? schedule;
+
+  const DoctorPage(
+      {super.key, required this.invite, this.config, this.schedule});
 
   @override
   State<DoctorPage> createState() => _DoctorPageState();
@@ -108,7 +117,7 @@ class _DoctorPageState extends State<DoctorPage> {
       appBar: titledBar(context, title: l.t('doctorView')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
           children: [
             SectionCard(
               title: invite.doctorName,
@@ -145,11 +154,18 @@ class _DoctorPageState extends State<DoctorPage> {
                   Text(
                     [
                       '${l.t('revision')} ${invite.revision}',
-                      if (invite.approved && invite.approvedAt.isNotEmpty)
-                        '${l.t('approvedBy')} ${invite.approvedBy} · '
-                            '${l.stamp(invite.approvedAt)}'
+                      // A line that stops at "Approved by" is a sentence with
+                      // the name torn out of it. A month with no name against
+                      // it says it is approved and nothing more; only a month
+                      // that has a name says whose.
+                      if (invite.approved && invite.approvedBy.isNotEmpty)
+                        [
+                          '${l.t('approvedBy')} ${invite.approvedBy}',
+                          if (invite.approvedAt.isNotEmpty)
+                            l.stamp(invite.approvedAt),
+                        ].join(' · ')
                       else if (invite.approved)
-                        l.t('approvedBy')
+                        l.t('approved')
                       else
                         l.t('notYetApproved'),
                     ].join(' · '),
@@ -168,6 +184,49 @@ class _DoctorPageState extends State<DoctorPage> {
                 ],
               ),
             ),
+            if (widget.schedule != null) ...[
+              const SizedBox(height: 14),
+              // Not inside a card: a card's own padding is width the table
+              // cannot use, and at the folded width that is the difference
+              // between seven whole days and five. The table draws its own
+              // frame, so it sits on the page.
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.t('wholeMonth'),
+                      style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(l.t('yourRowMarked'),
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: p.accent)),
+                  const SizedBox(height: 6),
+                  MonthTable(
+                    schedule: widget.schedule!,
+                    config: widget.config,
+                    dates: [
+                      for (final key in widget.schedule!.orderedDates)
+                        parseDateKey(key),
+                    ],
+                    // Read-only: no cell tap, no approve, nothing to press.
+                    // The doctor's whole month is on one table, and his row is
+                    // the marked one.
+                    highlightDoctorId: invite.doctorId,
+                  ),
+                  const SizedBox(height: 4),
+                  // Seven whole days is the floor at the folded width; the
+                  // rest of the month is a drag away, the same drag the Month
+                  // tab's grid takes. The line says so, because a table cut
+                  // off at the seventh day looks like a month of seven days.
+                  Text(l.t('gridDragHint'),
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: p.muted)),
+                ],
+              ),
+            ],
             const SizedBox(height: 14),
             SectionCard(
               title: l.t('yourDays'),

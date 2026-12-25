@@ -40,6 +40,13 @@ class MonthTable extends StatefulWidget {
   /// day. Null leaves the table read-only, which is what the doctor's copy is.
   final void Function(String date, int slotIndex)? onCellTap;
 
+  /// The row to mark, in a table that shows everybody.
+  ///
+  /// A doctor reading the whole department's month has to find himself in it
+  /// without counting rows: his row is tinted and carries a bar down its name
+  /// cell. Null marks nothing, which is the head's own table.
+  final String? highlightDoctorId;
+
   /// Draw one doctor's row and nothing else.
   ///
   /// The doctor's own copy of the month is his row and every day, never a
@@ -58,6 +65,7 @@ class MonthTable extends StatefulWidget {
     this.now,
     this.onlyDoctorId,
     this.onCellTap,
+    this.highlightDoctorId,
   });
 
   @override
@@ -232,6 +240,11 @@ class _MonthTableState extends State<MonthTable> {
     }
     return out;
   }
+
+  /// Whether this is the row the reader is looking for.
+  bool _isMarked(Doctor doctor) =>
+      widget.highlightDoctorId != null &&
+      widget.highlightDoctorId == doctor.id;
 
   String? _codeFor(Doctor doctor, DateTime date) {
     final slots = widget.schedule.days[dateKey(date)] ?? const <Slot>[];
@@ -506,13 +519,18 @@ class _MonthTableState extends State<MonthTable> {
     final l = L10n.of(context);
     final start = doctor.startDate;
     final left = doctor.leftDate;
+    final marked = _isMarked(doctor);
     return Container(
       width: nameWidth,
       height: _rowH,
       alignment: Alignment.centerLeft,
       padding: const EdgeInsets.only(left: 6),
       decoration: BoxDecoration(
+          color: marked ? p.accent.withValues(alpha: 0.12) : null,
           border: Border(
+              left: marked
+                  ? BorderSide(color: p.accent, width: 3)
+                  : BorderSide.none,
               bottom: BorderSide(color: p.border.withValues(alpha: 0.6)))),
       // Two lines now: the name and, when the doctor has them, a start date
       // and an end date. Scaled into the row instead of spilling out of it.
@@ -600,7 +618,11 @@ class _MonthTableState extends State<MonthTable> {
       height: _rowH,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: weekend ? p.surfaceAlt : null,
+        color: _isMarked(doctor)
+            ? p.accent.withValues(alpha: 0.10)
+            : weekend
+                ? p.surfaceAlt
+                : null,
         border: Border(
             bottom: BorderSide(color: p.border.withValues(alpha: 0.6)),
             left: BorderSide(color: p.border.withValues(alpha: 0.6))),
@@ -636,6 +658,7 @@ class _MonthTableState extends State<MonthTable> {
       height: _rowH,
       alignment: Alignment.center,
       decoration: BoxDecoration(
+          color: _isMarked(doctor) ? p.accent.withValues(alpha: 0.12) : null,
           border: Border(
               bottom: BorderSide(color: p.border.withValues(alpha: 0.6)),
               left: BorderSide(color: p.border))),
