@@ -1148,3 +1148,4 @@ String doctorInitials(DepartmentConfig? config, String id) {
   if (first.isEmpty || last.isEmpty) return '?';
   return '${first[0]}${last[0]}'.toUpperCase();
 }
+
