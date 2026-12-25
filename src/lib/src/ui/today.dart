@@ -1129,6 +1129,7 @@ class _MonthCard extends StatelessWidget {
     // the way (his decision, 25 December: the month lives in one place).
     return Card(
       child: InkWell(
+        key: const Key('open-month'),
         borderRadius: BorderRadius.circular(12),
         onTap: onOpenMonth,
         child: Padding(
@@ -1137,7 +1138,7 @@ class _MonthCard extends StatelessWidget {
             Icon(Icons.calendar_month_outlined, size: 20, color: p.muted),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(l.t('month'),
+              child: Text(l.t('openMonth'),
                   style: Theme.of(context)
                       .textTheme
                       .bodyMedium

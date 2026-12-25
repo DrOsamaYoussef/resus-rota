@@ -111,8 +111,14 @@ void main() {
     final l = L10n.of(tester.element(find.byType(TodayScreen)));
 
     // 1. The link is on Today, and it says what it opens.
-    expect(find.widgetWithText(TextButton, l.t('openMonth')), findsOneWidget,
+    // The door is the same door: one line with the month's own name on it. It
+    // used to be a TextButton inside a card; the card became the line, so the
+    // test follows the key rather than the widget type.
+    final door = find.byKey(const Key('open-month'));
+    expect(door, findsOneWidget,
         reason: 'Today carries an "open the month" link');
+    expect(find.text(l.t('openMonth')), findsOneWidget,
+        reason: 'the door says what it opens');
 
     // 2. The rebuild button is gone from Today: not the button, not its label.
     expect(find.widgetWithText(FilledButton, l.t('regenerate')), findsNothing,
@@ -122,7 +128,7 @@ void main() {
 
     // 3. The link reaches the shell. The shell turns this callback into the
     //    month tab; what is measured here is that the tap produces it.
-    await tester.tap(find.widgetWithText(TextButton, l.t('openMonth')));
+    await tester.tap(door);
     await tester.pump();
     expect(doors, 1, reason: 'the tap asked the shell for the month screen');
   });

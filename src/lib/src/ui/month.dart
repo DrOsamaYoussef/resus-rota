@@ -302,7 +302,10 @@ class _MonthPageState extends State<MonthPage> {
             final approved = month.state == MonthState.approved;
             return Padding(
               padding: const EdgeInsets.only(top: 4, bottom: 6),
-              child: Row(children: [
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                Row(children: [
                 Expanded(
                   child: FilledButton(
                     key: const Key('approve-month'),
@@ -355,6 +358,23 @@ class _MonthPageState extends State<MonthPage> {
                   ),
                 ),
               ]),
+              // A build takes seconds and the menu closes the moment it starts;
+              // without this line the press looks like nothing happened.
+              if (widget.generating)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(children: [
+                    const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2)),
+                    const SizedBox(width: 10),
+                    Text(l.t('generating'),
+                        style: Theme.of(context).textTheme.bodyMedium),
+                  ]),
+                ),
+                ],
+              ),
             );
           }
           if (!widget.embedded && index == 0) {

@@ -109,14 +109,23 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    final button = find.byKey(const Key('regenerate-month'));
-    expect(button, findsOneWidget,
-        reason: 'the month screen has no rebuild button for a month that '
-            'exists, so there is no way to build it a second time');
-    await tester.ensureVisible(button);
+    // Rebuilding moved into the month's own menu when the screen was rebuilt to
+    // the approved design: the door is the chevron beside Approve. The test
+    // follows the door to where it now lives instead of the old button.
+    final menu = find.byKey(const Key('month-menu'));
+    expect(menu, findsOneWidget,
+        reason: 'the month screen has no menu, so there is no way to build the '
+            'month a second time');
+    await tester.ensureVisible(menu);
     await tester.pump();
 
-    await tester.tap(button);
+    await tester.tap(menu);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final rebuild = find.text('Generate again');
+    expect(rebuild, findsOneWidget,
+        reason: 'the menu does not offer to build the month again');
+    await tester.tap(rebuild);
     // One frame only: the build is still waiting on the stand-in.
     await tester.pump();
 
