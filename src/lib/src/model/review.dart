@@ -445,6 +445,11 @@ class RosterRequest {
   final String? headId;
   final String reason;
 
+  /// What the colleague or the head said when they answered. Kept apart
+  /// from [reason] so a request that comes back still shows what the doctor
+  /// himself asked for.
+  final String? decisionNote;
+
   /// The month revision this request produced, when it was applied.
   final int? revision;
 
@@ -468,6 +473,7 @@ class RosterRequest {
     this.headAt,
     this.headId,
     this.reason = '',
+    this.decisionNote,
     this.revision,
     this.ruleFailures = const [],
   });
@@ -488,6 +494,7 @@ class RosterRequest {
     String? headAt,
     String? headId,
     String? reason,
+    String? decisionNote,
     int? revision,
     List<String>? ruleFailures,
   }) =>
@@ -508,6 +515,7 @@ class RosterRequest {
         headAt: headAt ?? this.headAt,
         headId: headId ?? this.headId,
         reason: reason ?? this.reason,
+        decisionNote: decisionNote ?? this.decisionNote,
         revision: revision ?? this.revision,
         ruleFailures: ruleFailures ?? this.ruleFailures,
       );
@@ -614,6 +622,8 @@ class RosterRequest {
         if (headAt != null) 'headAt': headAt,
         if (headId != null) 'headId': headId,
         if (reason.isNotEmpty) 'reason': reason,
+        if (decisionNote != null && decisionNote!.isNotEmpty)
+          'decisionNote': decisionNote,
         if (revision != null) 'revision': revision,
         if (ruleFailures.isNotEmpty) 'ruleFailures': ruleFailures,
       };
@@ -642,6 +652,7 @@ class RosterRequest {
         headAt: j['headAt'] as String?,
         headId: j['headId'] as String?,
         reason: (j['reason'] as String?) ?? '',
+        decisionNote: j['decisionNote'] as String?,
         revision: (j['revision'] as num?)?.toInt(),
         ruleFailures: (j['ruleFailures'] as List?)?.cast<String>() ?? const [],
       );
