@@ -60,6 +60,21 @@ jobs:
         working-directory: src
         run: flutter pub get
 
+      - name: Rules stamp
+        # The About screen names the rules text the build was written against.
+        # It said 1.15 for two days after 1.17 was approved, because the stamp
+        # is a generated file and nothing ran the generator: the numbers were
+        # true the day they were written and stale from then on. It is generated
+        # here, on every build, from the text this build actually ships, and the
+        # build stops when the shipped text does not reproduce the hash the
+        # document declares for itself.
+        working-directory: src
+        run: |
+          set -e
+          dart run tool/stamp_rules.dart
+          grep -q "rulesHashMatchesDocument = true" lib/src/build_stamp.dart
+          grep -E "rulesVersion = |builtAt = " lib/src/build_stamp.dart
+
       - name: Analyze first (fails on errors, not on warnings)
         # The build is twenty minutes and a broken file costs all of it. Before this
         # step existed a compile error in one test file was only found at the end,
