@@ -1,9 +1,13 @@
-name: unsigned apk
+name: debug apk
 
-# Builds an installable APK with no keystore: Flutter falls back to the debug
-# key when src/android/key.properties is absent. The release workflow skips its
-# APK steps when the keystore secrets are missing, so this is the path that
-# still produces a file to install and test while the release key is pending.
+# Builds an installable APK with no keystore.
+#
+# A release build is refused on purpose: src/android/build.gradle fails with
+# "Release signing is not configured: android/key.properties is missing. A
+# release APK is never left unsigned and never signed with the debug key."
+# That rule stands. So this workflow builds the debug variant instead, which
+# needs no signing config, and uploads it: something to install and test on a
+# phone while the release key is pending.
 
 on:
   workflow_dispatch:
@@ -25,15 +29,15 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Build the APKs (debug-signed, no keystore)
+      - name: Build the debug APK
         working-directory: src
         run: |
           flutter pub get
-          flutter build apk --release --split-per-abi
+          flutter build apk --debug
       - name: List what was built
         working-directory: src
         run: ls -l build/app/outputs/flutter-apk/ || true
       - uses: actions/upload-artifact@v4
         with:
-          name: unsigned-apk
+          name: debug-apk
           path: src/build/app/outputs/flutter-apk/*.apk
