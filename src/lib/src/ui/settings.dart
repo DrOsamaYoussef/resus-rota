@@ -4,6 +4,7 @@ import '../build_stamp.dart';
 import '../l10n/l10n.dart';
 import '../store/store.dart';
 import '../theme/theme.dart';
+import 'accounts_demo.dart';
 import 'backup_restore.dart';
 import 'setup.dart';
 import 'widgets.dart';
@@ -68,6 +69,19 @@ class SettingsPage extends StatelessWidget {
           title: BackupRestorePage.title(context),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => const BackupRestorePage(),
+          )),
+        ),
+        const SizedBox(height: 12),
+        // Accounts, and it says demo in its own name. The section exists so a
+        // head can sign in before the service is deployed; it reads no month and
+        // writes none, and a door that called itself "Accounts" while doing a
+        // tenth of that would be the kind of promise he asked me to stop making.
+        _SettingsDoor(
+          icon: Icons.badge_outlined,
+          title: l.t('accountsDemo'),
+          subtitle: l.t('accountsDemoHint'),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const AccountsDemoPage(),
           )),
         ),
       ],
