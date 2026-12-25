@@ -884,6 +884,81 @@ class _MonthHeader extends StatelessWidget {
     ];
   }
 
+  /// Rule 18: the numbers this month was built with, edited on the month
+  /// itself. Every doctor starts at the number the month carries, the
+  /// department's own number where the month carries none. Saving writes the
+  /// month's terms and builds the month again, so the distribution follows the
+  /// numbers that were typed; the department is not touched.
+  Future<void> _editNumbers(BuildContext context) async {
+    final l = L10n.of(context);
+    final store = AppScope.of(context);
+    final config = store.config;
+    if (config == null) return;
+    final month = store.monthFor(schedule.year, schedule.month) ?? schedule;
+    final edited = <String, int>{
+      for (final doctor in config.doctors)
+        doctor.id: month.terms.numberFor(doctor.id) ?? doctor.targetShifts,
+    };
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.t('monthNumbers')),
+        content: SizedBox(
+          width: 320,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final doctor in config.doctors)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                            child: Text(doctor.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis)),
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          width: 70,
+                          child: TextFormField(
+                            initialValue: '${edited[doctor.id] ?? 0}',
+                            keyboardType: TextInputType.number,
+                            textAlign: TextAlign.center,
+                            onChanged: (value) {
+                              final number = int.tryParse(value.trim());
+                              if (number != null && number >= 0) {
+                                edited[doctor.id] = number;
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.t('cancel'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l.t('save'))),
+        ],
+      ),
+    );
+    if (save != true || !context.mounted) return;
+    var terms = month.terms;
+    for (final entry in edited.entries) {
+      terms = terms.withNumber(entry.key, entry.value);
+    }
+    await store.saveMonthForActive(month.copyWith(terms: terms));
+    await store.generateMonth(year: schedule.year, month: schedule.month);
+  }
+
   /// Whether this month has been built at all: a built month holds days. A
   /// department with no posts still builds a month - an empty one - so the
   /// requirement is not part of the test, and a draft that was never built
@@ -945,6 +1020,18 @@ class _MonthHeader extends StatelessWidget {
                   const Spacer(),
                   Text('rev ${schedule.revision}',
                       style: Theme.of(context).textTheme.bodySmall),
+                  // Rule 18 from the screen: a number set here belongs to this
+                  // month and to no other. The department's row is left as it
+                  // is, so the next month keeps its own default.
+                  if (!approved) ...[
+                    const SizedBox(width: 4),
+                    IconButton(
+                      key: const Key('month-numbers'),
+                      tooltip: l.t('monthNumbers'),
+                      icon: const Icon(Icons.tune, size: 18),
+                      onPressed: () => _editNumbers(context),
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 8),
