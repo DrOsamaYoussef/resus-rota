@@ -166,6 +166,18 @@ class CodeMapper {
     for (final entry in table.bodyTextCounts.entries) {
       final text = entry.key;
       final key = text.trim().toLowerCase();
+      // A cell that carries two codes is not one shift. "A/B" read as A drops
+      // the B without saying so, and the month then shows a post covered by a
+      // doctor the sheet never gave it to. A compound cell stays undecided -
+      // the import stops on it until a person says which code it is.
+      if (isCompound(text)) {
+        out.add(CodeDecision(
+          text: text,
+          cells: entry.value,
+          reasonKey: 'codeAmbiguous',
+        ));
+        continue;
+      }
       final known = byCode[key];
       if (known != null) {
         out.add(CodeDecision(
@@ -198,6 +210,18 @@ class CodeMapper {
     }
     return CodeMap(out);
   }
+
+  /// True when a cell carries more than one token, which no single shift code
+  /// can describe: "A/B", "A B", "A+B". A legend token is one token, and a
+  /// department code is one token, so nothing legitimate is caught here.
+  static bool isCompound(String text) =>
+      _tokensOf(text).length > 1;
+
+  static List<String> _tokensOf(String text) => text
+      .split(RegExp(r'[^A-Za-z0-9\u0600-\u06FF*]+'))
+      .map((token) => token.trim().toLowerCase())
+      .where((token) => token.isNotEmpty)
+      .toList();
 
   /// The sheet's own legend: the tokens it defines, and what it says each one
   /// means. Read from outside the table body only, so a code in a cell is never
