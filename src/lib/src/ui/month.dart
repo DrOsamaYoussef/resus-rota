@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:printing/printing.dart';
 
 import '../export/exporter.dart';
 import '../export/native_print.dart';
@@ -11,7 +14,9 @@ import '../model/review.dart';
 import '../store/roster_store.dart';
 import 'week_grid.dart';
 import '../store/store.dart';
+import '../export/sheet_pdf.dart';
 import '../validation/validator.dart';
+import 'month_sheet.dart';
 import 'month_table.dart';
 import 'widgets.dart';
 
@@ -115,6 +120,11 @@ class MonthPage extends StatefulWidget {
 class _MonthPageState extends State<MonthPage> {
   bool asList = false;
 
+  /// True while the sheet is staged for a capture: the page draws it off the
+  /// left edge, one frame is built, and the pixels are taken.
+  bool _capturing = false;
+  final GlobalKey _sheetKey = GlobalKey();
+
   MonthSchedule get schedule => widget.schedule;
 
   /// Rule 50: say how many pages before anything prints.
@@ -141,7 +151,74 @@ class _MonthPageState extends State<MonthPage> {
       ),
     );
     if (proceed == true && context.mounted) {
-      await _export(context, store, false);
+      await _printSheet(context, store, l, month);
+    }
+  }
+
+  /// The sheet's pixels, taken from a boundary the page itself built: one
+  /// frame to build it, one to paint it, then the image. No overlay, so a test
+  /// can drive the same two frames.
+  Future<Uint8List> _captureSheet(
+      AppStore store, MonthSchedule month, L10n l) async {
+    setState(() => _capturing = true);
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      await WidgetsBinding.instance.endOfFrame;
+      return await captureBoundary(_sheetKey);
+    } finally {
+      if (mounted) setState(() => _capturing = false);
+    }
+  }
+
+  /// The sheet as a picture, saved where the department can send it on.
+  ///
+  /// A phone that receives a PDF on WhatsApp may not open it; a picture is
+  /// opened by everything, and it is the one export that covers "an image" and
+  /// "a file that downloads" at once.
+  Future<void> _exportPng(BuildContext context, AppStore store, L10n l,
+      MonthSchedule month) async {
+    final config = store.config;
+    if (config == null) return;
+    try {
+      final bytes = await _captureSheet(store, month, l);
+      final stem = Exporter.fileStem(config, month);
+      final path = await deliverBytes('$stem.png', bytes);
+      await store.markExportedActive(month);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(path == null
+              ? l.t('sentToPrinter')
+              : '${l.t('downloaded')}: $path')));
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${l.t('exportFailed')}: $error')));
+    }
+  }
+
+  /// The same drawing, on paper: the sheet is captured once and the print is
+  /// that image, so the page and the screen cannot disagree.
+  Future<void> _printSheet(BuildContext context, AppStore store, L10n l,
+      MonthSchedule month) async {
+    final config = store.config;
+    if (config == null) return;
+    try {
+      final png = await _captureSheet(store, month, l);
+      final pdf = await sheetPdfFromPng(png, paperSize: config.paperSize);
+      final stem = Exporter.fileStem(config, month);
+      if (canPrintNatively) {
+        await Printing.layoutPdf(onLayout: (_) async => pdf, name: stem);
+      } else {
+        await deliverBytes('$stem.pdf', pdf, type: 'application/pdf');
+      }
+      await store.markExportedActive(month);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l.t('sentToPrinter'))));
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${l.t('exportFailed')}: $error')));
     }
   }
 
@@ -475,6 +552,8 @@ class _MonthPageState extends State<MonthPage> {
                   _export(context, store, true);
                 case 'totals':
                   _export(context, store, true, summary: true);
+                case 'png':
+                  _exportPng(context, store, l, month);
                 case 'print':
                   _print(context, store, l, month);
               }
@@ -482,11 +561,15 @@ class _MonthPageState extends State<MonthPage> {
             itemBuilder: (context) => [
               PopupMenuItem(value: 'csv', child: Text(l.t('exportCsv'))),
               PopupMenuItem(value: 'totals', child: Text(l.t('totalsCsv'))),
+              PopupMenuItem(value: 'png', child: Text(l.t('exportPng'))),
               PopupMenuItem(value: 'print', child: Text(l.t('exportHtml'))),
             ],
           ),
         ]),
-      body: ListView.separated(
+      body: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          ListView.separated(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         itemCount: asList ? dates.length + 2 : 2,
         separatorBuilder: (_, __) => const SizedBox(height: 8),
@@ -614,6 +697,9 @@ class _MonthPageState extends State<MonthPage> {
                       // Printing lives where the month is, not on a bar the
                       // reader has to guess at: the sheet, the pages and the
                       // export all come from here (rule 50).
+                      if (choice == 'png') {
+                        _exportPng(context, store, l, month);
+                      }
                       if (choice == 'print') _print(context, store, l, month);
                     },
                     itemBuilder: (context) => [
@@ -627,6 +713,8 @@ class _MonthPageState extends State<MonthPage> {
                         PopupMenuItem(
                             value: 'import',
                             child: Text(l.t('importRoster'))),
+                      PopupMenuItem(
+                          value: 'png', child: Text(l.t('exportPng'))),
                       PopupMenuItem(
                           value: 'print', child: Text(l.t('exportHtml'))),
                     ],
@@ -695,6 +783,16 @@ class _MonthPageState extends State<MonthPage> {
                         index: i),
           );
         },
+          ),
+          if (_capturing && store.config != null)
+            SheetStage(
+              boundaryKey: _sheetKey,
+              config: store.config!,
+              schedule: month,
+              labels: exportLabelsFor(l, store.config!),
+              paperSize: store.config!.paperSize,
+            ),
+        ],
       ),
     );
   }
