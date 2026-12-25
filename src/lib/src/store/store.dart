@@ -1524,3 +1524,94 @@ class MonthGeneration {
 
   bool get ok => schedule != null;
 }
+
+/// The manual full-device restore. Unlike the older reset-file reader, all
+/// records have already been decoded and checked before this is called.
+extension DeviceBackupStore on AppStore {
+  Future<void> applyDeviceBackup(
+    BackupPreview data, {
+    required Map<String, List<Map<String, dynamic>>> settingsHistory,
+    required String? activeId,
+    required String languageCode,
+    required String themeId,
+  }) async {
+    if (data.problems.isNotEmpty) {
+      throw StateError('cannot apply an invalid backup');
+    }
+    // Do all conversions before storage or the live store is touched. The
+    // older preview type exposes dynamic requests, which can throw on cast.
+    final departments = List<DepartmentConfig>.of(data.departments);
+    final months = Map<String, MonthSchedule>.of(data.months);
+    final ledgers = Map<String, YearLedger>.of(data.ledgers);
+    final requests = List<RosterRequest>.of(data.requests.cast<RosterRequest>());
+    final next = <String, String?>{
+      AppStore._kDepartments: jsonEncode(departments.map((d) => d.toJson()).toList()),
+      AppStore._kMonths: jsonEncode(months.map((k, v) => MapEntry(k, v.toJson()))),
+      AppStore._kLedgers: jsonEncode(ledgers.map((k, v) => MapEntry(k, v.toJson()))),
+      AppStore._kSettingsHistory: jsonEncode(settingsHistory),
+      AppStore._kRequests: jsonEncode(requests.map((r) => r.toJson()).toList()),
+      AppStore._kActive: activeId,
+      AppStore._kLocale: languageCode,
+      AppStore._kTheme: themeId,
+      // Otherwise an empty full backup would still resurrect a legacy config.
+      AppStore._kLegacyConfig: null,
+    };
+    final prefs = await SharedPreferences.getInstance();
+    final held = {for (final key in next.keys) key: prefs.getString(key)};
+    final touched = <String>[];
+    try {
+      for (final entry in next.entries) {
+        if (held[entry.key] == entry.value) continue;
+        // The plugin may change its cache before its platform write fails.
+        touched.add(entry.key);
+        if (!await _setBackupPreference(prefs, entry.key, entry.value)) {
+          throw StateError('backup write refused');
+        }
+      }
+    } on Object {
+      var rollbackFailed = false;
+      for (final key in touched.reversed) {
+        try {
+          if (!await _setBackupPreference(prefs, key, held[key])) {
+            rollbackFailed = true;
+          }
+        } on Object {
+          rollbackFailed = true;
+        }
+      }
+      if (rollbackFailed) throw const DeviceBackupRollbackFailed();
+      rethrow;
+    }
+
+    _departments
+      ..clear()
+      ..addAll(departments);
+    _months
+      ..clear()
+      ..addAll(months);
+    _ledgers
+      ..clear()
+      ..addAll(ledgers);
+    _settingsHistory
+      ..clear()
+      ..addAll(settingsHistory);
+    _requests
+      ..clear()
+      ..addAll(requests);
+    _activeId = activeId;
+    this.languageCode = languageCode;
+    this.themeId = themeId;
+    // ChangeNotifier.notifyListeners is protected outside AppStore's body.
+    // The public method clears the preview and sends the single notification.
+    clearPreview();
+  }
+}
+
+Future<bool> _setBackupPreference(SharedPreferences prefs, String key, String? value) =>
+    value == null ? prefs.remove(key) : prefs.setString(key, value);
+
+/// The active session still holds its original state, but the platform also
+/// rejected at least one attempt to restore the previously persisted values.
+class DeviceBackupRollbackFailed implements Exception {
+  const DeviceBackupRollbackFailed();
+}

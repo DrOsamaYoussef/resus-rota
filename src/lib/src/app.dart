@@ -4,8 +4,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/l10n.dart';
 import 'store/store.dart';
 import 'theme/theme.dart';
+import 'ui/backup_restore.dart';
 import 'ui/doctor.dart';
 import 'ui/doctor_entry.dart';
+import 'ui/first_run_choices.dart';
 import 'ui/setup.dart';
 import 'ui/shell.dart';
 import 'ui/splash.dart';
@@ -80,11 +82,25 @@ class _FirstRunGate extends StatefulWidget {
 
 class _FirstRunGateState extends State<_FirstRunGate> {
   bool? _needsWizard;
+  bool _startFromScratch = false;
 
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
     final needs = _needsWizard ??= store.config == null;
+    if (needs && !_startFromScratch) {
+      return FirstRunChoices(
+        onStart: () => setState(() => _startFromScratch = true),
+        onRestore: () async {
+          await Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const BackupRestorePage(),
+          ));
+          if (mounted && store.config != null) {
+            setState(() => _needsWizard = false);
+          }
+        },
+      );
+    }
     if (needs) {
       return GuidedSetupPage(
         onDone: () => setState(() => _needsWizard = false),

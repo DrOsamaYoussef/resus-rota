@@ -4,6 +4,7 @@ import '../build_stamp.dart';
 import '../l10n/l10n.dart';
 import '../store/store.dart';
 import '../theme/theme.dart';
+import 'backup_restore.dart';
 import 'setup.dart';
 import 'widgets.dart';
 
@@ -59,6 +60,14 @@ class SettingsPage extends StatelessWidget {
           subtitle: l.t('settingsHint'),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => const AppSettingsPage(),
+          )),
+        ),
+        const SizedBox(height: 12),
+        _SettingsDoor(
+          icon: Icons.settings_backup_restore_outlined,
+          title: BackupRestorePage.title(context),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const BackupRestorePage(),
           )),
         ),
       ],
