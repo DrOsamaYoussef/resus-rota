@@ -561,6 +561,48 @@ class AppStore extends ChangeNotifier implements RosterStore {
     return request;
   }
 
+  /// The colleague answers the swap, before the head is asked. Until it is in,
+  /// the head has nothing to decide: the two doctors settle it between
+  /// themselves, and the head reads both answers before his own.
+  Future<RosterRequest?> answerSwap(String id,
+      {required bool accepted, required String reason}) async {
+    final index = _requests.indexWhere((r) => r.id == id);
+    if (index < 0) return null;
+    final request = _requests[index];
+    if (!request.needsColleague) return request;
+    final at = DateTime.now().toIso8601String();
+    _requests[index] = accepted
+        ? request.copyWith(state: RequestState.awaitingHead, colleagueAt: at)
+        : request.copyWith(
+            state: RequestState.refusedByColleague,
+            colleagueAt: at,
+            decisionNote: reason.isEmpty ? null : reason);
+    notifyListeners();
+    await _persist();
+    return _requests[index];
+  }
+
+  /// The head's third answer, and not a refusal: the request stays open, the
+  /// next move is the doctor's, and the note says what to change. The doctor's
+  /// own words stay where he wrote them, in [RosterRequest.reason]; the head's
+  /// note is kept beside them, so a request that comes back still shows what he
+  /// asked for.
+  Future<RosterRequest?> returnRequest(String id, {required String note}) async {
+    final index = _requests.indexWhere((r) => r.id == id);
+    if (index < 0) return null;
+    final request = _requests[index];
+    if (!request.canHeadDecide) return request;
+    _requests[index] = request.copyWith(
+      state: RequestState.returnedForAmendment,
+      headAt: DateTime.now().toIso8601String(),
+      headId: config?.headSignature ?? '',
+      decisionNote: note.isEmpty ? null : note,
+    );
+    notifyListeners();
+    await _persist();
+    return _requests[index];
+  }
+
   /// Applies an accepted swap to the month, through the validator. Returns null
   /// when it was applied, or the rule numbers that refuse it.
   Future<List<String>?> _applySwap(RosterRequest request) async {
