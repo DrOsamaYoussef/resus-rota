@@ -16,9 +16,16 @@ self.onmessage = async (event) => {
   if (message.type !== 'solve') return;
   const startedAt = Date.now();
   try {
+    // The model reads options.carriedNights (rota_model.js) and this call never
+    // handed it over, so every device solve silently dropped the nights a
+    // doctor carried from the previous month: d1 read as zero inside the month
+    // while three were carried, against 8 for his colleagues. Passing it is the
+    // whole fix for the fairness total; the boundary rest rule needs the last
+    // shift's date, which is a separate change.
     const result = await solveRequest(message.payload, lib, {
       maxTimeSeconds: Number(message.maxTimeSeconds ?? 180),
       onProgress: (p) => self.postMessage({ type: 'progress', ...p }),
+      carriedNights: (message.payload && message.payload.carriedNights) || {},
     });
     result.elapsedMs = Date.now() - startedAt;
     result.solvedOn = 'device';
