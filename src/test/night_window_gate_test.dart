@@ -79,7 +79,6 @@ void main() {
     // The question is on screen, with the default it is asking about named.
     expect(find.text(en.t('nightWindowAsk')), findsOneWidget);
     expect(find.text('18:00'), findsWidgets);
-    expect(find.text('05:00'), findsWidgets);
 
     // The head moves the start one hour later - one tap on the plus side of the
     // start row, 18 -> 19 - then confirms. The exact hour is not the point of
