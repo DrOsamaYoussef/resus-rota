@@ -12,7 +12,6 @@ import '../store/roster_store.dart';
 import 'week_grid.dart';
 import '../store/store.dart';
 import '../validation/validator.dart';
-import 'analysis_table.dart';
 import 'month_table.dart';
 import 'widgets.dart';
 
@@ -532,7 +531,7 @@ class _MonthPageState extends State<MonthPage> {
     final go = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l.t('sendToDoctors')),
+        title: Text(l.t('approve')),
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -1153,50 +1152,6 @@ class _MonthHeader extends StatelessWidget {
                 // head reads the month on the card and asks for the numbers
                 // when he wants them. The counts come from the month's own
                 // days, never from the year's ledger.
-                const SizedBox(height: 2),
-                InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => showDialog<void>(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      title: Text(l.t('analysisTable')),
-                      // v1.12 (main, 22 Dec 22:16): 520 WAS A HARD WIDTH INSIDE A
-                      // DIALOG ON A PAGE THAT CAN BE 344 dp WIDE. Folded, the table
-                      // was 176 dp wider than the page and it is the first thing
-                      // that breaks visibly. It now takes the page's width less the
-                      // dialog's own insets, and only reaches 520 when there is room
-                      // for it - so folded it reflows, unfolded it reads as designed.
-                      content: SizedBox(
-                        width: (MediaQuery.sizeOf(context).width - 96)
-                            .clamp(240.0, 520.0),
-                        child: SingleChildScrollView(
-                          child: AnalysisTable(
-                            config: config,
-                            schedule: schedule,
-                          ),
-                        ),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: Text(l.t('done')),
-                        ),
-                      ],
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(l.t('analysisTable'),
-                              style: Theme.of(context).textTheme.bodySmall),
-                        ),
-                        Icon(Icons.expand_more, size: 18, color: p.muted),
-                      ],
-                    ),
-                  ),
-                ),
               ],
               if (schedule.overrides.isNotEmpty) ...[
                 const SizedBox(height: 6),

@@ -585,35 +585,17 @@ class _MonthTableState extends State<MonthTable> {
           border: Border(
               bottom: BorderSide(color: p.border.withValues(alpha: 0.6)),
               left: BorderSide(color: p.border))),
-      // v1.12 (main, 22 Dec 21:41): two numbers and a signed difference, and the
-      // difference is the ONLY thing that carries red. Red then means one thing
-      // everywhere on the screen - off your number - and the sign says which way,
-      // so over and under never paint the same and a colour-blind reader still
-      // gets the direction. On target reads plain: 15 / 15 · 0.
+      // The design draws one thing in this cell: the doctor's count against his
+      // number, and red only when he is off it. The signed difference went out -
+      // "0 / 28 -28" is three numbers with no word saying what they mean, and the
+      // screen is not a place for a reader to decode arithmetic.
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text('$worked',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontSize: 11.5, fontWeight: FontWeight.w700, color: p.text)),
-          Text(' / ',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 10.5, color: p.muted)),
-          Text('$number',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontSize: 11.5, fontWeight: FontWeight.w700, color: p.text)),
-          Text(' · ',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 10.5, color: p.muted)),
-          Text(off ? (worked > number ? '+${worked - number}' : '${worked - number}') : '0',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: off ? p.warning : p.text)),
-        ],
-      ),
+        child: Text('$worked/$number',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: off ? p.warning : p.text)),
       ),
     );
   }
@@ -717,9 +699,10 @@ class MonthSummaryCard extends StatelessWidget {
       for (final code in core.codes)
         if (core.daysShortOf(code) > 0) '$code ${core.daysShortOf(code)}'
     ].join(', ');
-    final rule = l
-        .t('rotaCoreRule')
-        .replaceAll('{codes}', core.codes.join(' · '));
+    // The card speaks the head's language: the cover he set, per day - not the
+    // code list the engine counted against.
+    final coverPerDay = (core.needed / (schedule.orderedDates.isEmpty ? 1 : schedule.orderedDates.length)).round();
+    final rule = l.t('rotaCoreRule').replaceAll('{n}', '$coverPerDay');
     final filledLine = l
         .t('rotaCoreFilledLine')
         .replaceAll('{filled}', '${core.filled}')
@@ -798,7 +781,7 @@ class MonthSummaryCard extends StatelessWidget {
       children: [
         Text(number,
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontSize: 28, fontWeight: FontWeight.w700, color: colour)),
+                fontSize: 40, fontWeight: FontWeight.w700, color: colour)),
         const SizedBox(width: 10),
         Expanded(
           child: Text(label,
