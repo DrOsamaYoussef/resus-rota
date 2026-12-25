@@ -78,8 +78,18 @@ class MonthPage extends StatefulWidget {
   /// places ends up different in each), so the tab hosts this body rather than
   /// keeping a summary card of its own beside it.
   final bool embedded;
+
+  /// The two doors that are not approval: building the month again, and taking
+  /// an old roster in. The shell owns both (the store and the engine are its),
+  /// so the screen only offers them; when it is drawn inside the tab they sit
+  /// behind the chevron beside Approve, and when it is a page of its own they
+  /// are absent rather than dead.
+  final Future<void> Function()? onGenerate;
+  final VoidCallback? onImport;
+  final bool generating;
   const MonthPage({super.key, required this.schedule, this.isPreview = false,
-      this.focusDoctorId, this.focusDay, this.embedded = false});
+      this.focusDoctorId, this.focusDay, this.embedded = false,
+      this.onGenerate, this.onImport, this.generating = false});
 
   @override
   State<MonthPage> createState() => _MonthPageState();
@@ -238,10 +248,11 @@ class _MonthPageState extends State<MonthPage> {
         shrinkWrap: widget.embedded,
         physics: widget.embedded ? const NeverScrollableScrollPhysics() : null,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-        itemCount: asList ? dates.length + 2 : 2,
+        itemCount: (asList ? dates.length + 2 : 2) + (widget.embedded ? 1 : 0),
         separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
-          if (!asList && index == 1) {
+          final off = widget.embedded ? 1 : 0;
+          if (!asList && index - off == 1) {
             // The month's own table, and under it the month's own numbers.
             // Rota's Grid draws this same widget, so the two cannot disagree
             // about a row height, a column or the CORE row.
@@ -280,7 +291,63 @@ class _MonthPageState extends State<MonthPage> {
               ],
             );
           }
-          if (index == 0) {
+          if (index == 0 && widget.embedded) {
+            // Approve is the screen's one action and it sits where the design
+            // puts it: at the top, full width, with the month's other doors
+            // behind the chevron beside it.
+            final approved = month.state == MonthState.approved;
+            return Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 6),
+              child: Row(children: [
+                Expanded(
+                  child: FilledButton(
+                    key: const Key('approve-month'),
+                    onPressed: approved
+                        ? null
+                        : () => _approve(context, store, l, month),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: paletteOf(context).primary,
+                      minimumSize: const Size.fromHeight(56),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: Text(l.t('approve'),
+                        style: const TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                      border: Border.all(color: paletteOf(context).border),
+                      borderRadius: BorderRadius.circular(8)),
+                  child: PopupMenuButton<String>(
+                    key: const Key('month-menu'),
+                    icon: const Icon(Icons.keyboard_arrow_down),
+                    onSelected: (choice) {
+                      if (choice == 'regenerate') widget.onGenerate?.call();
+                      if (choice == 'import') widget.onImport?.call();
+                    },
+                    itemBuilder: (context) => [
+                      if (widget.onGenerate != null)
+                        PopupMenuItem(
+                            value: 'regenerate',
+                            child: Text(widget.generating
+                                ? l.t('generating')
+                                : l.t('regenerate'))),
+                      if (widget.onImport != null)
+                        PopupMenuItem(
+                            value: 'import',
+                            child: Text(l.t('importRoster'))),
+                    ],
+                  ),
+                ),
+              ]),
+            );
+          }
+          if (index - off == 0) {
             return _MonthHeader(
               schedule: month,
               config: config,
@@ -288,7 +355,7 @@ class _MonthPageState extends State<MonthPage> {
               onApproveAnyway: () => _approve(context, store, l, month),
             );
           }
-          if (asList && index == dates.length + 1) {
+          if (asList && index - off == dates.length + 1) {
             return _MonthActions(
               schedule: month,
               config: config,
@@ -300,7 +367,7 @@ class _MonthPageState extends State<MonthPage> {
               onRevert: () => store.revertActive(month),
             );
           }
-          final key = dates[index - 1];
+          final key = dates[index - off - 1];
           final date = parseDateKey(key);
           final slots = schedule.days[key]!;
           final weekend = config?.weekendDays.contains(date.weekday) ?? false;
