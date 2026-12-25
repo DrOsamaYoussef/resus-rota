@@ -1025,15 +1025,6 @@ class _NightWindowCard extends StatelessWidget {
                   rules: rules.copyWith(
                       nightStartMin: v * 60, nightWindowSet: true))),
             ),
-            _NumberRule(
-              label: l.t('nightEndsAt'),
-              value: rules.nightEndMin ~/ 60,
-              min: 0,
-              max: 23,
-              onChanged: (v) => onChanged(config.copyWith(
-                  rules: rules.copyWith(
-                      nightEndMin: v * 60, nightWindowSet: true))),
-            ),
           ],
         ),
       ),
@@ -1299,46 +1290,6 @@ class _RulesTab extends StatelessWidget {
         _NightWindowCard(config: config, onChanged: onChanged),
         _SurplusOrderCard(config: config, onChanged: onChanged),
         _WeekStartCard(config: config, onChanged: onChanged),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l.t('nightWindow'),
-                      style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 4),
-                  Text('${hhmm(rules.nightStartMin)} - ${hhmm(rules.nightEndMin)}',
-                      style: Theme.of(context).textTheme.bodyMedium),
-                  const SizedBox(height: 6),
-                  // Two steppers do not fit one phone row: they overflowed by
-                  // 78 px on a 430-wide screen. A Wrap drops the second to its
-                  // own line instead of drawing stripes over the panel.
-                  Wrap(
-                    spacing: 16,
-                    runSpacing: 8,
-                    children: [
-                      _HourStepper(
-                        label: l.t('start'),
-                        minutes: rules.nightStartMin,
-                        onChanged: (m) => onChanged(config.copyWith(
-                            rules: rules.copyWith(nightStartMin: m))),
-                      ),
-                      _HourStepper(
-                        label: l.t('end'),
-                        minutes: rules.nightEndMin,
-                        onChanged: (m) => onChanged(config.copyWith(
-                            rules: rules.copyWith(nightEndMin: m))),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
         _NumberRule(
           label: l.t('blockTarget'),
           value: rules.blockTarget,

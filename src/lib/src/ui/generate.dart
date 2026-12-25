@@ -108,12 +108,14 @@ Future<void> buildMonth(
   }
 }
 
-/// True when this department has never confirmed its night window, so the next
+/// True when this department has never confirmed its night start, so the next
 /// build has to ask before it runs.
 bool needsNightWindowConfirmation(DepartmentConfig config) =>
     !config.rules.nightWindowSet;
 
-/// The one-time night window confirmation, shown before the first build.
+/// The one-time night-start confirmation, shown before the first build. R-44
+/// and G-25 leave one number to confirm: the time night begins. There is no end
+/// to ask for, so the dialog asks nothing else.
 ///
 /// It is not a warning in a tab the head may never open: the failure it guards
 /// against is a fairness count on a window nobody chose, and that looks right on
@@ -126,7 +128,6 @@ Future<DepartmentConfig?> confirmNightWindowOnce(
     BuildContext context, AppStore store, DepartmentConfig config) async {
   final l = L10n.of(context);
   var startHour = config.rules.nightStartMin ~/ 60;
-  var endHour = config.rules.nightEndMin ~/ 60;
 
   String hh(int h) => '${h.toString().padLeft(2, '0')}:00';
 
@@ -158,22 +159,6 @@ Future<DepartmentConfig?> confirmNightWindowOnce(
                 ),
               ],
             ),
-            Row(
-              children: [
-                Expanded(child: Text(l.t('nightEndsAt'))),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.remove_circle_outline, size: 20),
-                  onPressed: () => setLocal(() => endHour = (endHour + 23) % 24),
-                ),
-                Text(hh(endHour)),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.add_circle_outline, size: 20),
-                  onPressed: () => setLocal(() => endHour = (endHour + 1) % 24),
-                ),
-              ],
-            ),
           ],
         ),
         actions: [
@@ -194,7 +179,6 @@ Future<DepartmentConfig?> confirmNightWindowOnce(
   final next = config.copyWith(
     rules: config.rules.copyWith(
       nightStartMin: startHour * 60,
-      nightEndMin: endHour * 60,
       nightWindowSet: true,
     ),
   );
