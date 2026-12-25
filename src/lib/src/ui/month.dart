@@ -248,11 +248,13 @@ class _MonthPageState extends State<MonthPage> {
         shrinkWrap: widget.embedded,
         physics: widget.embedded ? const NeverScrollableScrollPhysics() : null,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-        itemCount: (asList ? dates.length + 2 : 2) + (widget.embedded ? 1 : 0),
+        itemCount: asList ? dates.length + 2 : 2,
         separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
-          final off = widget.embedded ? 1 : 0;
-          if (!asList && index - off == 1) {
+          // The approve row REPLACES the header row when the screen is
+          // embedded - it does not add a row - so every index below means the
+          // same thing in both layouts and no offset arithmetic is needed.
+          if (!asList && index == 1) {
             // The month's own table, and under it the month's own numbers.
             // Rota's Grid draws this same widget, so the two cannot disagree
             // about a row height, a column or the CORE row.
@@ -351,7 +353,7 @@ class _MonthPageState extends State<MonthPage> {
               ]),
             );
           }
-          if (!widget.embedded && index - off == 0) {
+          if (!widget.embedded && index == 0) {
             return _MonthHeader(
               schedule: month,
               config: config,
@@ -359,7 +361,7 @@ class _MonthPageState extends State<MonthPage> {
               onApproveAnyway: () => _approve(context, store, l, month),
             );
           }
-          if (asList && index - off == dates.length + 1) {
+          if (asList && index == dates.length + 1) {
             if (!widget.embedded)
               return _MonthActions(
                 schedule: month,
@@ -372,7 +374,7 @@ class _MonthPageState extends State<MonthPage> {
                 onRevert: () => store.revertActive(month),
               );
           }
-          final key = dates[index - off - 1];
+          final key = dates[index - 1];
           final date = parseDateKey(key);
           final slots = schedule.days[key]!;
           final weekend = config?.weekendDays.contains(date.weekday) ?? false;

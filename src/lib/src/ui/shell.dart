@@ -215,13 +215,13 @@ class _HomeShellState extends State<HomeShell> {
           // icon that opens nothing is the fault he named on the month.
           IconButton(
             tooltip: BackupRestorePage.title(context),
-            icon: const Icon(Icons.save_alt),
+            icon: const Icon(Icons.settings_backup_restore),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const BackupRestorePage())),
           ),
           IconButton(
             tooltip: l.t('export'),
-            icon: const Icon(Icons.file_download_outlined),
+            icon: const Icon(Icons.ios_share),
             onPressed: () => setState(() => _tab = 4),
           ),
           // One action in the header, and it is the gear. Requests are a card
