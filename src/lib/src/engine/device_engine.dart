@@ -34,6 +34,7 @@ Map<String, dynamic> deviceSolveRequest(
   int year,
   int month, {
   MonthSchedule? existing,
+  MonthSchedule? previousMonth,
   DateTime? frozenUntil,
   YearLedger? ledger,
 }) {
@@ -99,6 +100,12 @@ Map<String, dynamic> deviceSolveRequest(
         for (final doctor in config.doctors)
           doctor.id: ledger.of(doctor.id).nights,
       },
+    // Rule 16 and rule 41: the last shift each doctor worked before this month.
+    // The count above says how many nights he carries; it cannot say he worked
+    // the last night of the previous month, and that is what a rest check
+    // across the edge needs. The phone and the server are handed the same
+    // object, built by the same function, so they cannot disagree about it.
+    'lastShift': lastShiftPayload(config, previousMonth),
   };
 }
 
