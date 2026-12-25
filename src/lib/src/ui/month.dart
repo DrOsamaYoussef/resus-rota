@@ -245,8 +245,6 @@ class _MonthPageState extends State<MonthPage> {
           ),
         ]),
       body: ListView.separated(
-        shrinkWrap: widget.embedded,
-        physics: widget.embedded ? const NeverScrollableScrollPhysics() : null,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         itemCount: asList ? dates.length + 2 : 2,
         separatorBuilder: (_, __) => const SizedBox(height: 8),
