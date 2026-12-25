@@ -1086,7 +1086,7 @@ class _MonthHeader extends StatelessWidget {
                 if (!_built(schedule))
                   Text(l.t('monthNotBuilt'),
                       style: Theme.of(context).textTheme.bodySmall)
-                else
+                else ...[
                   PlanLine(
                     report: schedule.report,
                     breaches: BreachReport.of(config!, schedule),
@@ -1094,6 +1094,26 @@ class _MonthHeader extends StatelessWidget {
                     schedule: schedule,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
+                  // Rule 32: when the doctors' numbers add up to more than the
+                  // cover, the month's size is the numbers and the difference
+                  // is the surplus. The card said "156 of 156" and read as if
+                  // the department needed 156 posts; this line says what the
+                  // department actually needs and how much of the month is
+                  // surplus, so the two numbers cannot be read for each other.
+                  if (schedule.report.surplusPlaced > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        l
+                            .t('surplusLine')
+                            .replaceAll('{posts}',
+                                '${schedule.report.baseRequirement}')
+                            .replaceAll('{surplus}',
+                                '${schedule.report.surplusPlaced}'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                ],
                 // Rule 51: what the engine reported, in the reader's language.
                 // The generator has always emitted these facts and the widget
                 // to write them has always existed; no screen mounted it, so a
@@ -1220,7 +1240,15 @@ class _MonthHeader extends StatelessWidget {
                         ?.copyWith(color: p.warning)),
               ] else ...[
                 const SizedBox(height: 6),
-                Text('${l.t('builtByEngine')} · ${schedule.solverVersion}',
+                // A month that came from a sheet is named in the reader's
+                // language. The record still carries the engine's own string -
+                // imported-sheet-1 - because that is what the month was built
+                // with; what a head reads is "Imported from a sheet", not a
+                // version tag he has to decode.
+                Text(
+                    schedule.solverVersion.startsWith('imported')
+                        ? l.t('importedMonth')
+                        : '${l.t('builtByEngine')} · ${schedule.solverVersion}',
                     style: Theme.of(context).textTheme.bodySmall),
               ],
               // Rules 8 and 66, on the month itself: which settings version it
