@@ -213,6 +213,7 @@ class Validator {
     73: 'Annual leave: the request, the decision, and the automatic entry',
     74: 'عند نقص الطاقة عن الغطاء، يُعالج النقص بسلّم مرتّب، ولا يُخفَّض المطلوب ولا تُكسر قواعد الأمان',
     75: "On an approved month the department's primary account alone edits; anyone else sends a request",
+    76: "One account carries more than one department, and each department has its own staff",
   };
 
   /// The one door to the title table. Rule 74 shipped while the table stopped

@@ -1,0 +1,303 @@
+1. Any department, any codes, any numbers
+Everything a department has - its codes, its cover, its limits, its doctors - is data. The app is one builder, not a product for one hospital, and nothing about a department is written into the code. Source: committee, 18-19 Dec.
+2. Nothing of a department is inherited by a new user
+A new user is asked for his own cover and his own values, and no month is built until he answers; a department's values appear to someone else only as a written example. Source: his words, 18 Dec 23:56. What the rule adds - that no month is built until he answers - is the committee's, approved by him 19 Dec 2026 04:42.
+لا قيمة مخفيّة في الكود. ولكل رقم قيمة ظاهرة في اللوحة معلَّمة أنها افتراضية، يعدّلها المستخدم متى شاء. ولا يُبنى شهر لقسم جديد حتى يمرّ المستخدم على كل رقم ويثبته، ولو أبقى على الافتراضي. Source: committee, 19 Dec 2026, approved by him 19 Dec 2026 04:42
+3. The code carries no department
+A saved department stays data; what comes out of the code is any dependence on it, and every comment that named one department's months is replaced by the measure it stands for. Source: his words, 19 Dec 00:00. The clause about the comments is the committee's reading of the same sentence.
+4. Every number that decides where a shift lands lives in the panel
+Every number that decides where a shift lands lives in the panel, and each is shown as a default so it can be changed before a month is built. Source: his words, 18 Dec 22:18; that each number is shown as a default, and the pass over every value before a month is built, are the committee's, approved by him 19 Dec 2026 04:42 (rule 2).
+5. A saved config carries the settings and the operating rules
+The config file holds the department's codes, cover, limits, doctors and the steps of the build, so a saved config restores the system on another device without retyping anything. Source: his words, 17 Dec 00:39 and 01:18. The list of what the file holds, and restoring on another device, are the committee's reading of those sentences.
+6. No future month is computed in advance
+The app does not work out a month that is not being built; every rule is edited from the panel when the month is built, with its own settings. Source: his words, 18 Dec 21:50. That no future month is computed is the committee's reading of that sentence.
+The steps of the build can be reordered and switched off, and the fairness history can be reset; both are the department's settings, made in the panel and never in the code. Source: committee, 19 Dec 2026, from the build and the change set, written in at his direction
+7. A month is planned before it is distributed
+The size of the month is worked out first - capacity against requirement - and only then is the distribution run over it. Source: his words, 19 Dec 02:40.
+8. A month is judged by the settings it was built with
+A limit tightened later does not rewrite a month already built; the month keeps the settings it was built under and is checked against those. Source: committee, 19 Dec.
+9. The check reads the same numbers the plan used
+The validation pass and the plan share one set of numbers, so a month cannot pass a check that was run on different figures. Source: committee, 19 Dec.
+10. A technical boundary is not a rule
+When the calendar cannot hold the numbers, the app states the arithmetic - how many shifts it can place and how many it cannot - and does not turn that boundary into a rule or a smaller minimum. Source: committee, 19 Dec.
+11. A month is reported short, not relaxed, and the block ceilings are not what makes it short
+A month that cannot hold its numbers is reported as short; the placement rules are not relaxed to reach them. The block ceilings are not part of that hard set: they are reported, not enforced (rule 37), and a month is never made short for them. Source: committee, 19 Dec; the block ceilings placed outside the hard set at his direction, 19 Dec 2026 06:43.
+12. Fairness outranks gathering when the two collide
+Where a month cannot both gather the same family and share the load evenly, the load is shared evenly. Source: his words, 19 Dec 02:24.
+13. A generated month is a draft until it is saved or approved
+A draft does not print, does not export and does not feed the next month's carry; save keeps it editable, approve makes it official and locks it, and only the approved month prints, exports and carries. Source: his words, 19 Dec 00:04. The four behaviours that give the draft meaning are the committee's, approved by him 19 Dec 2026 03:57.
+الاعتماد قرار قابل للتراجع. الشهر المعتمد يمكن إعادته مسودة، فيعود قابلًا للتعديل ولا يطبع ولا يصدّر ولا ينقل، ويُسحب نقله إلى الشهر التالي إن كان قد نُقل. وما طُبع أو صُدِّر قبل التراجع يبقى كما هو ولا يُسحَب، ولا يحمل الورقُ علامةً ولا حاشيةً ولا لونًا ولا عددًا يدلّ على أنه من نسخة سابقة؛ فالنسخةُ وقائمةُ التجاوزات في السجل داخل التطبيق. وإعادة الاعتماد تجعله رسميًا بالنسخة الحالية.
+وإذا سُحب اعتماد شهر بُني عليه شهر تالٍ، لا يُعاد بناء التالي: يبقى كما هو، ويُنبَّه المستخدم أن أساسه تغيّر وأنه يستطيع إعادة بنائه على الأساس الجديد. Source: committee, 19 Dec 2026, approved by him 19 Dec 2026 03:57
+14. A month shows a preview before it is committed
+Generating a month puts it on screen as a preview at once, before anything is saved or exported. Source: his words, 17 Dec 01:09.
+15. The month's five inputs
+The month itself, the doctors available, the number each doctor must achieve, their leave and special requests, and the last days of the month before. Source: his words, 24 Nov 14:45. The five-input list is not in that sentence - it comes from his November rules, and the list is the committee's.
+16. The month before is read, not typed
+The days read from the previous month are a department setting (S22), five by default; they are taken automatically from that month's roster, so the rest and run limits are checked across the edge. Source: his words, 17 Dec 02:12, answering his own question of 17 Dec 01:41. That the depth is the department's follows rule 4.
+17. The number is fixed, and fairness is in the kind of shifts
+عدد الشفتات المطلوب ثابت، ولا يغيّره النقل. والعدل بين الشهور في نوع الشفتات لا في عددها: يُحسب لكل طبيب نصيبه من الليالي وعطلات الأسبوع والأعياد، ويستخدم التوزيع هذا النصيب في تحديد من يأخذها هذا الشهر. والزيادة على العدد تكون أوفر تايم، لا نتيجة توزيع ولا نقل. Source: committee, 19 Dec 2026, approved by him 19 Dec 2026 04:31
+18. A month's numbers belong to that month
+The numbers he sets are filed under the month he set them in; opening another month brings that month's own numbers. Source: his words, 18 Dec 11:31. The sentence is a question, and filing the numbers under the month is the committee's answer to it.
+19. Each shift code is a record
+A code's label, its start and end times and its properties are data that can be changed, added or renamed from the panel; nothing about a code is a constant in the code. Source: his words, 19 Dec 02:29.
+Every code carries a kind, and a code is not necessarily a clinical shift. The kinds named so far are clinical, educational (EDU), administrative (ADM) and supervision (S), and the department adds codes of any kind from the panel: none of them is written into the program. A code of any kind may carry hours or carry none, and both are legitimate; the hours are what the department's legend gives it, never a figure the program holds. The legend is part of the printed page: every code, one line each, with its hours where it has any. Source: committee, 19 Dec 2026, from his rulings of 19 Dec 2026 04:53 and 04:55, written in at his direction
+20. The cover per day
+The demanded shifts for each day are settings, not numbers written into the code, and they are covered before anything else. Shift length: the cover is counted in posts, so a department with longer shifts sets fewer posts for the same coverage. Source: his words, 18 Dec 12:21. That the cover is filled before anything else is the committee's priority, not that sentence.
+A day's cover is clinical posts. A supervision, administrative or educational shift fills a cell and counts in the month's number (rule 30), and it does not cover a day. Source: committee, 19 Dec 2026, from his ruling of 19 Dec 2026 04:57, approved by him 19 Dec 2026 04:58
+21. A day may set its own posts
+The weekday rule is the default; a day he sets overrides it for that day. Source: committee, 18 Dec.
+22. The cover of a day is his, and the program neither raises nor lowers it
+التغطية يحددها المستخدم لكل يوم. والقاعدة العامة لأيام الأسبوع تُطبَّق على اليوم الذي لم يحدده، واليوم الذي حدده يبقى كما حدده، ولا يرفعه البرنامج ولا يخفضه. والفرق بين اليوم الذي حدده وأساس يومه يظهر في الـcheck تنبيهًا لا خطأً. Source: committee, 19 Dec 2026, approved by him 19 Dec 2026 04:26
+23. The doctors and their numbers
+Each doctor is a row with his number, his allowed codes and weekdays, his leave and his start date - the start date from his question of 19 Dec 03:41 about a doctor who joins during the month; the number is the one he must achieve, not a preference. Source: committee, 19 Dec 2026. What a roster workbook prints is the row - the name, the codes worked, the leave with its type and the phone - and it carries no allowed-codes column, no weekdays column and no start date. The number is his, achieved in full by his ruling of 19 Dec 03:30; 03:41 is his question, not a ruling. That a doctor's allowed codes, weekdays and start date are properties of his row is the committee's reading, as rule 24 records.
+The number sits at two levels. The doctor's row carries his default, and it loads into every month; the month's panel overrides it for that month, and the override is filed with the month it was made in, so returning to that month shows the override and not the row's value. The number is achieved in full in the month it belongs to. Source: committee, 19 Dec 2026, from his ruling of 19 Dec 2026 03:30 and 03:33, written in at his direction 19 Dec 2026 04:48
+A doctor's row also carries his phone number and the number printed beside his name on the page, and the order of the rows is the department's. One row is one doctor everywhere on the page: the grid, the contact block and the leave list all read the same row, so a name cannot be spelled one way in the grid and another in the contacts. Source: committee, 19 Dec 2026, from a department's workbook, written in at his direction
+24. A doctor's restrictions are a record of that doctor
+Which codes he works and which weekdays he works are properties of his row, not rules of the department. Source: his words, 24 Nov 14:50. That the codes and weekdays are properties of the row rather than the department's rules is the committee's reading.
+25. Leave and holidays
+Leave is a date range per doctor, merged across the department's weekend days (S23) that follow it or precede it - a weekend day either side of the leave joins the block; official holidays are a list of dates in the panel, coloured, and counted in fairness like a weekend day. The weekend is the department's: no weekday is a weekend day by rule, and rule 64 asks for it at setup. Source: his words, 8 Dec 08:29, 19 Dec 00:02 and 19 Dec 00:03; that the holidays are counted in fairness like a weekend is the committee's.
+Every leave carries a type, and the type is one of the department's own leave types (rule 60), never a word typed into a cell. A doctor may have more than one leave in a month, and a leave may run past the month's end; a range whose end is before its start is not a leave, and the app refuses it with the reason. Source: committee, 19 Dec 2026, from a department's workbook, written in at his direction
+In the grid a leave fills the days it covers as one block with its type written in it, and it is not a shift: it adds nothing to the doctor's number, which counts shifts worked (rule 30). Source: committee, 19 Dec 2026; the merged block is his instruction of 8 Dec 08:29, and that a leave is not a shift is rule 30. A count column that counts a merged leave block as one cell is the defect this register records.
+26. The overtime card, its candidates and its refusals
+Where capacity is below the requirement the app states how many shifts are missing, takes the overtime available per doctor from the card set aside for it unless the days there are already set, and adds them; a doctor who cannot take one is refused with the reason, not silently skipped. Source: his words, 19 Dec 02:43.
+The card carries an acceptance percentage, and the app reads it when it fills a gap; the percentage is the department's setting, and what it is a percentage of is not stated here and is not established. Source: committee, 19 Dec 2026, from the build and the change set, written in at his direction
+27. The lock freezes the days that have passed
+The future is edited normally, and the distribution takes the past into account; a day already worked does not move. Source: his words, 18 Dec 12:49.
+28. A code's length is its own, and every number counted in shifts follows from it
+A code's length is whatever its own start and end give, and it is data like every other part of a code: nothing fixes it, and two codes need not be the same length. Everything counted in shifts follows from it - the cover per day, the number each doctor must achieve, the extras a day may take and the surplus are counts of shifts, so each follows from the coverage the department needs and never from a fixed length. Every rule that counts in shifts is written to hold at whatever length a code carries, and where a number has to move with it the rule says so. Source: his words, 19 Dec 03:06, corrected 19 Dec 03:10.
+A code with no hours has no length, and the rules that count shifts still count it: it fills a cell and it enters the number. What it does not give is hours, because there are none to give. Source: committee, 19 Dec 2026, from the shape he set at 04:53 to 04:58, written in at his direction
+29. A doctor's month has a floor in hours, and it is a check on the number
+الحد الأدنى للساعات فحص لا مصدر. يُحوَّل عدد كل طبيب إلى ساعات بطول كل شفت كما هو في أكواده، ويُقارن بالحد الأدنى في اللوحة، ويظهر الفرق في الـcheck تنبيهًا لو نزل تحته. Source: committee, 19 Dec 2026, approved by him 19 Dec 2026 04:38
+A code with no hours adds nothing to the hours: the conversion multiplies each count by the length of the code it was worked in, and a code with no length multiplies by nothing. A supervision code with no hours is that case. Source: committee, 19 Dec 2026, from the shape he set at 04:53 to 04:58, written in at his direction
+30. Capacity is the sum of the numbers each doctor must achieve
+C = Σ n(d) over every doctor in the month, where n(d) is the number typed for him on the shifts-this-month page - the number he must achieve, not a separate maximum. Shift length: n(d) is a count of shifts, so a longer shift gives a smaller number for the same coverage; the app never derives it from a fixed shift length. Source: his words, 19 Dec 02:50.
+The number is a count of shifts worked, and every shift in the grid counts whatever its kind: a month of fifteen clinical shifts and three administrative ones is eighteen, not fifteen. A shift's kind does not remove it from the number. Source: committee, 19 Dec 2026, from his ruling of 19 Dec 2026 04:57, written in at his direction
+31. Requirement is the cover summed over the days
+R = Σ over days d, Σ over codes c, of cover(d, c): the panel's daily cover, with any day-level override in place, summed across the month. Source: committee, 19 Dec.
+R sums the cover of the clinical codes only: a code of another kind carries no cover, so it adds nothing to the requirement (rule 20). Source: committee, 19 Dec 2026, from his ruling of 19 Dec 2026 04:57, approved by him 19 Dec 2026 04:58
+32. The comparison, and the month's size
+Compare C and R before anything is distributed. If C ≥ R the month's size is C and the surplus is C − R. If C < R the month's size is R, reached by overtime, and the shortfall is R − C. The cover is never reduced. Source: his words, 19 Dec 02:40 and 02:43. The arithmetic of C, R and the surplus is the committee's, on those two sentences.
+إذا لم تكفِ السعة ولا الأوفر تايم، يُبنى الشهر على المطلوب، وتظهر الأيام غير المغطاة فارغة، ويُبلَّغ العجز بعددها في الـcheck. ولا يُخفَّض المطلوب ليطابق ما تستطيعه الأعداد. Source: committee, 19 Dec 2026, approved by him 19 Dec 2026 04:44
+33. توزيع الفايض
+الفايض هو الشفتات اللي فوق الحد الأدنى المطلوب من لوحة التحكم، والأطباء لسه ما كملوش نصابهم. مش أوفر تايم. الأوفر تايم حالة تانية: لما مجموع نصاب الأطباء مايكفيش الحد الأدنى.
+التغطية الأساسية شرط مسبق مش مرحلة توزيع. لو مش متغطية يبقى مفيش فايض أصلاً.
+١. كل كود شفت ليه اختيار: قابل للتوزيع في حالة الوفرة.
+٢. أولوية التوزيع قائمة واحدة مرتبة، كل سطر فيها شفت + يوم. اللي في القائمة بياخد الأول بالترتيب، واللي مش في القائمة بياخد بعدهم.
+٣. لو القائمة فاضية، التطبيق يوزع على أقل الأيام تغطية.
+٤. مفيش حد أقصى لعدد الشفتات الزيادة في اليوم، بشرط إن التوزيع يفضل عادل.
+٥. العدالة بتتحقق بعد التوزيع وبتتقاس على الشفتات الزيادة نفسها مش على إجمالي اليوم: الفرق بين أعلى يوم وأقل يوم في عدد الشفتات الزيادة ما يزيدش عن السماحية المحددة في fairness_tolerance، ونفس الحاجة بين الشفتات. وأي فرق أكبر يظهر في الشيك بالسبب.
+٦. كل دكتور بيقفل نصابه، والعدل في نوع الشفت بيتحسب مش في العدد.
+٧. بداية أيام الأسبوع تتحدد من الإعدادات.
+This rule is the content of AR17's second step, not a rival to it: the priority list and the least-covered pass are what 'relax what is not safety' means on the surplus side, and AR17 supplies the shape around them - show the surplus, relax by this rule, search under the declared ceiling of S40, then say what is left. The tolerance in item 5 is S41, not a number in the code.
+Source: his words, 21 December 2026, approved by him 09:55.
+34. The least-covered pass
+Where the priority list of rule 33 is empty, the app walks the periods with the lowest cover first and fills them until the doctors' capacity is used up. Source: his words, 19 Dec 02:40.
+35. The short month and overtime
+When C < R the app warns that overtime will be distributed, states the number of missing shifts, takes the overtime available per doctor from its card, and adds them; overtime adds capacity, so the requirement stays and the ceiling rises to meet it. Source: his words, 19 Dec 02:43.
+36. Fairness: the same count, and the shared shift families
+Every doctor works exactly n(d) shifts; the counts of each code are balanced across doctors within the window the panel sets; weekend and holiday days are spread so that no doctor is more than fairness_tolerance ahead of another. Source: his words, 24 Nov 14:55, 19 Dec 00:03, 19 Dec 03:30 and 19 Dec 03:33.
+37. Blocks: one code at a time, and a ceiling that is reported
+A doctor's work gathers into blocks of the same code; a block runs up to blockMax days, and a one-day block is allowed - there is no floor. The number of blocks, of single-day blocks and of changes between shift families are the three counts the panel sets. Shift length: the limits count days, not hours, so a block of longer shifts is more hours for the same count. Source: his words, 18 Dec 21:46.
+The four limits are reported, not enforced. A month is told how far it is from them and by which doctor, and it is not refused for them: the cover, the doctors' numbers, leave and allowed codes, rest, run and night limits and fairness are the hard set and come first (rule 45); the month is built to his numbers (rule 30), and anything above a number is overtime he approves (rule 35). The block ceilings and the family switches are measured after all of that. Source: committee, 19 Dec 2026, at his direction 06:43; the order is rule 45's. The department's own months sit past their own ceilings in the worked examples (Appendix, E1).
+الأعداد الثلاثة يدخلها المستخدم عند الإعداد، ولا قيمة مسبقة من البرنامج. والخوارزمية تقترح عددًا أنسب للعدالة والتوزيع حين يلزم، ويُعرض الاقتراح مع سببه ولا يُطبَّق إلا بقبول المستخدم. Source: committee, 19 Dec 2026, approved by him 19 Dec 2026 04:20
+38. Consecutive-work and consecutive-night limits are settings
+Both are numbers in the panel, and every placement and every swap is checked against them; the count of consecutive working days and of consecutive nights of the same code never exceeds them. Source: his words, 24 Nov 16:00.
+39. Days off come in blocks, and a cap that is reported
+Days off gather rather than falling as single days between blocks; a block of three days or more owes two days off, a shorter block owes one, and the days off in a row are capped at five. The debt and the cap are reported, not enforced: a month is told how far it is from them and by which doctor, and it is not refused for them. Shift length: the counts are in days, so the rule holds at either length; only the hours behind them change. Source: his words, 24 Nov 16:00 and 17 Dec 04:08. The two days, the one day and the cap of five are the department's numbers, set in the panel (rule 4); the wording, and the reading that they are reported rather than enforced, are the committee's, on rule 37's model. The months that set these readings are in the worked examples (Appendix, E2).
+40. The block limits are his, and the app proposes the number
+How many blocks a doctor works and how long each one is is a setting the department owns; the app tries more than one and says which gave the fairest distribution. Source: his words, 18 Dec 20:46.
+41. Rest: the gap between two shifts
+For the same doctor on consecutive days, gap = (1440 + start(next)) − (start(prev) + duration(prev)), in minutes, and it must be at least minRestHours × 60. In the older mode, a shift may not start earlier than the one before it without a day off between. Shift length: the arithmetic already uses each shift's own duration, so it holds at any length; minRestHours is his to set for the department. Source: his words, 24 Nov 14:55 and 17 Dec 01:05. The arithmetic of the gap is the committee's, on his mode and his minRestHours.
+The rest check compares two times. Where either of the two shifts is a code with no hours there is no time to compare, so the pair is not tested and the check says it was not tested rather than passing it. Source: committee, 19 Dec 2026, from the shape he set at 04:53 to 04:58, written in at his direction
+42. The night definition, and what it governs
+A code is night if and only if its start is at or after the night-start setting. Night governs the consecutive-night limit, the rest a night owes and the night count in fairness; there is no near-night category. Source: his rule, 18 Dec 23:55 and 19 Dec 02:27; the time itself is a setting.
+43. Gathering: blocks of one family sit together, and the month before is read
+Blocks are gathered by family, not by code. A family is the part of the day a shift occupies, derived from the code's own start and end, so morning codes gather with morning codes and evening and night codes with each other, and the same names can fall into different families when the codes run at different lengths. A doctor's blocks of one family sit together in one stretch of the month where fairness allows, and a doctor who ends a month on nights opens the next month on nights; the cost is measured in family switches, and the month before is read from the tail. Source: his words, 18 Dec 23:53 and 19 Dec 03:06.
+A family is derived from a code's start and end, so a code with no hours falls into no family: it takes no part in gathering and it is not counted in the family switches. Source: committee, 19 Dec 2026, from the shape he set at 04:53 to 04:58, written in at his direction
+44. One stretch of each family, and the month turns on the family he ended on
+A doctor's month is one stretch of one family and one stretch of the other, not alternating. Where he works both families, his night blocks are gathered into one part of the month and his day blocks into the other; the part he starts with is the family he ended the previous month on, so a month that ended on nights opens on nights and the turn to days falls in the second part. This is the same gathering as the rule above, given its place in the month, and it moves with it when fairness takes precedence. Source: his words, 19 Dec 03:05.
+45. Precedence when rules collide
+Hard in this order: the cover; the doctors' numbers; leave and allowed codes; rest, run and night limits; fairness. Then, where a choice remains: gathering, then preferences. A month that cannot satisfy the hard set is reported short, never relaxed. Source: committee, 19 Dec.
+46. The mid-month loss of a doctor
+Superseded on 21 December 2026 by rules 67 and 68 - B and C of his instruction of that date. Its instruction to rebuild the remainder contradicts B item 2, and its prorating of a joining doctor is now C. The text below is kept as the record and is not to be built.
+إذا غاب طبيب في نصف الشهر، يُخفَّض عدده إلى ما عمله، ويُعاد بناء ما تبقى على الأعداد المعدَّلة من لوحة شيفتات الشهر. وإذا التحق طبيب خلال الشهر، يُحسب عدده بنسبة الأيام المتاحة له للعمل فيه، لا أيام الشهر الباقية، فتُستبعد أيام إجازته قبل الحساب، ويُقرَّب الناتج إلى أقرب عدد صحيح. وإجازة الطبيب تُخفّض عدده عن ذلك الشهر بنسبة أيامها من أيام الشهر. وما نُفِّذ لا يتحرك في الحالتين: الأيام التي مضت تدخل البناء معطى ثابتًا، ولا يُعاد توزيعها، والقفل عليها تلقائي وقت إعادة البناء. ومن يُكلَّف بتغطية النقص يُرفع عدده لذلك الشهر وحده، ويظهر ذلك في تاريخ العدالة. ولو لم تُعدَّل الأعداد، يُبلَّغ الشهر عجزًا بعدد الشفتات الناقصة. Source: committee, 19 Dec 2026, approved by him 19 Dec 2026 03:44, 03:47, 03:48 and 04:32
+47. What he sees
+Five screens, one tab each: Today, the rota, the check, the month and the export. The month screen carries the numbers and the cover; the rota screen is the grid; the check screen lists what passed and what did not, in words. The settings are reached from the gear in the header, not from a tab of their own. Source: committee, 19 Dec; the list of screens corrected from the running app on 19 Dec 2026.
+The app also carries an About panel: the version, the schema it writes and the date of the build, with a line on what the app is. Source: committee, 19 Dec 2026, from the build and the change set, written in at his direction
+The grid draws a day already worked differently from a day still planned, so the two can be told apart at a glance; the lock of rule 27 decides which is which. Source: committee, 19 Dec 2026, from the build and the change set, written in at his direction
+48. The panel and its defaults
+Every number in the panel is shown with its current value, marked as a default where it is one, and written the moment it changes; nothing that decides where a shift lands is left to the code. Source: his words, 18 Dec 22:18.
+49. The analysis table
+A table of every doctor against every shift code with the count he has of each, each cell a number starting from zero. Source: his words, 17 Dec 12:25.
+50. Print, export and share
+The approved month exports to a workbook and to a printable sheet and can be shared as a file or an image; it prints on one page of the paper size the export settings name (S30), A4 by default, with no shrinking of the font and no second page, and lists the assumptions it was built on. Source: his words, 8 Dec 08:29, 17 Dec 00:02 and 17 Dec 00:03. The one page, the paper size as a setting, the no-shrinking and the assumptions list are the committee's.
+The printed page carries the grid and, around it, what a department's workbook carries: the hospital, the department and the month across the top; the legend of rule 19 down the left, one line per code, with its hours where it has any; the count of each doctor's shifts at the end of his row and the month's total under it; the count of doctors on each day, under the grid; the month's count of each code and their sum; and the list of who is on leave, with the dates and the type of each leave. An approved month prints and exports like any other, with no mark, footnote, colour or count on the paper, and a month changed after it was issued is the same: the revision and the list of overrides live in the record inside the app. Source: committee, 19 Dec 2026, from a department's workbook, written in at his direction
+The export is a workbook of months, one sheet to a month, named for its month, so a department keeps the year in one file and a second month joins the first instead of replacing it. Source: committee, 19 Dec 2026, from a department's workbook, written in at his direction
+51. The search before a month is declared short
+لا تُسقط الخوارزمية عددًا ولا تكسر راحة قبل أن تستنفد الحلول: تعيد التوزيع بترتيب بلوكات آخر، وتُبدّل بين طبيبين، وتُعيد المحاولة بعدد بلوكات مختلف. وترتيب الأولويات في القاعدة 45 يحكم ترتيب المحاولات، لا ما يُضحّى به.
+وإذا لم تجد حلًّا صالحًا بعد استنفاد المحاولات، تُبلَّغ الشهر عجزًا بأقل عدد من الشفتات، وتقول ما منع الحل: الراحة، أم البلوكات، أم غياب يوم صالح. Source: committee, 19 Dec 2026, approved by him 19 Dec 2026 03:52
+52. A month that arrives as a workbook
+A month that arrives as a workbook is read as a month: its doctors, its codes and its days are matched to the department's own, and nothing is written until every value and every doctor is decided. Source: committee, 19 Dec.
+A department's import mapping is saved with it, so the next sheet from the same place is read without mapping it again; the mapping decides how a sheet's words are read and changes no rule. Source: committee, 19 Dec 2026, from the build and the change set, written in at his direction
+53. An imported month opens as the month being built
+An imported month can be opened as the month being built and edited like any other, and opening it changes no rule and no other month. Source: committee, 19 Dec.
+54. An imported record teaches the next month
+A month imported as a record is read for what it can teach the next one - its last days as rule 16 reads them, its shift types for fairness, and each doctor's balance for the carry - and it is marked as imported, never as one closed here. Source: committee, 19 Dec.
+55. The whole of a device's work is one file
+Beyond the config file of rule 5, the whole of a device's work - its department, its months and their records - is one file that restores it on another device, and restoring it replaces nothing until it is chosen. Source: committee, 19 Dec.
+56. The same month, the same version, the same rota
+The same month, the same department and the same version give the same rota; another version is a different arrangement of the same month, and neither is preferred until the check has been read. Source: committee, 19 Dec.
+57. A cell is changed by hand, and the check decides
+Any cell can be changed by hand after the month is built, and the check is what decides whether the month still holds; a day that has passed is not changed, as rule 27 holds it. Source: committee, 19 Dec.
+58. A month wrong per doctor is repaired, not rebuilt
+A month that is right in total and wrong per doctor is repaired by moving shifts between doctors, not by building it again, and what cannot be repaired is named with the reason. Source: committee, 19 Dec.
+59. A month's inputs are a file
+A month's own inputs, as rule 15 names them, can be saved as a file and loaded back, and loading one never touches another month. Source: committee, 19 Dec.
+60. The department's own leave types, contacts and signatures
+A department names its own leave types, and the printed page of rule 50 carries the department's own contact lines and signatures. Source: committee, 19 Dec.
+61. A doctor's title and preferences are his row's
+A doctor's job title and his preferences are properties of his row, as rule 24 sets out for his codes and weekdays, not rules of the department. Source: committee, 19 Dec.
+A preference is a hint and never a rule: it moves a placement only where no rule decides, and it never overrides a rule, a limit or a number. Source: committee, 19 Dec 2026, from the build and the change set, written in at his direction
+The department keeps its own list of job titles, and a doctor's row takes one of them: the list is the department's, the title is the row's. Source: committee, 19 Dec 2026, from the build and the change set, written in at his direction
+62. Who is on duty today and this week
+The app says who is on duty today and this week, read from the month in force, and it does not build anything to say it. Source: committee, 19 Dec.
+63. A sheet may suggest the numbers, and only suggest
+A sheet may suggest a department's numbers; a suggestion is shown with the count it came from and changes nothing unless it is accepted, and it never changes a doctor or a code. Source: committee, 19 Dec.
+64. The guided path a new department starts with
+القسم الجديد يبدأ بمعالج: المستشفى وعطلة الأسبوع، ثم الأكواد وأوقاتها، ثم التغطية لكل يوم، ثم الحدود، ثم الأطباء والإجازات. كل خطوة تفتح التي بعدها، والبناء معطَّل حتى تُكمل. Source: committee, 19 Dec 2026, approved by him 19 Dec 2026 04:00
+65. A simple design, held to what the check can measure
+تصميم البرنامج بسيط وسهل وانسيابي، وبمستوى التطبيقات العالمية. شاشة واحدة لكل مهمة، ولا خطوة تحتاج شرحًا مكتوبًا، ولا عنصر على الشاشة بلا سبب، وأدوات الواجهة من عندنا لا من المتصفح، والشكل هادئ غير مزدحم. Source: committee, 19 Dec 2026, approved by him 19 Dec 2026 04:15
+66. Department settings versions
+1) The department's settings - codes, hours per shift, coverage, rules - are kept as successive versions, each with an effective date and a stated reason for the change.
+2) An old version is never edited; any correction is a new version with a new date.
+3) Every month is stored against the version it was built with, and opens, prints and calculates with that version.
+4) A change inside a month takes effect from the next day, and the day of the change and every day before it are untouched because they were worked.
+5) A month with a change inside it is split into segments, each running on its own version.
+6) A doctor's quota is computed in hours, because 18 shifts of 8 hours is not 18 shifts of 12. This applies to a month in which the shift length changes. In any other month rule 17 stands: the number is the record and fairness is counted in the kinds of shifts.
+7) What he has worked is deducted in hours, and the remainder is spread over the remaining days on their own system.
+8) Any comparison between two months from different versions converts to real hours, never code to code.
+Source: his instruction, 21 December 2026.
+67. A doctor absent mid-month
+1) The days he worked before the absence are untouched and recorded in hours.
+2) What he still owed becomes uncovered shifts, and the month is never regenerated.
+3) Capacity is recalculated over the remaining days, and minimum coverage is checked day by day.
+4) His shifts are core, so they are covered from the others' surplus first, and the surplus is what falls.
+5) If the minimum is met and surplus remains, the surplus is distributed by the rules.
+6) Overtime is the last resort, and comes only when total capacity cannot cover the minimum.
+7) Shifts nobody can take are listed by day and shift, and the head decides.
+8) Nothing is filled automatically without a decision.
+Source: his instruction, 21 December 2026.
+68. A doctor joining mid-month
+1) His quota is computed in hours over the days available to him from his start date.
+2) His capacity is added, and minimum coverage is checked again.
+3) If there are uncovered shifts, he covers them first, within his quota.
+4) If the minimum is met and capacity has risen, the increase is distributed by the rules to everyone, him included.
+5) Days before he arrived are untouched.
+6) Future shifts that were above quota are reviewed first, because the capacity now exists.
+7) Whoever was carrying an increase that is removed does not fall below his own original quota.
+8) Hours actually worked before he arrived stay in that doctor's account.
+Source: his instruction, 21 December 2026.
+69. Overtime
+1) Overtime is not a particular shift; it is the hours above the monthly quota.
+2) The calculation is over the whole month: what he has worked plus what he has still to work.
+3) The distribution brings every doctor to his quota, so nobody is left below it.
+4) Whoever is forced to work above his quota, that is overtime.
+The monthly quota is the doctor's number converted to hours.
+Source: his instruction, 21 December 2026.
+70. Importing an old roster
+1) The app accepts a roster file from any department and any hospital, in any shape.
+2) The reader is not tuned to one shape: the grid may begin anywhere; days may be dates, weekday names or numbers; names may be one column or more; a cell may hold one code, several codes, a leave word, a holiday mark, or be merged across days.
+3) The codes are not necessarily A, B, C. The legend is the source of hours where one exists, and where it does not, it is asked for.
+4) The import takes the whole file: the header, the hospital name, the logo if present, the legend, the codes, and the doctors' data.
+5) Nothing is written until the user has seen what was read and confirmed it.
+6) What the file does not say is shown as unknown and asked, never guessed.
+7) The import never edits the source file.
+8) The app is not built on any one department's files. A department is created from the user's own file, imported on their own device.
+Source: his instruction, 21 December 2026.
+71. The house logo
+1) Every app carries one logo: the Resus pulse mark, with the app's own icon above it and in front of it, and the pulse's arrow rising to the right with its head pointing at that icon.
+2) The pulse is the constant and is taken from the app's own path, never redrawn from a screenshot. The app's own icon is the part that changes. Neither part may be substituted for the other: an app's icon alone is not the house logo, and the pulse alone is the Resus mark.
+3) Two colours are fixed on every app icon: the mark, meaning the pulse and its arrow in white with the gold barb, and the ground, #1E4D3B. The app's own tile is the only variable. The mark is never recoloured to the app's palette and the ground is never replaced by one.
+4) The rule binds every app built from now on, not only this one.
+Source: his instruction, 21 December 2026, 13:08:57, 13:11 and 13:12.
+72. A doctor whose contract ends
+1) A doctor whose contract ends stays in the month he worked in, even for one day, and the rest of that month's days are handled as an absence under rule 67.
+2) The months after it do not show him.
+3) If he is contracted again, he re-enters the roster by the head of department's hand.
+Source: his instruction, 21 December 2026.
+73. Annual leave: the request, the decision, and the automatic entry
+1) A doctor sends a request for a leave period. The request is a record of its own, with its own dates; it edits no month.
+2) The head of department answers one of three ways: approval, refusal, or return to the doctor for amendment with the reason written down. A refusal and a return both carry the head's reason.
+3) An approved leave enters by itself into every month whose days it covers. A leave that crosses two months enters into both, and no month is entered by hand.
+4) It is counted with the months it enters: the doctor's number of shifts is prorated over the days he is available, as rule 68 already prorates a joining doctor and rule 67 an absence.
+5) The head may amend an approved leave afterwards, and the amendment is a record with its own date.
+6) An approved leave that arrives on a month already approved does not change a shift anyone has worked. The month stays as it is, the head is told that an approved leave has arrived, and he may order the month rebuilt.
+7) The leave types, their dates, the leave table on the printed page and the prorating of the number are not new; they exist. What this rule adds is the path - the request, the three answers, the entry across months, and the guard in 6.
+Source: his instruction, 24 December 2026, 14:00: "خطة الإجازات السنوية: الأطباء يرسلوا طلب بالفترة، والمدير يرسلها تاني للتعديل بالسبب أو يرفض أو يوافق، ولو وافق تنزل أوتوماتيك مع جداول الشهور المعنية وتتحسب معاها، وتكون قابلة للتعديل برضه عن طريق المدير."
+74. عند نقص الطاقة عن الغطاء، يُعالج النقص بسلّم مرتّب، ولا يُخفَّض المطلوب ولا تُكسر قواعد الأمان
+١) الأوفرتايم أولًا — يُعرض العجز والمتاح لكل طبيب يقبل، من كارت الأوفرتايم.
+٢) ثم تُرخى القواعد غير الأمنية: التجميع، ترتيب البلوكات، حجم البلوك — ولا تُمس الراحة ولا الحد الأقصى المتتالي ولا الحد الأدنى اليومي.
+٣) ثم بحث بسقف معلن: دقيقتين أو 200 محاولة، أيهما أسبق، ينتهي بأفضل حل وصفي. والسقف إعداد للقسم كبند 4 (search_budget): الافتراضي دقيقتين أو 200 محاولة، وقابل للتغيير.
+٤) ثم تُترك البوستات فاضية، بمكان يحدده إعداد القسم (empty_post_priority): قايمة مرتّبة لما يُسأل أولًا. الافتراضي أن الليالي آخر ما يُترك.
+٥) كل شهر يحفظ: العجز، والمحاولات، وما تبقّى فاضي.
+Source: his approval, 25 December 2026 14:17, written in at his request.
+75. On an approved month the department's primary account alone edits; anyone else sends a request
+On an approved month the department's primary account alone changes a cell directly. Any other account's change becomes a request that waits for the primary account's approval and is not carried out before it. This rule changes nothing about a draft: anyone may change a draft and the check decides whether the month still holds (rule 57). Source: his answer to a direct question, 25 December 2026 21:11; the account is the department's primary account, confirmed 25 December 2026 21:12.
+76. One account carries more than one department, and each department has its own staff
+الحساب الواحد يحمل أكتر من قسم، وكل قسم فئته: قسم الطوارئ فئته أطباء، وقسم الإسعاف فئته فنيين. ومفيش تنقل بين الأقسام: الدكتور ما ينزلش شفت في الإسعاف، والفني ما ينزلش في الطوارئ. وقسم جديد جوه حساب موجود بيبدأ فاضي وبيتسأل أسئلته هو، ومابيرثش حاجة من القسم اللي جنبه. المصدر: كلامه، 25 ديسمبر 2026، 21:37؛ وجملة الوراثة تطبيق لقاعدة 2.
+2. Engine and verification mechanism v1.0
+The rules are the department's rules. There is no legal layer, no jurisdiction profile and no article number anywhere in this document, the app or the sheet. A rule exists because a department wrote it, and the product enforces what they wrote. Source: his direction, 20 December 2026, 22:21.
+This section is how the engine proves it followed the rules of section 1. It binds the build the same way they do: a build that does not do what is here is wrong, and the paragraph it broke is named. The mechanism carries its own version, 1.0, so a change to it shows without a rule changing. Source: his direction, 20 December 2026.
+M1. The rota is a set of variables under constraints
+The month is a set of variables - doctor, day, shift - under constraints. The hard set - the rest after a shift, the hour caps, the forbidden consecutive pairs, the approved leave, and the minimum cover of every shift - is what the engine aims to satisfy and what the validator names. It is not a wall: a breach is a warning that names the rule, the doctor, the day and the gap, and only the head of the department may proceed past it, with a written reason, and the override is recorded. A soft constraint carries a weight: fairness, a doctor's preferences, weekends and holidays, and the stability of the pattern. Source: his direction, 20 December 2026.
+M2. The engine builds a solution and then improves it, and it is deterministic
+The engine builds an initial solution with a constraint solver and then improves it by local search on the weights. It is deterministic: the same inputs and the same seed give the identical table, and the seed is stored with the month, so anyone can regenerate that month exactly. Source: his direction, 20 December 2026.
+M3. Fairness is a yearly ledger, and a doctor can see his own
+Fairness is measured on a yearly ledger per doctor - each shift type, weekends, holidays, nights, and the gap to the department's mean - not on a single month. Each doctor can see his own balance and why he got what he got. Source: his direction, 20 December 2026.
+M4. An independent validator walks the 76 rules
+A validator walks the 76 rules of section 1 and reports each rule, how many times it was evaluated, and every breach with the doctor and the date. A hard breach is reported and blocks publication unless the head of the department overrides it in writing (M1); a soft breach is shown as a number and may be accepted or edited by the person in charge. The validator does not share the generator's constraint code. Source: his direction, 20 December 2026.
+M5. Verification has three layers
+Verification has three layers: automated tests for each rule and for the edge cases - one doctor, the whole department on leave, two holidays in one month, three consecutive shifts; an independent reviewing agent that checks the output point by point against this file and does not take the generator's report on trust; and an audit log of every manual edit, with the rules re-run after each. Source: his direction, 20 December 2026.
+M6. His own department is the test case
+The real proof is his own emergency department as a test case: 30 doctors, the A, B and C shifts, leave and holidays. If the engine's table is close to the one he builds by hand, that is the evidence; where it differs, the difference is examined and the reason stated. Source: his direction, 20 December 2026.
+S1 Hospital, department and month title the words printed across the top of the page (rule 50) 50 none - typed once
+S2 Shift codes each code's label, its start, its end and its properties; a code can be added, renamed or changed 19 none
+S3 Code kinds the kinds a code may carry - clinical, educational (EDU), administrative (ADM), supervision (S), and any kind the department adds 19 none
+S4 Hours per code the hours a code carries, where it carries any; a code may carry none and still count 19, 28 none
+S5 Daily cover the posts demanded for each weekday, per code; counted in posts, so longer shifts mean fewer posts 20 none
+S6 A day's own cover an override of the weekday default for one date 21, 22 none
+S7 Doctors each doctor's row: name, printed number, phone, job title, allowed codes, allowed weekdays, start date, and the order of the rows 23, 24, 61 none
+S8 A doctor's number of shifts the default the row carries into every month 23, 30 none
+S9 The month's number for a doctor the override for one month, filed with that month; returning to that month shows it 23 none
+S10 Minimum hours a month the floor a doctor's month is converted to hours and checked against 29 none
+S11 Max consecutive working days the ceiling on a run of working days 38 none
+S12 Max consecutive nights the ceiling on a run of the same night code 38 none
+S13 Days off owed two after a block of three days or more, one after a shorter block 39 two and one, as the source states
+S14 Max days off in a row the cap on a run of days off 39 five, as the source states
+S15 Block ceiling (blockMax) the longest a block of one code may run 37 none
+S16 Number of blocks how many blocks a doctor's month gathers into 37, 40 none
+S17 Single-day blocks how many one-day blocks are allowed 37 none
+S18 Family switches how many changes between shift families are allowed 37 none
+S19 Minimum rest the hours between the end of one shift and the start of the next 41 none
+S20 Rest mode the hours gap, or the older mode where a shift may not start earlier than the one before it without a day off between 41 none
+S21 Night start the time at or after which a code counts as night, which governs the night limit, the rest a night owes and the night count 42 none
+S22 Look-back into the month before how many of the previous month's last days are read, so rest and run limits are checked across the edge 16 5 days
+S23 Weekend days which weekdays the department treats as its weekend 25, 64 no weekday - a weekend day is never assumed
+S24 Official holidays the list of dates coloured and counted in fairness like a weekend day 25 empty
+S25 Leave types the department's own leave types; every leave carries one 25, 60 none
+S26 Overtime card the days set aside for overtime, and the acceptance percentage read when a gap is filled 26 none
+S27 Priority list the ordered list that places the surplus: each line a shift and a day; what is on the list takes first, in order, and anything unlisted comes after it; an empty list sends the surplus to the least-covered days; there is no exclusion control - a day that should take none sits at the bottom of the list 33 none
+S28 Fairness window the span over which the counts of each code are balanced across doctors 36 none
+S29 The build's steps their order, whether each one runs, and a reset of the fairness history 6 the source's order
+S30 Paper size the sheet the approved month prints on, one page, no shrinking of the font 50 A4
+S31 Contact lines and signatures the department's own lines on the printed page 60 none
+S32 Job titles the department's list of titles, one of which a doctor's row takes 61 none
+S33 Import mapping how a workbook's words are read for this department, saved so the next sheet is read without mapping it again 52 none
+S34 Preferences each doctor's hints, which move a placement only where no rule decides 61 none
+S35 Hospital logo an optional image the department picks from the device, stored inside its own config, shown in the app header and on the printed sheet; with no logo set nothing is shown, not an empty frame 47, 50 none - no logo is shown
+S36 Logo position left, centre or right; the app header and the printed sheet both follow it 47, 50 left
+S37 Distributable in surplus for each shift code, whether it can take surplus at all; a code not marked takes none (rule 33, item 1) 33 none
+S38 Week start the day the week begins on, wherever the app counts or shows a week (rule 33, item 7) 33 none
+S39 empty_post_priority the order in which posts are left empty when the shortfall survives the ladder: a ranked list, not a number; nights are last by default (rule 74, item 4) 74 nights last
+S40 search_budget the ceiling on the shortfall search: two minutes or 200 attempts, whichever comes first, and it is changeable (rule 74, item 3) 74 2 minutes / 200 attempts
+S41 fairness_tolerance how far apart two doctors may be on weekend and holiday days, and how far apart two days may be in surplus shifts: the tolerance in rules 36 and 33 item 5, now a setting instead of the number one (AR16) 33, 36 1
