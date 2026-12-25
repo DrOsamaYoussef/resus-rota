@@ -6,6 +6,10 @@
 // contract of the reader that fixes it: two written times make a shift, one
 // time makes nothing, and a legend with no times at all leaves the department's
 // hours alone because nothing here invents one.
+//
+// The second group is the compound cell: "A/B" read as A drops the B in
+// silence, and the month then shows a post covered by a doctor the sheet never
+// gave it to. A compound cell must stay undecided so the import stops on it.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resus_rota/src/import/code_mapper.dart';
@@ -39,5 +43,17 @@ void main() {
   test('a legend with no time at all says nothing about hours', () {
     expect(CodeMapper.timesOf('sick leave'), isNull);
     expect(CodeMapper.timesOf('off'), isNull);
+  });
+
+  test('a cell with two codes is compound, and stays undecided', () {
+    expect(CodeMapper.isCompound('A/B'), isTrue);
+    expect(CodeMapper.isCompound('A B'), isTrue);
+    expect(CodeMapper.isCompound('A+B'), isTrue);
+  });
+
+  test('a single code, with or without a star, is not compound', () {
+    expect(CodeMapper.isCompound('A'), isFalse);
+    expect(CodeMapper.isCompound('N*'), isFalse);
+    expect(CodeMapper.isCompound('A*'), isFalse);
   });
 }
