@@ -27,6 +27,12 @@ class ExportLabels {
   final String chiefSign;
   final String directorSign;
 
+  /// The row under the grid that carries how many shifts the month actually
+  /// covers. One label and two numbers, and nothing else: the sheet he signs
+  /// carries no sentences, so what the number means is the legend's job and not
+  /// this row's.
+  final String covered;
+
   /// Rule 60: the name printed above each signature line, in the department's
   /// own words. An empty name prints nothing rather than an empty line.
   final String chiefSignName;
@@ -66,6 +72,7 @@ class ExportLabels {
     this.to = 'To',
     this.type = 'Type',
     this.chiefSign = 'Chief, A & E Dept',
+    this.covered = 'Covered',
     this.directorSign = 'Director, Medical Administration',
     this.chiefSignName = '',
     this.directorSignName = '',
@@ -331,6 +338,11 @@ class Exporter {
     b.writeln('.grid th.wk { border-top: 2px solid #000; }');
     b.writeln('.grid th.tot, .grid td.tot { font-size: $codeSize; '
         'font-weight: 700; border-left: 2px solid #000; }');
+    // The covered row closes the grid: bold and centred across the day columns,
+    // with the same top rule the grid uses between its own blocks.
+    b.writeln('.grid tfoot td { font-size: $codeSize; font-weight: 700; '
+        'border-top: 2px solid #000; }');
+    b.writeln('.grid tfoot td.cover { text-align: center; }');
     b.writeln('tr { page-break-inside: avoid; }');
     b.writeln('.blocks { margin-top: 3mm; font-size: $titleSize; '
         'display: flex; gap: 6mm; align-items: flex-start; }');
@@ -406,7 +418,18 @@ class Exporter {
         b.write('<td class="tot">${counts[doctor.id] ?? 0}</td></tr>');
         b.writeln();
       }
-      b.writeln('</tbody></table>');
+      // The covered row: how many shifts the month fills, against how many it
+      // needs, as the same two numbers the month screen shows. It sits inside
+      // the table so it cannot drift away from the grid it describes, and it
+      // carries no words beyond its own label.
+      b.writeln('</tbody>');
+      b.writeln('<tfoot><tr class="cover">'
+          '<td class="no"></td>'
+          '<td class="name">${_esc(labels.covered)}</td>'
+          '<td class="cover" colspan="${dates.length}">'
+          '${schedule.report.filled} / ${schedule.report.required}</td>'
+          '<td class="tot"></td></tr></tfoot>');
+      b.writeln('</table>');
 
       // The blocks below the grid are part of the official document, so they
       // close the sheet on its last page.
@@ -559,4 +582,3 @@ class Exporter {
       v.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 }
-
