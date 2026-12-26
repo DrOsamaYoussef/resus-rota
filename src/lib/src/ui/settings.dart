@@ -57,7 +57,7 @@ class SettingsPage extends StatelessWidget {
                 icon: d.id == store.activeId
                     ? Icons.radio_button_checked
                     : Icons.radio_button_unchecked,
-                title: d.name.isEmpty ? l.t('department') : d.name,
+                title: d.name.isEmpty ? l.t('unnamedDepartment') : d.name,
                 subtitle: d.hospital.isEmpty ? null : d.hospital,
                 onTap: () => store.setActiveDepartment(d.id),
               ),
