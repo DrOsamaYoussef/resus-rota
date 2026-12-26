@@ -79,4 +79,47 @@ void main() {
   );
   measure('4x7 with one on leave', four,
       RosterEngine(four, seed: 202703).generate(2027, 2));
+
+  // 4. both conditions at once: the targets cannot fit the posts, and one
+  // doctor is away long enough that his own number is out of reach.
+  final both = DepartmentConfig(
+    id: 'both', name: 'ED', hospital: 'H', headName: 'H', headTitle: 'C',
+    weekendDays: const [5, 6],
+    coverage: const {1: ['A'], 2: ['A'], 3: ['A'], 4: ['A'], 5: ['A'], 6: ['A'], 7: ['A']},
+    shiftCodes: const [a],
+    doctors: [
+      const Doctor(id: 'u', name: 'Dr U', targetShifts: 20),
+      Doctor(
+        id: 'v',
+        name: 'Dr V',
+        targetShifts: 20,
+        leave: const [
+          LeaveRange(from: '2027-02-01', to: '2027-02-20', type: 'annual')
+        ],
+        // The engine reads unavailable dates; the check reads the leave range
+        // to know why a doctor is short. Both carry the same twenty days.
+        unavailableDates: [
+          for (var d = 1; d <= 20; d++) dateKey(DateTime(2027, 2, d)),
+        ],
+      ),
+    ],
+  );
+  final m4 = RosterEngine(both, seed: 202704).generate(2027, 2);
+  measure('40 targets vs 28 posts, one on leave', both, m4);
+  final counts = <String, int>{'u': 0, 'v': 0};
+  for (final slots in m4.days.values) {
+    for (final slot in slots) {
+      if (slot.doctorId != null) counts[slot.doctorId!] = (counts[slot.doctorId!] ?? 0) + 1;
+    }
+  }
+  print('   worked: Dr U ${counts['u']} / 20, Dr V ${counts['v']} / 20 (available 8 days)');
+  final report4 = Validator(both).run(m4);
+  for (final rule in report4.rules) {
+    for (final breach in rule.breaches) {
+      if (breach.detail.contains('against a number') ||
+          breach.detail.contains('add up to')) {
+        print('   LINE rule ${rule.rule}: ${breach.detail}');
+      }
+    }
+  }
 }
