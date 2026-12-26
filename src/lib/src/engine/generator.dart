@@ -1315,6 +1315,27 @@ class _Attempt {
       for (final slot in days[key]!) {
         final id = slot.doctorId;
         if (id == null) continue;
+        // Rule 25 comes before the freeze: a day a doctor is now on leave is not
+        // his to work, so the copied month gives him up there and the post goes
+        // back into the fill. Rule 27 freezes the days that have been worked;
+        // it does not freeze a placement the department has since said cannot
+        // happen, and a month rebuilt for a leave must not keep the shift the
+        // leave was recorded to remove.
+        final doctor = config.doctorById(id);
+        final onLeave = doctor != null &&
+            (doctor.unavailableDates.contains(key) ||
+                _away(id, key) ||
+                _beforeStart(id, key));
+        if (onLeave) {
+          slot.doctorId = null;
+          notes.add(ReportNote('frozenDayDropped', {
+            'doctor': id,
+            'date': key,
+            'code': slot.code,
+            'reason': 'the day is not his to work (rule 25)',
+          }));
+          continue;
+        }
         worked[key]![id] = slot.code;
         need[id] = (need[id] ?? 0) - 1;
       }
@@ -2083,6 +2104,26 @@ class _Attempt {
         final slots = days[pin.date];
         if (slots == null) continue;
         if (worked[pin.date]!.containsKey(doctor.id)) continue;
+        // Rule 25: a doctor on leave does not work, and a pin does not outrank
+        // leave. The pin is dropped and named in the report rather than placed
+        // and found later - rule 45 puts leave above the rest of the hard set,
+        // and above anything the department pinned by hand.
+        final pinDate = dateByKey[pin.date];
+        final onLeave = doctor.unavailableDates.contains(pin.date) ||
+            _away(doctor.id, pin.date) ||
+            _beforeStart(doctor.id, pin.date) ||
+            (pinDate != null &&
+                !doctor.worksWeekends &&
+                config.weekendDays.contains(pinDate.weekday));
+        if (onLeave) {
+          notes.add(ReportNote('pinDropped', {
+            'doctor': doctor.id,
+            'date': pin.date,
+            'code': pin.code,
+            'reason': 'the day is not his to work (rule 25)',
+          }));
+          continue;
+        }
         final open = slots.where((s) => s.code == pin.code && s.doctorId == null);
         if (open.isNotEmpty) {
           open.first.doctorId = doctor.id;
