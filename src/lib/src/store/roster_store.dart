@@ -17,6 +17,13 @@ abstract class RosterStore {
   /// month, never by month alone, so two departments never collide.
   MonthSchedule? monthForDepartment(String departmentId, int year, int month);
 
+  /// Every month this store holds for one department, newest first.
+  ///
+  /// A doctor signed in with an account is not asked which month he means: his
+  /// screen opens on the latest one. A store that keeps its months somewhere
+  /// else answers the same question the same way.
+  List<MonthSchedule> monthsFor(String departmentId);
+
   MonthSchedule? previewForDepartment(String departmentId, int year, int month);
 
   Future<void> saveDepartment(DepartmentConfig department);

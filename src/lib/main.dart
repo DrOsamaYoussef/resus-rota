@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'src/accounts/accounts_session.dart';
 import 'src/app.dart';
 import 'src/crash.dart';
 import 'src/store/store.dart';
@@ -27,6 +28,15 @@ Future<void> main() async {
     // doctor's link used to land on the head's app.
     final link = doctorLinkFromUrl();
     final store = AppStore();
+    // The account is loaded before the first frame: a doctor who signed in
+    // yesterday opens on his month, not on the head's wizard while a token is
+    // read in the background.
+    final sessions = AccountsSessionStore();
+    try {
+      await sessions.load();
+    } catch (error, stack) {
+      await recordCrash(error, stack, context: 'sessions.load');
+    }
     // A store that cannot be read is a fault to record, not a reason to show
     // nothing: the app starts empty and the fault is in the log.
     try {
@@ -34,7 +44,7 @@ Future<void> main() async {
     } catch (error, stack) {
       await recordCrash(error, stack, context: 'store.load');
     }
-    runApp(ResusRotaApp(store: store, link: link));
+    runApp(ResusRotaApp(store: store, link: link, sessions: sessions));
   }, (error, stack) {
     unawaited(recordCrash(error, stack, context: 'zone'));
   });

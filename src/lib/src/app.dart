@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'accounts/accounts_session.dart';
+import 'accounts/doctor_row.dart';
 import 'l10n/l10n.dart';
 import 'store/store.dart';
 import 'theme/theme.dart';
 import 'ui/backup_restore.dart';
 import 'ui/doctor.dart';
+import 'ui/doctor_account.dart';
 import 'ui/doctor_entry.dart';
 import 'ui/first_run_choices.dart';
 import 'ui/import_month.dart';
@@ -19,7 +22,16 @@ class ResusRotaApp extends StatelessWidget {
   /// The doctor link read in main() before the app started.
   final DoctorLink link;
 
-  const ResusRotaApp({super.key, required this.store, this.link = DoctorLink.none});
+  /// The signed-in account, when there is one. A doctor's session opens his own
+  /// month the same way a link does; the link is never required and is never
+  /// replaced - a doctor with both sees the same screen either way.
+  final AccountsSessionStore? sessions;
+
+  const ResusRotaApp(
+      {super.key,
+      required this.store,
+      this.link = DoctorLink.none,
+      this.sessions});
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +61,15 @@ class ResusRotaApp extends StatelessWidget {
               final invite = link.invite;
               if (invite != null) return DoctorPage(invite: invite);
               if (link.broken) return DoctorLinkBrokenPage(error: link.error);
+              // A doctor signed in with an account: his month comes from the
+              // account, and the link stays the second way in.
+              final signedIn = sessions;
+              if (signedIn != null && signedIn.identity?.role == 'doctor') {
+                return DoctorAccountGate(
+                  sessions: signedIn,
+                  lookup: DoctorMonthLookup(store),
+                );
+              }
               // The wizard sits in the gate's CHILD position, not in place of
               // the gate: a first run still shows the splash he approved and
               // then opens on setup, rather than jumping from a black screen
