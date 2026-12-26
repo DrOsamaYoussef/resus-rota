@@ -24,6 +24,9 @@ const String shortByRest = 'rest';
 const String shortByBlocks = 'blocks';
 const String shortByNoDay = 'noFreeDay';
 const String shortByNoSpare = 'numberHeld';
+
+/// His contract ended inside this month, so the days were not there to give.
+const String shortByContract = 'contract';
 const String shortBySurplus = 'surplus';
 
 /// One post that changed hands.
@@ -277,12 +280,35 @@ class _Repairer {
   _Repairer(this.config, this.days, this.counts, this.locked)
       : keys = days.keys.toList()..sort();
 
+  /// The number this doctor is measured over in this month.
+  ///
+  /// Rule 31, at his word of 21 December 2026: a doctor whose contract ends
+  /// inside the month, or who starts inside it, is not held to a whole month's
+  /// share - his share follows the days the month can give him. Doctor.targetFor
+  /// already computes exactly that; this is the same number, read from one
+  /// place, so the repair cannot hold him to a number the engine never gave him.
+  int _numberFor(Doctor doctor) {
+    if (keys.isEmpty) return doctor.targetShifts;
+    final first = DateTime.tryParse(keys.first);
+    if (first == null) return doctor.targetShifts;
+    return doctor.targetFor(first.year, first.month);
+  }
+
+  /// True when his contract ends on a day this month holds: the reason a
+  /// shortfall is his contract and not a shortage of places.
+  bool _endsThisMonth(Doctor doctor) {
+    final left =
+        doctor.leftDate == null ? null : DateTime.tryParse(doctor.leftDate!);
+    if (left == null || keys.isEmpty) return false;
+    return keys.any((key) => key == dateKey(left));
+  }
+
   void run() {
     for (var round = 0; round < 12; round++) {
       var changed = false;
       for (final doctor in config.doctors) {
         var guard = 0;
-        while ((counts[doctor.id] ?? 0) < doctor.targetShifts) {
+        while ((counts[doctor.id] ?? 0) < _numberFor(doctor)) {
           if (!_step(doctor)) break;
           changed = true;
           if (++guard > keys.length * 4) break;
@@ -453,14 +479,21 @@ class _Repairer {
     final notes = <ReportNote>[];
     for (final doctor in config.doctors) {
       final got = counts[doctor.id] ?? 0;
-      if (got == doctor.targetShifts) continue;
+      final number = _numberFor(doctor);
+      if (got == number) continue;
+      // A doctor short because his contract ended inside the month is not
+      // short for want of a place: there are no days left to give him. The
+      // line has to say that, or it sends the head looking for a problem the
+      // month does not have.
+      final reason = got > number
+          ? shortBySurplus
+          : (_endsThisMonth(doctor) ? shortByContract : reasonFor(doctor));
       notes.add(ReportNote('repairShort', {
         'doctor': doctor.name,
         'doctorId': doctor.id,
         'got': got,
-        'target': doctor.targetShifts,
-        'reason':
-            got > doctor.targetShifts ? shortBySurplus : reasonFor(doctor),
+        'target': number,
+        'reason': reason,
       }));
     }
     return notes;
