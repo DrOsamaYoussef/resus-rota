@@ -187,18 +187,45 @@ class _SetupPageState extends State<SetupPage> {
           // door to the guided path from the full one; it opens the same
           // department the page is editing, so nothing is copied and nothing
           // is re-entered.
-          actions: [
-            TextButton(
-              key: const Key('import-roster-setup'),
-              onPressed: _import,
-              child: Text(l.t('importRoster')),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => GuidedSetupPage(month: widget.month))),
-              child: Text(l.t('guidedMode')),
-            ),
-          ],
+          //
+          // 26 Dec 2026: two text buttons and a two-line title do not fit a
+          // phone's app bar. At 400 px the row overflowed by 85 px, and the
+          // screen that holds the doctors, the shifts and the rules was the one
+          // overflowing. On a narrow window the two doors move into one menu:
+          // the same two doors, reachable, and nothing runs off the edge.
+          actions: MediaQuery.of(context).size.width < 480
+              ? [
+                  PopupMenuButton<String>(
+                    key: const Key('setup-overflow'),
+                    tooltip: l.t('setup'),
+                    onSelected: (choice) {
+                      if (choice == 'import') _import();
+                      if (choice == 'guided') {
+                        Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) =>
+                                GuidedSetupPage(month: widget.month)));
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                          value: 'import', child: Text(l.t('importRoster'))),
+                      PopupMenuItem(
+                          value: 'guided', child: Text(l.t('guidedMode'))),
+                    ],
+                  ),
+                ]
+              : [
+                  TextButton(
+                    key: const Key('import-roster-setup'),
+                    onPressed: _import,
+                    child: Text(l.t('importRoster')),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => GuidedSetupPage(month: widget.month))),
+                    child: Text(l.t('guidedMode')),
+                  ),
+                ],
           bottom: strip,
         ),
         body: views,

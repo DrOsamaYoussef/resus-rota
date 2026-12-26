@@ -711,20 +711,21 @@ class AppStore extends ChangeNotifier implements RosterStore {
       final from = request.targetFrom;
       final to = request.targetTo ?? request.targetFrom;
       if (doctor != null && from != null && to != null) {
-        // A day that has already been worked cannot be made leave: the table
-        // keeps it, and a leave sitting on a worked day is a rule 25 breach the
-        // app would then report against itself. So the leave starts today and
-        // the head is told what it could not take.
-        final now = DateTime.now();
-        final today = dateKey(DateTime(now.year, now.month, now.day));
+        // 26 Dec 2026, at his word: a leave added retrospectively is the days he
+        // was away, and the past is exactly the part of it that matters. The
+        // days used to be cut at today - a leave entered today that began
+        // yesterday became one day - which left the month showing him working a
+        // day he was not there. Every day of the accepted range is taken; the
+        // cell the month draws for a past day is the design lane's shaded leave
+        // cell.
         final whole = <String>[];
         for (var d = parseDateKey(from);
             !d.isAfter(parseDateKey(to));
             d = d.add(const Duration(days: 1))) {
           whole.add(dateKey(d));
         }
-        final movable = whole.where((k) => k.compareTo(today) >= 0).toList();
-        final past = whole.length - movable.length;
+        final movable = whole;
+        final past = 0;
         leaveAnswer = LeaveAnswer(
             moved: movable.length, past: past, from: from, to: to);
         if (movable.isNotEmpty) {
