@@ -250,7 +250,10 @@ void main() {
           home: BackupRestorePage(
               pickFile: () async => XFile.fromData(
                   Uint8List.fromList(file.bytes),
-                  name: file.name)),
+                  name: file.name),
+              // A restore writes the data it is about to replace out first; the
+              // recorder stands in for the platform save here.
+              saveFile: (safety) async => safety.name),
         )));
     await tester.tap(find.byKey(const Key('backup-pick-file')));
     await tester.pumpAndSettle();

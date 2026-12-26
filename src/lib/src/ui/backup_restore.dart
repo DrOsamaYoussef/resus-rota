@@ -59,6 +59,19 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     }
   }
 
+  /// Writes the whole device out under its own name and returns whether it
+  /// landed. The copy is the same full-device document this screen reads back,
+  /// so the way back is the file the person already has.
+  Future<bool> _writeSafetyCopy(AppStore store) async {
+    try {
+      final file = DeviceBackupFile.capture(store, label: 'before-restore');
+      final name = await (widget.saveFile ?? _saveBackup)(file);
+      return name != null;
+    } on Object {
+      return false;
+    }
+  }
+
   Future<void> _pick(AppStore store) async {
     if (_busy) return;
     setState(() {
@@ -123,6 +136,15 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
       );
       if (!mounted || confirmed != true) return;
       setState(() => _confirming = false);
+      // What is on the device now leaves it in a file before it is replaced. A
+      // restore that lands on the wrong file, or on a file that turns out to be
+      // older than what it replaced, is then undone by this same screen.
+      if (!await _writeSafetyCopy(store)) {
+        if (!mounted) return;
+        setState(() => _status = l.t('backupSafetyCopyFailed'));
+        return;
+      }
+      if (!mounted) return;
       await restoreBackupSafe(
         store,
         plan,

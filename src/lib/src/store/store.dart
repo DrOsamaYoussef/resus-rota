@@ -724,10 +724,12 @@ class AppStore extends ChangeNotifier implements RosterStore {
             d = d.add(const Duration(days: 1))) {
           whole.add(dateKey(d));
         }
+        // The whole accepted range is taken, retrospective or not: that is his
+        // word of 26 Dec, and the month shows the leave rather than cutting it
+        // at today.
         final movable = whole;
-        final past = 0;
-        leaveAnswer = LeaveAnswer(
-            moved: movable.length, past: past, from: from, to: to);
+        const past = 0;
+        var months = const <LeaveMonth>[];
         if (movable.isNotEmpty) {
           final dates = <String>{...doctor.unavailableDates, ...movable};
           final current = config!;
@@ -746,12 +748,136 @@ class AppStore extends ChangeNotifier implements RosterStore {
                 doc,
           ]);
           await saveDepartment(updated);
+          // The leave is the doctor's now, and the table follows it without
+          // anyone typing the days in.
+          months = await _enterLeaveInMonths(doctor.id, movable);
         }
+        leaveAnswer = LeaveAnswer(
+            moved: movable.length,
+            past: past,
+            from: from,
+            to: to,
+            months: months);
       }
     }
     notifyListeners();
     await _persist();
     return leaveAnswer;
+  }
+
+  /// The accepted leave enters the table by itself: every month the range
+  /// touches that is still the head's to rebuild is rebuilt with the same
+  /// engine his own button calls, so the days come out of the same rules as
+  /// any other change.
+  ///
+  /// A month already approved, or one sent to the doctors, is a record and is
+  /// not touched; a month carrying hand edits is the head's own work and
+  /// rebuilding it would throw that away without asking. Each of those comes
+  /// back named, so the answer says what happened instead of calling it done.
+  Future<List<LeaveMonth>> _enterLeaveInMonths(
+      String doctorId, List<String> dates) async {
+    final department = config;
+    if (department == null) return const [];
+    final now = DateTime.now();
+    final today = dateKey(DateTime(now.year, now.month, now.day));
+    final keys = <String>{for (final day in dates) day.substring(0, 7)};
+    final sorted = keys.toList()..sort();
+    final out = <LeaveMonth>[];
+    for (final key in sorted) {
+      final parts = key.split('-');
+      final year = int.tryParse(parts.first);
+      final month = parts.length > 1 ? int.tryParse(parts[1]) : null;
+      if (year == null || month == null) continue;
+      // A month that has already ended is the record of what was worked, not a
+      // table to rebuild: the leave is on the doctor, and the sheet prints it in
+      // the leave block, but nobody's finished month is rewritten here.
+      if (dateKey(DateTime(year, month + 1, 0)).compareTo(today) < 0) {
+        out.add(LeaveMonth(year, month, LeaveMonthState.pastMonth));
+        continue;
+      }
+      final standing = monthForDepartment(department.id, year, month);
+      if (standing == null || standing.days.isEmpty) {
+        out.add(LeaveMonth(year, month, LeaveMonthState.notBuilt));
+        continue;
+      }
+      if (standing.isApproved) {
+        out.add(LeaveMonth(year, month, LeaveMonthState.approved));
+        continue;
+      }
+      if (standing.state == MonthState.inReview) {
+        out.add(LeaveMonth(year, month, LeaveMonthState.inReview));
+        continue;
+      }
+      if (standing.audit.isNotEmpty) {
+        out.add(LeaveMonth(year, month, LeaveMonthState.keptEdits));
+        continue;
+      }
+      final built = await generateMonth(year: year, month: month);
+      if (!built.ok) {
+        out.add(LeaveMonth(year, month, LeaveMonthState.failed,
+            failureKey: built.blockedKey ?? built.errorKey));
+        continue;
+      }
+      // The engine is asked to build around the leave; whatever it still puts
+      // him on is cleared here, because a day the head approved as leave cannot
+      // carry his shift (rule 25) and the app would otherwise report itself.
+      final settled = await _clearLeaveDays(
+          department.id, year, month, doctorId, dates);
+      out.add(LeaveMonth(year, month, LeaveMonthState.rebuilt,
+          openPosts: _openPosts(settled ?? built.schedule!)));
+    }
+    return out;
+  }
+
+  /// Takes the doctor off the leave days in a stored month, and returns the
+  /// month as it now stands. Only his own posts are cleared: the rest of the
+  /// table is the head's, and this is not a place to move anyone else.
+  Future<MonthSchedule?> _clearLeaveDays(String departmentId, int year,
+      int month, String doctorId, List<String> dates) async {
+    final schedule = monthForDepartment(departmentId, year, month);
+    if (schedule == null) return null;
+    final prefix = '$year-${month.toString().padLeft(2, '0')}-';
+    final now = DateTime.now();
+    final today = dateKey(DateTime(now.year, now.month, now.day));
+    // A day that has already been worked keeps whoever worked it (rule 27): the
+    // leave still shows on the sheet, but the roster is not rewritten behind
+    // the people who were there.
+    final wanted = <String>{
+      for (final day in dates)
+        if (day.startsWith(prefix) && day.compareTo(today) >= 0) day
+    };
+    if (wanted.isEmpty) return schedule;
+    var changed = false;
+    final days = <String, List<Slot>>{};
+    for (final entry in schedule.days.entries) {
+      final slots = [for (final slot in entry.value) slot.copy()];
+      if (wanted.contains(entry.key)) {
+        for (final slot in slots) {
+          if (slot.doctorId == doctorId) {
+            slot.doctorId = null;
+            changed = true;
+          }
+        }
+      }
+      days[entry.key] = slots;
+    }
+    if (!changed) return schedule;
+    final updated = schedule.copyWith(
+        days: days, updatedAt: DateTime.now().toIso8601String());
+    await saveMonth(departmentId, updated);
+    return updated;
+  }
+
+  /// Posts a rebuilt month could not fill. A leave that costs the table a
+  /// shift is the head's to decide about, so the count travels with the answer.
+  static int _openPosts(MonthSchedule schedule) {
+    var open = 0;
+    for (final slots in schedule.days.values) {
+      for (final slot in slots) {
+        if (slot.doctorId == null) open++;
+      }
+    }
+    return open;
   }
 
   /// True when two configs differ in anything a month is judged by. The

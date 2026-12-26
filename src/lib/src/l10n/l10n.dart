@@ -1136,6 +1136,8 @@ const Map<String, String> _en = {
   'backupRollbackFailed':
       'Could not finish restoring or recover the saved copy. Keep this app open and download a backup of the data still on screen before closing it.',
   'backupRestoreFailed': 'Could not restore. Your current data is unchanged.',
+  'backupSafetyCopyFailed':
+      'The safety copy of the data on this device could not be saved, so nothing was restored.',
   'backupIntro':
       'Save all departments, months and settings in one file. It contains staff data. Keep it somewhere private.',
   'backupSaveAction': 'Save backup',
@@ -1923,6 +1925,8 @@ const Map<String, String> _ar = {
   'backupRollbackFailed':
       'الاستعادة مرجعتش كل البيانات المحفوظة. سيب التطبيق مفتوح ونزّل نسخة من البيانات اللي لسه ظاهرة قبل ما تقفله.',
   'backupRestoreFailed': 'الاستعادة ما تمتّش. بياناتك الحالية ما اتغيّرتش.',
+  'backupSafetyCopyFailed':
+      'مقدرناش نحفظ نسخة أمان من البيانات اللي على الجهاز، فمفيش حاجة اتغيّرت.',
   'backupIntro':
       'احفظ كل الأقسام والشهور والإعدادات في ملف واحد. فيه بيانات فريق العمل، فاحتفظ بيه في مكان خاص.',
   'backupSaveAction': 'حفظ نسخة احتياطية',

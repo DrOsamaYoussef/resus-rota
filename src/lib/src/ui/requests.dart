@@ -6,14 +6,16 @@ import '../model/answer_message.dart';
 import '../model/doctor_message.dart';
 import '../model/model.dart';
 import '../model/review.dart';
+import '../store/roster_store.dart';
 import '../store/store.dart';
 import '../theme/theme.dart';
 import 'widgets.dart';
 
 /// The head's half of a doctor's request: paste the code he sent, read it, and
-/// answer it. Nothing here changes a month by itself - an accepted leave goes
-/// into his own record, and the table is rebuilt by the head so the change goes
-/// through the same rules as any other.
+/// answer it. An accepted leave goes into the doctor's own record and then into
+/// the month itself, through the same engine the head's Generate button calls -
+/// nobody types the days in by hand. A month that is approved, with the doctors,
+/// or carrying hand edits is left as it stands, and the answer says which.
 class RequestsPage extends StatelessWidget {
   const RequestsPage({super.key});
 
@@ -326,9 +328,22 @@ class RequestsPage extends StatelessWidget {
       ),
     );
     if (confirmed != true || !context.mounted) return;
+    // An accepted leave rebuilds the month it lands in, and the engine takes a
+    // moment on a full department: the page says what it is doing instead of
+    // standing still until the answer appears.
+    if (accepted && request.kind == RequestKind.leave) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          duration: const Duration(seconds: 30),
+          content: Text(Localizations.localeOf(context).languageCode == 'ar'
+              ? 'بنحسب الإجازة في الشهر...'
+              : 'Working the leave into the month...')));
+    }
     final leave = await store.answerRequest(request.id,
         accepted: accepted, reason: reason.text.trim());
     if (!context.mounted) return;
+    if (accepted && request.kind == RequestKind.leave) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    }
     // The doctor gets an answer, not only a change: the same shape as his
     // request, travelling the other way.
     final parts = request.month.split('-');
@@ -346,29 +361,40 @@ class RequestsPage extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l.t('answerCode')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l.t('answerCodeHint'),
-                style: Theme.of(context).textTheme.bodySmall),
-            if (leave != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                  leave.allPast
-                      ? l.t('leaveAllPast')
-                      : leave.past > 0
-                          ? '${l.count('day', leave.past)} ${l.t('leavePastStayWorked')}'
-                          : l.t('leaveStartsToday'),
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: paletteOf(context).warning)),
-            ],
-            const SizedBox(height: 10),
-            SelectableText(answer.encode(),
-                style: Theme.of(context).textTheme.bodySmall),
-          ],
+        // A leave can name a month on each side of a range, and the code below
+        // them is long: the answer scrolls instead of running off a folded
+        // screen.
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l.t('answerCodeHint'),
+                  style: Theme.of(context).textTheme.bodySmall),
+              if (leave != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                    leave.allPast
+                        ? l.t('leaveAllPast')
+                        : leave.past > 0
+                            ? '${l.count('day', leave.past)} ${l.t('leavePastStayWorked')}'
+                            : l.t('leaveStartsToday'),
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: paletteOf(context).warning)),
+                for (final month in leave.months)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(_leaveMonthLine(context, month),
+                        style: Theme.of(context).textTheme.bodySmall),
+                  ),
+              ],
+              const SizedBox(height: 10),
+              SelectableText(answer.encode(),
+                  style: Theme.of(context).textTheme.bodySmall),
+              ],
+          ),
         ),
         actions: [
           TextButton(
@@ -739,3 +765,47 @@ class RequestsPage extends StatelessWidget {
   }
 }
 
+
+/// One line per month an accepted leave touched: what happened to it, and what
+/// it cost the table. Bilingual on the spot, like the backup screen, so this
+/// lane adds no key to the shared string file another lane is editing.
+String _leaveMonthLine(BuildContext context, LeaveMonth month) {
+  final arabic = Localizations.localeOf(context).languageCode == 'ar';
+  final name = MaterialLocalizations.of(context)
+      .formatMonthYear(DateTime(month.year, month.month));
+  switch (month.state) {
+    case LeaveMonthState.rebuilt:
+      if (arabic) {
+        return month.openPosts > 0
+            ? '$name: الشهر اتبنى من جديد بالإجازة، وفاضل ${month.openPosts} شيفت مفتوح'
+            : '$name: الشهر اتبنى من جديد بالإجازة، وكل الشيفتات متغطية';
+      }
+      return month.openPosts > 0
+          ? '$name: rebuilt with the leave; ${month.openPosts} posts left open'
+          : '$name: rebuilt with the leave, every post covered';
+    case LeaveMonthState.keptEdits:
+      return arabic
+          ? '$name: فيه تعديلات بإيدك، فما اتبناش من جديد — ابنِه لو عايز الإجازة تدخل'
+          : '$name: has your own edits, so it was not rebuilt - rebuild it to take the leave';
+    case LeaveMonthState.approved:
+      return arabic
+          ? '$name: معتمد، فما اتغيّرش — الإجازة تتحسب في الشهر الجاي'
+          : '$name: approved, so it was not changed - the leave counts from the next build';
+    case LeaveMonthState.inReview:
+      return arabic
+          ? '$name: عند الدكاترة، فما اتغيّرش لحد ما يخلص'
+          : '$name: with the doctors, so it stays as it is until they answer';
+    case LeaveMonthState.pastMonth:
+      return arabic
+          ? '$name: خلص، فما اتبناش تاني — الإجازة مسجلة على الدكتور وبتطلع في جدول الإجازات'
+          : '$name: already over, so it was not rebuilt - the leave is on the doctor and prints in the leave table';
+    case LeaveMonthState.notBuilt:
+      return arabic
+          ? '$name: لسه ما اتبناش — الإجازة هتتحسب أول ما تبنيه'
+          : '$name: not built yet - the leave is counted when you build it';
+    case LeaveMonthState.failed:
+      return arabic
+          ? '$name: مقدرناش نبنيه بالإجازة (${month.failureKey ?? 'سبب مش معروف'}) — الجدول زي ما هو'
+          : '$name: could not be rebuilt with the leave (${month.failureKey ?? 'no reason given'}) - the table is as it was';
+  }
+}

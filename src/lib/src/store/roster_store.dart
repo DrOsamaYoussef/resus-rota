@@ -76,14 +76,71 @@ class LeaveAnswer {
   final String from;
   final String to;
 
+  /// What the leave did to each built month it falls in, so the head reads
+  /// where the days went instead of being told the leave was "applied".
+  final List<LeaveMonth> months;
+
   const LeaveAnswer({
     required this.moved,
     required this.past,
     required this.from,
     required this.to,
+    this.months = const [],
   });
 
   bool get allPast => moved == 0;
+}
+
+/// What an accepted leave did to one month.
+enum LeaveMonthState {
+  /// Rebuilt with the leave through the same engine the head's own button
+  /// calls, so the days came out of the same rules as any other change.
+  rebuilt,
+
+  /// The month carries hand edits. Rebuilding it would throw the head's own
+  /// work away without asking, so it is left exactly as it stands.
+  keptEdits,
+
+  /// Already approved: it is the department's record, not a draft.
+  approved,
+
+  /// Sent to the doctors and not settled: neither a draft nor a record.
+  inReview,
+
+  /// Never built, so there is nothing to change yet. The leave is on the
+  /// doctor, and the month will be built around it.
+  notBuilt,
+
+  /// Already over. The month is the record of what was worked, so it is not
+  /// rebuilt; the leave is on the doctor and prints in the leave block.
+  pastMonth,
+
+  /// The engine refused or failed. The month is as it was and the answer says
+  /// which reason it gave.
+  failed,
+}
+
+/// One month's part of an accepted leave.
+class LeaveMonth {
+  final int year;
+  final int month;
+  final LeaveMonthState state;
+
+  /// Posts the rebuilt month could not fill. Said out loud, because a leave
+  /// that leaves a shift uncovered is the head's to decide about, not a
+  /// detail to bury under "done".
+  final int openPosts;
+
+  /// The key the store refused with, when [state] is [LeaveMonthState.failed].
+  final String? failureKey;
+
+  const LeaveMonth(
+    this.year,
+    this.month,
+    this.state, {
+    this.openPosts = 0,
+    this.failureKey,
+  });
 }
 
 /// What an approval attempt did.

@@ -15,7 +15,8 @@ class DeviceBackupFile {
 
   const DeviceBackupFile(this.name, this.bytes);
 
-  static DeviceBackupFile capture(AppStore store, {DateTime? now}) {
+  static DeviceBackupFile capture(AppStore store,
+      {DateTime? now, String? label}) {
     final stamp = (now ?? DateTime.now()).toUtc().toIso8601String();
     final document = _snapshot(store)..['writtenAt'] = stamp;
     final text = jsonEncode(document);
@@ -25,8 +26,11 @@ class DeviceBackupFile {
     }
     // Never save a file that this build cannot read back.
     _decode(text, {store.themeId});
+    // A file written for a reason says so in its own name, so the copy taken
+    // just before a restore is never mistaken for the one taken after it.
+    final tag = label == null || label.isEmpty ? '' : '$label-';
     return DeviceBackupFile(
-      'resus-rota-backup-${stamp.replaceAll(':', '-').replaceAll('.', '-')}.json',
+      'resus-rota-backup-$tag${stamp.replaceAll(':', '-').replaceAll('.', '-')}.json',
       bytes,
     );
   }
