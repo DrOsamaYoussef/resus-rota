@@ -187,18 +187,45 @@ class _SetupPageState extends State<SetupPage> {
           // door to the guided path from the full one; it opens the same
           // department the page is editing, so nothing is copied and nothing
           // is re-entered.
-          actions: [
-            TextButton(
-              key: const Key('import-roster-setup'),
-              onPressed: _import,
-              child: Text(l.t('importRoster')),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => GuidedSetupPage(month: widget.month))),
-              child: Text(l.t('guidedMode')),
-            ),
-          ],
+          //
+          // 26 Dec 2026: two text buttons and a two-line title do not fit a
+          // phone's app bar. At 400 px the row overflowed by 85 px, and the
+          // screen that holds the doctors, the shifts and the rules was the one
+          // overflowing. On a narrow window the two doors move into one menu:
+          // the same two doors, reachable, and nothing runs off the edge.
+          actions: MediaQuery.of(context).size.width < 480
+              ? [
+                  PopupMenuButton<String>(
+                    key: const Key('setup-overflow'),
+                    tooltip: l.t('setup'),
+                    onSelected: (choice) {
+                      if (choice == 'import') _import();
+                      if (choice == 'guided') {
+                        Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) =>
+                                GuidedSetupPage(month: widget.month)));
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                          value: 'import', child: Text(l.t('importRoster'))),
+                      PopupMenuItem(
+                          value: 'guided', child: Text(l.t('guidedMode'))),
+                    ],
+                  ),
+                ]
+              : [
+                  TextButton(
+                    key: const Key('import-roster-setup'),
+                    onPressed: _import,
+                    child: Text(l.t('importRoster')),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => GuidedSetupPage(month: widget.month))),
+                    child: Text(l.t('guidedMode')),
+                  ),
+                ],
           bottom: strip,
         ),
         body: views,
@@ -2061,6 +2088,29 @@ class _DoctorsTab extends StatelessWidget {
                               leaveTypes: [...config.leaveTypes, range.type]);
                         }
                         onChanged(next);
+                        // A leave that lands on an approved month is said out
+                        // loud here, at the moment it is saved. The month keeps
+                        // its record and its approval, and the head is told it
+                        // now differs from what he signed: a month that changes
+                        // under his signature in silence is the fault, not the
+                        // leave.
+                        final store = AppScope.of(context);
+                        final months = <String>{};
+                        for (final key in range.dates) {
+                          final at = parseDateKey(key);
+                          final m = store.monthFor(at.year, at.month);
+                          if (m != null && m.isApproved) {
+                            months.add(
+                                '${l.month(at.month)} ${l.digits('${at.year}')}');
+                          }
+                        }
+                        if (months.isNotEmpty && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text(l
+                                .t('leaveTouchesApproved')
+                                .replaceAll('{months}', months.join('، '))),
+                          ));
+                        }
                       },
                     ),
                     IconButton(
@@ -2126,9 +2176,16 @@ class _DoctorsTab extends StatelessWidget {
       BuildContext context, DepartmentConfig config) async {
     final l = L10n.of(context);
     final today = DateTime.now();
-    final first = DateTime(today.year, today.month, today.day);
+    // A leave that already started is the case that actually happens: a doctor
+    // tells the head on the day, and the head has to be able to record it. The
+    // window opens two years back and closes two years on. What the leave does
+    // to the month is not changed by the wider window: the same rules judge it,
+    // the same approval covers it, and a leave that lands on an approved month
+    // is said out loud at the moment it is saved rather than redrawn in silence.
+    final first = DateTime(today.year - 2, today.month, today.day);
+    final last = DateTime(today.year + 2, today.month, today.day);
     DateTime from = first;
-    DateTime to = first;
+    DateTime to = today;
     final typeField = TextEditingController();
     String? problem;
     return showDialog<LeaveRange>(
@@ -2148,7 +2205,7 @@ class _DoctorsTab extends StatelessWidget {
                         final picked = await showDatePicker(
                           context: context,
                           firstDate: first,
-                          lastDate: first.add(const Duration(days: 730)),
+                          lastDate: last,
                           initialDate: from,
                         );
                         if (picked != null) {
@@ -2170,7 +2227,7 @@ class _DoctorsTab extends StatelessWidget {
                         final picked = await showDatePicker(
                           context: context,
                           firstDate: from,
-                          lastDate: first.add(const Duration(days: 730)),
+                          lastDate: last,
                           initialDate: to.isBefore(from) ? from : to,
                         );
                         if (picked != null) {
@@ -2722,3 +2779,4 @@ class _GuidedSetupPageState extends State<GuidedSetupPage> {
     );
   }
 }
+

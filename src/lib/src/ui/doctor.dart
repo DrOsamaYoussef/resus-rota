@@ -333,8 +333,11 @@ class _AskButton extends StatelessWidget {
     DateTime? from;
     DateTime? to;
     DateTime? wanted;
-    final first = DateTime(invite.year, invite.month, 1);
-    final last = DateTime(invite.year, invite.month + 1, 0);
+    // The same window the department's leave editor gives: a leave that began
+    // before the month is a real case, and a link that cannot carry it sends the
+    // head back to the app to fix it by hand.
+    final first = DateTime(invite.year - 2, invite.month, 1);
+    final last = DateTime(invite.year + 2, invite.month + 1, 0);
     // The picker opens where the doctor is, not on the first of the month: he
     // is asking now, and paging from the 1st is work for him.
     final now = DateTime.now();
@@ -503,3 +506,4 @@ class _AskButton extends StatelessWidget {
     );
   }
 }
+
