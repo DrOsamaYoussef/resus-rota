@@ -737,6 +737,9 @@ const Map<String, String> _en = {
   'seed': 'Seed',
   'approvalRefused': 'Approving records these',
   'lockedMonth': 'Locked - switch the month back to draft to edit',
+  'fairnessTolerance':
+      'Fairness tolerance (weekend and holiday shifts)',
+  'fairnessWindow': 'Fairness window (any one code)',
   'paperSize': 'Paper size',
   'cannotGenerate': 'A month cannot be generated yet',
   // The Month tab's two empty states, his design of 21 December and the build
@@ -1544,6 +1547,8 @@ const Map<String, String> _ar = {
   'seed': 'البذرة',
   'approvalRefused': 'الاعتماد يسجّل هذه البنود',
   'lockedMonth': 'مقفول: أعد الشهر إلى مسودة للتعديل',
+  'fairnessTolerance': 'تسامح العدالة (شيفتات الويكند والأعياد)',
+  'fairnessWindow': 'نافذة العدالة (أي كود)',
   'paperSize': 'حجم الورق',
   'cannotGenerate': 'لا يمكن توليد الشهر بعد',
   'missingForGeneration': 'ناقص في القسم',

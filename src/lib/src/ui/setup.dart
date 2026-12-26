@@ -1306,6 +1306,26 @@ class _RulesTab extends StatelessWidget {
           onChanged: (v) => onChanged(config.copyWith(
               rules: rules.copyWith(maxConsecutiveShifts: v))),
         ),
+        // Rule 36 needs the department's own numbers: how far apart two
+        // doctors may be on the weekend and holiday load, and how far apart on
+        // any one code. Without them the rule can only be measured against a
+        // constant typed into the code.
+        _NumberRule(
+          label: l.t('fairnessTolerance'),
+          value: rules.fairnessTolerance,
+          min: 0,
+          max: 10,
+          onChanged: (v) => onChanged(
+              config.copyWith(rules: rules.copyWith(fairnessTolerance: v))),
+        ),
+        _NumberRule(
+          label: l.t('fairnessWindow'),
+          value: rules.fairnessWindow,
+          min: 0,
+          max: 10,
+          onChanged: (v) => onChanged(
+              config.copyWith(rules: rules.copyWith(fairnessWindow: v))),
+        ),
         _NumberRule(
           label: l.t('maxConsecutiveNights'),
           value: rules.maxConsecutiveNights,
