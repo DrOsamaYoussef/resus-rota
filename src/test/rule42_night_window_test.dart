@@ -18,7 +18,7 @@ import 'package:resus_rota/src/model/model.dart';
 DepartmentConfig _department(int nightStartMin) => DepartmentConfig(
       id: 'dept-rule42',
       name: 'Rule 42 ED',
-      hospital: 'Confirmation Hospital',
+      hospital: 'Example Hospital',
       headName: 'Dr Head',
       headTitle: 'Consultant',
       weekendDays: const [5],

@@ -22,7 +22,7 @@ import 'package:resus_rota/src/model/model.dart';
 DepartmentConfig _department() => const DepartmentConfig(
       id: 'dept-rule36',
       name: 'Rule 36 ED',
-      hospital: 'Confirmation Hospital',
+      hospital: 'Example Hospital',
       headName: 'Dr Head',
       headTitle: 'Consultant',
       weekendDays: [5],
