@@ -496,6 +496,15 @@ class Doctor {
   /// sheet. Optional: a sheet with no numbers prints the block empty.
   final String phone;
 
+  /// The email his account signs in with, when he has one.
+  ///
+  /// This is the only thing that ties an account to a row: a name is not an
+  /// identity (two doctors can share one), and a row id is not something a
+  /// person can be asked for. Empty means no account, which is what every row
+  /// saved before accounts existed says - the key is written only when it has a
+  /// value, so those rows are unchanged byte for byte.
+  final String accountEmail;
+
   /// Empty means every shift code in the department.
   final List<String> allowedCodes;
   final List<String> preferredCodes;
@@ -534,6 +543,7 @@ class Doctor {
     this.role = '',
     required this.targetShifts,
     this.phone = '',
+    this.accountEmail = '',
     this.allowedCodes = const [],
     this.preferredCodes = const [],
     this.unavailableDates = const [],
@@ -554,6 +564,7 @@ class Doctor {
     String? role,
     int? targetShifts,
     String? phone,
+    String? accountEmail,
     List<String>? allowedCodes,
     List<String>? preferredCodes,
     List<String>? unavailableDates,
@@ -577,6 +588,7 @@ class Doctor {
         role: role ?? this.role,
         targetShifts: targetShifts ?? this.targetShifts,
         phone: phone ?? this.phone,
+        accountEmail: accountEmail ?? this.accountEmail,
         allowedCodes: allowedCodes ?? this.allowedCodes,
         preferredCodes: preferredCodes ?? this.preferredCodes,
         unavailableDates: unavailableDates ?? this.unavailableDates,
@@ -594,6 +606,7 @@ class Doctor {
         'role': role,
         'targetShifts': targetShifts,
         if (phone.isNotEmpty) 'phone': phone,
+        if (accountEmail.isNotEmpty) 'accountEmail': accountEmail,
         if (leave.isNotEmpty) 'leave': leave.map((l) => l.toJson()).toList(),
         'allowedCodes': allowedCodes,
         'preferredCodes': preferredCodes,
@@ -648,6 +661,7 @@ class Doctor {
         role: (j['role'] as String?) ?? '',
         targetShifts: (j['targetShifts'] as num).toInt(),
         phone: (j['phone'] as String?) ?? '',
+        accountEmail: (j['accountEmail'] as String?) ?? '',
         leave: [
           for (final l in (j['leave'] as List? ?? const []))
             LeaveRange.fromJson((l as Map).cast<String, dynamic>())

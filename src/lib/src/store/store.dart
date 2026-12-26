@@ -1342,6 +1342,7 @@ class AppStore extends ChangeNotifier implements RosterStore {
 
   /// Every month this department has, oldest first. A doctor's invitation is
   /// built from the newest one.
+  @override
   List<MonthSchedule> monthsFor(String departmentId) {
     final list = _months.entries
         .where((e) => e.key.startsWith('$departmentId|'))

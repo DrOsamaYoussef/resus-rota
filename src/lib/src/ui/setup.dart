@@ -2309,6 +2309,10 @@ class _DoctorsTab extends StatelessWidget {
     final name = TextEditingController(text: doctor.name);
     final role = TextEditingController(text: doctor.role);
     final phone = TextEditingController(text: doctor.phone);
+    // The email his account signs in with: the one thing that ties an account
+    // to this row. Empty means no account, which is every row saved before
+    // accounts existed.
+    final accountEmail = TextEditingController(text: doctor.accountEmail);
     final target = TextEditingController(text: '${doctor.targetShifts}');
     // Rule 68: the day his contract starts. Kept on the doctor's row, and
     // copied into a month's own terms when that month is built.
@@ -2339,6 +2343,14 @@ class _DoctorsTab extends StatelessWidget {
                   decoration: InputDecoration(
                       labelText: l.t('phone'),
                       helperText: l.t('phoneHint')),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: accountEmail,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(
+                      labelText: l.t('accountEmail'),
+                      helperText: l.t('accountEmailHint')),
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -2490,6 +2502,7 @@ class _DoctorsTab extends StatelessWidget {
                   doctor.copyWith(
                     name: name.text.trim(),
                     phone: phone.text.trim(),
+                    accountEmail: accountEmail.text.trim(),
                     role: role.text.trim(),
                     targetShifts: int.tryParse(target.text.trim()) ??
                         doctor.targetShifts,
