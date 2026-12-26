@@ -139,7 +139,7 @@ class _SettingsDoor extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: p.muted),
+              Icon(opensChevron(context), color: p.muted),
             ],
           ),
         ),
@@ -173,7 +173,7 @@ class AppSettingsPage extends StatelessWidget {
             children: [
               Expanded(
                 child: _ChoiceTile(
-                  label: 'English',
+                  label: l.t('languageEnglish'),
                   selected: store.languageCode == 'en',
                   onTap: () => store.setLanguage('en'),
                 ),
@@ -181,7 +181,7 @@ class AppSettingsPage extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: _ChoiceTile(
-                  label: 'العربية',
+                  label: l.t('languageArabic'),
                   selected: store.languageCode == 'ar',
                   onTap: () => store.setLanguage('ar'),
                 ),
@@ -234,9 +234,6 @@ class _DataCard extends StatelessWidget {
   int get _doctors => store.departments.fold<int>(0, (n, d) => n + d.doctors.length);
   int get _requests => store.requests.length;
 
-  String _plural(int n, String one, String many) =>
-      '$n ${n == 1 ? one : many}';
-
   Future<void> _run(BuildContext context, {required bool factory}) async {
     final path = await store.writeBackup(includeDepartments: factory);
     if (path == null) {
@@ -268,8 +265,8 @@ class _DataCard extends StatelessWidget {
           children: [
             Text(l.t('clearRostersWhat')),
             const SizedBox(height: 8),
-            Text('• ${_plural(_months, 'month', 'months')}'
-                '${_approved > 0 ? ' · ${_plural(_approved, 'approved', 'approved')}' : ''}'),
+            Text('• ${l.count('month', _months)}'
+                '${_approved > 0 ? ' · ${l.count('approved', _approved)}' : ''}'),
             const SizedBox(height: 8),
             Text(l.t('clearRostersKeeps')),
             const SizedBox(height: 8),
@@ -308,13 +305,13 @@ class _DataCard extends StatelessWidget {
             children: [
               Text(l.t('factoryResetWhat')),
               const SizedBox(height: 8),
-              Text('• ${_plural(_departments, 'department', 'departments')}'
-                  ' · ${_plural(_doctors, 'doctor', 'doctors')}'),
-              Text('• ${_plural(_months, 'month', 'months')}'
-                  '${_approved > 0 ? ' · ${_plural(_approved, 'approved', 'approved')}' : ''}'),
+              Text('• ${l.count('department', _departments)}'
+                  ' · ${l.count('doctor', _doctors)}'),
+              Text('• ${l.count('month', _months)}'
+                  '${_approved > 0 ? ' · ${l.count('approved', _approved)}' : ''}'),
               Text('• ${l.t('settingsToo')}'),
               if (_requests > 0)
-                Text('• ${_plural(_requests, 'request', 'requests')}'),
+                Text('• ${l.count('request', _requests)}'),
               const SizedBox(height: 8),
               Text(l.t('noUndo'),
                   style: Theme.of(context)

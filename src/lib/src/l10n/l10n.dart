@@ -11,7 +11,53 @@ class L10n {
   static L10n of(BuildContext context) =>
       Localizations.of<L10n>(context, L10n) ?? const L10n(Locale('en'), _en);
 
-  String t(String key) => _m[key] ?? _en[key] ?? key;
+  /// Whether the reader is reading Arabic. One question, asked once, so that no
+  /// screen writes its own `languageCode == 'ar'` and drifts from the rule.
+  bool get isArabic => locale.languageCode == 'ar';
+
+  /// The written rule for digits and dates, and the only door a number or a
+  /// date is shown through.
+  ///
+  /// Item 50 of the build order ("Arabic and English, with one written rule for
+  /// digits and dates"); in the product specification R-10, and enforced there
+  /// by G-20 - forbidden: a sentence, a label or a date that exists in one
+  /// language only, or a date whose digits reverse. The rules document itself
+  /// (v1.20) states no language rule: rule 50 there is print, export and share.
+  ///
+  /// The rule, in one sentence: in Arabic every run of digits is laid out as a
+  /// left-to-right run of its own, so a date can never render with its digits
+  /// reversed; in English the text is left exactly as it was.
+  ///
+  /// It is applied in two places and nowhere else:
+  ///  * [t] isolates the digit runs of every translated sentence, so a number a
+  ///    template carries cannot come out reversed and no screen has to
+  ///    remember to wrap it;
+  ///  * [digits] isolates a number or a date a screen composes itself, and
+  ///    [number], [count], [dayDate], [dateKeyLabel], [monthYear] and [stamp]
+  ///    all go through it.
+  /// A screen that writes a number or a date straight into a `Text` is the
+  /// defect the rule exists to prevent, and test/item50_language_rule_test.dart
+  /// fails on one.
+  String t(String key) {
+    final sentence = _m[key] ?? _en[key] ?? key;
+    return isolateDigits(sentence);
+  }
+
+  /// Every run of digits in [text], each run isolated on its own.
+  ///
+  /// A whole sentence is never wrapped: isolating an Arabic sentence would make
+  /// it a left-to-right paragraph and turn the sentence around. Only the runs
+  /// that carry digits are wrapped, which is why this is not [digits].
+  String isolateDigits(String text) {
+    if (!isArabic) return text;
+    if (!_digitRun.hasMatch(text)) return text;
+    return text.replaceAllMapped(_digitRun, (m) => '\u2066${m[0]}\u2069');
+  }
+
+  /// A run of digits, with the separators a number, a clock, a date or a ratio
+  /// is written with. Two runs side by side stay two runs: "5 12" is not one
+  /// number and is not isolated as one.
+  static final RegExp _digitRun = RegExp(r'[0-9]+(?:[:.,/-][0-9]+)*');
 
   /// Rule 51: why a post is open, in the reader's language. The engine hands
   /// over the reason's code, never the sentence.
@@ -36,10 +82,17 @@ class L10n {
   /// Every screen formats its numbers and dates through here, so there is one
   /// answer to "how is a number shown" rather than one per widget.
   String digits(String run) {
-    if (locale.languageCode != 'ar') return run;
+    if (!isArabic) return run;
     if (!RegExp(r'[0-9]').hasMatch(run)) return run;
     return '\u2066$run\u2069';
   }
+
+  /// The characters bidi isolation adds, taken back off before a stored value is
+  /// read. A value that has been through a sentence can come back here - a date
+  /// key that was shown and then typed or passed on - and `2026-12-05` must
+  /// still parse.
+  static String stripBidi(String value) =>
+      value.replaceAll(RegExp('[\u2066-\u2069\u200e\u200f\u202a-\u202e]'), '');
 
   /// A count, isolated the same way. A negative number keeps its sign inside the
   /// run, so the minus is not pushed to the far end of the sentence.
@@ -51,7 +104,7 @@ class L10n {
 
   /// A stored yyyy-MM-dd as a person reads it. The ISO form is a record.
   String dateKeyLabel(String key) {
-    final parts = key.split('-');
+    final parts = stripBidi(key).split('-');
     if (parts.length != 3) return key;
     final y = int.tryParse(parts[0]);
     final m = int.tryParse(parts[1]);
@@ -73,7 +126,7 @@ class L10n {
   /// ten, eleven and more) and a bare noun beside a number reads as a mistake,
   /// so the noun changes with the count. English needs only the number.
   String count(String unit, int n, {String? englishPlural}) {
-    if (locale.languageCode != 'ar') {
+    if (!isArabic) {
       // English counts too: "129 shifts", "5 breaches", never "5 breach".
       const plurals = {
         'shift': 'shifts',
@@ -82,6 +135,10 @@ class L10n {
         'breach': 'breaches',
         'post': 'posts',
         'night': 'nights',
+        'month': 'months',
+        'department': 'departments',
+        'request': 'requests',
+        'approved': 'approved',
         'block': 'blocks',
         'switch': 'switches',
         'override': 'overrides',
@@ -95,14 +152,21 @@ class L10n {
       'doctor': ['طبيب', 'طبيبان', 'أطباء', 'طبيبًا'],
       'breach': ['مخالفة', 'مخالفتان', 'مخالفات', 'مخالفة'],
       'post': ['شيفت', 'شيفتتان', 'شيفتات', 'شيفتًا'],
+      'month': ['شهر', 'شهران', 'أشهر', 'شهرًا'],
+      'department': ['قسم', 'قسمان', 'أقسام', 'قسمًا'],
+      'request': ['طلب', 'طلبان', 'طلبات', 'طلبًا'],
+      'approved': ['شهر معتمد', 'شهران معتمدان', 'معتمدة', 'معتمدًا'],
+      'night': ['ليلة', 'ليلتان', 'ليالٍ', 'ليلة'],
+      'block': ['كتلة', 'كتلتان', 'كتل', 'كتلة'],
+      'switch': ['تبديل', 'تبديلان', 'تبديلات', 'تبديلًا'],
     };
     final f = forms[unit];
-    if (f == null) return '$n $unit';
+    if (f == null) return '${digits('$n')} $unit';
     if (n == 0) return 'لا ${f[0]}';
     if (n == 1) return '${f[0]} واحد';
     if (n == 2) return f[1];
-    if (n <= 10) return '$n ${f[2]}';
-    return '$n ${f[3]}';
+    if (n <= 10) return '${digits('$n')} ${f[2]}';
+    return '${digits('$n')} ${f[3]}';
   }
 
   /// The rule label and the breach sentence in the reader's language. The
@@ -112,7 +176,7 @@ class L10n {
   /// The app's own default shift names, said in the reader's language. A label
   /// the department typed is shown exactly as typed.
   String shiftLabel(String label) {
-    if (locale.languageCode != 'ar') return label;
+    if (!isArabic) return label;
     const names = {
       'Morning': 'صباحي',
       'Evening': 'مسائي',
@@ -126,7 +190,7 @@ class L10n {
   /// The grades the app offers, in the reader's language. Free text is shown as
   /// typed.
   String roleLabel(String role) {
-    if (locale.languageCode != 'ar') return role;
+    if (!isArabic) return role;
     const names = {
       'Consultant': 'استشاري',
       'Specialist': 'أخصائي',
@@ -139,7 +203,7 @@ class L10n {
 
   /// A measured ceiling with its value, counted: "18 يومًا راحة متتالية".
   String measurePhrase(String measure, int value) {
-    if (locale.languageCode != 'ar') return '$value ${t('measure_$measure')}';
+    if (!isArabic) return '$value ${t('measure_$measure')}';
     switch (measure) {
       case 'daysOffInRow':
         return '${count('day', value)} راحة متتالية';
@@ -159,7 +223,7 @@ class L10n {
   /// ISO form is a record, not something a head is shown, and the milliseconds
   /// in it mean nothing to him.
   String stamp(String iso) {
-    final parsed = DateTime.tryParse(iso);
+    final parsed = DateTime.tryParse(stripBidi(iso));
     if (parsed == null) return iso;
     final local = parsed.toLocal();
     final hh = local.hour.toString().padLeft(2, '0');
@@ -167,11 +231,17 @@ class L10n {
     return '${dayDate(local)} ${digits('${local.year}')}, ${digits('$hh:$mm')}';
   }
 
+  /// A month and a year as a person reads it: "December 2026" / "ديسمبر 2026".
+  /// The one way the app names a month outside a single day, so a period is
+  /// never written with the framework's own date formatter, which counts in
+  /// Arabic-Indic digits in Arabic and so reads in a second digit set.
+  String monthYear(int year, int m) => '${month(m)} ${digits('$year')}';
+
   String ruleLabel(int rule) =>
-      locale.languageCode == 'ar' ? 'القاعدة $rule' : 'Rule $rule';
+      isArabic ? 'القاعدة ${digits('$rule')}' : 'Rule $rule';
 
   String measureName(String m) {
-    if (locale.languageCode != 'ar') return m;
+    if (!isArabic) return m;
     const names = {
       'blocks': 'عدد الكتل',
       'singleDayBlocks': 'الكتل ليوم واحد',
@@ -186,33 +256,36 @@ class L10n {
     // The reported ceilings read as a phrase in both languages; in English the
     // engine's own identifier ("daysOffInRow") is not a sentence a head reads.
     if (key == 'ceiling') {
-      final value = int.tryParse(args['value'] ?? '') ?? 0;
+      final value = int.tryParse(stripBidi(args['value'] ?? '')) ?? 0;
       final measure = measurePhrase(args['measure'] ?? '', value);
-      return locale.languageCode == 'ar'
-          ? '$measure فوق سقف ${args['cap'] ?? ''}'
+      return isArabic
+          ? '$measure فوق سقف ${isolateDigits(args['cap'] ?? '')}'
           : '$measure over a ceiling of ${args['cap'] ?? ''}';
     }
     if (key == 'coverShort') {
       final when = dateKeyLabel(args['date'] ?? '');
       final where = when.isEmpty ? '' : '$when, ';
-      return locale.languageCode == 'ar'
+      return isArabic
           ? '$whereالمنصب ${args['code'] ?? ''} بلا طبيب'
           : '$where${t('postWord')} ${args['code'] ?? ''} has no doctor';
     }
-    if (key == 'numberOff' && locale.languageCode != 'ar') {
+    if (key == 'numberOff' && !isArabic) {
       final clause = shortWhyEn(args);
       return clause.isEmpty ? fallback : '$fallback - $clause';
     }
     if (key == 'coverNoOneAllowed') {
-      return locale.languageCode == 'ar'
+      return isArabic
           ? '${args['code'] ?? ''} في التغطية ولا يوجد طبيب مسموح له بالعمل عليه، '
               'لذا لا يمكن ملؤها كما هي.'
           : '${args['code'] ?? ''} is on the cover and no doctor is allowed to '
               'work it, so the cover cannot be filled as it stands.';
     }
-    if (key == null || locale.languageCode != 'ar') return fallback;
-    String a(String k) => args[k] ?? '';
-    int n(String k) => int.tryParse(args[k] ?? '') ?? 0;
+    if (key == null || !isArabic) return fallback;
+    // Every value a sentence carries goes through the same door as the sentence
+    // itself: hours, caps, ratios and codes are digit runs too, and an hour
+    // written "11.5" inside an Arabic clause reverses like a date does.
+    String a(String k) => isolateDigits(args[k] ?? '');
+    int n(String k) => int.tryParse(stripBidi(args[k] ?? '')) ?? 0;
     switch (key) {
       case 'coverShort':
         return 'نقص ${count('shift', n('n'))} ${a('code')} '
@@ -1037,6 +1110,77 @@ const Map<String, String> _en = {
   'rotaShortOfNumber': '{n} short of his number',
   'rotaOverNumber': '{n} over his number',
   'rotaAtNumber': 'at his number',
+  // Item 50: the screens that used to carry their own bilingual pair. A sentence
+  // a reader sees lives in these maps, not in the screen, so the audit can see
+  // it (plan, 22 December 2026, section 3).
+  'firstRunQuestion': 'How would you like to start?',
+  'firstRunBackupTitle': 'I have a backup',
+  'firstRunBackupBody': 'Restore your departments and months.',
+  'firstRunImportTitle': 'I have an old roster file',
+  'firstRunImportBody': 'Import an existing roster.',
+  'firstRunFreshTitle': 'Start from scratch',
+  'firstRunFreshBody': 'Set up your first department.',
+  'backupRestoreTitle': 'Backup & restore',
+  'backupDownloadStarted': 'Download started: {name}',
+  'backupSavedAs': 'Backup saved: {name}',
+  'backupSaveFailed': 'Could not save the backup. No data changed.',
+  'backupNotValid':
+      'This is not a readable full Resus-Rota backup. No data changed.',
+  'backupOpenFailed': 'Could not open the file. No data changed.',
+  'backupReplaceTitle': 'Replace data on this device?',
+  'backupReplaceBody':
+      'The selected backup will replace all current departments, months, requests, and settings. Anything not in the file will be removed.',
+  'backupReplaceAction': 'Replace and restore',
+  'backupRestored': 'Backup restored.',
+  'backupStale': 'Device data changed. Choose the file again to review it.',
+  'backupRollbackFailed':
+      'Could not finish restoring or recover the saved copy. Keep this app open and download a backup of the data still on screen before closing it.',
+  'backupRestoreFailed': 'Could not restore. Your current data is unchanged.',
+  'backupIntro':
+      'Save all departments, months and settings in one file. It contains staff data. Keep it somewhere private.',
+  'backupSaveAction': 'Save backup',
+  'backupChooseAction': 'Choose a backup file',
+  'backupReviewAction': 'Review replacement',
+  'backupFrom': 'Backup from {date}',
+  'backupInThisFile': 'In this file',
+  'backupNoMonths': 'No saved months',
+  'backupOnDeviceNow': 'On this device now (will be replaced)',
+  'backupWillReplace': 'Current data and settings will be replaced, not merged.',
+  'backupDiscardsDraft': 'The open unsaved draft will also be discarded.',
+  'backupCounts':
+      'Departments: {departments} · Months: {months}\nRequests: {requests} · Settings versions: {settings}',
+  'listSeparator': ', ',
+  'languageEnglish': 'English',
+  'languageArabic': 'العربية',
+  'leftOn': 'left {date}',
+  'nightWord': 'night',
+  'accountsTitle': 'Accounts',
+  'accountsDemo': 'Accounts (demo)',
+  'accountsDemoHint': 'Sign-in on an invented department. It does not touch your months.',
+  'accountsDemoBanner': 'A demo section on an invented department. Nothing here reads or changes a month.',
+  'accountsNoAddress': 'No accounts address is set in this build. Build with --dart-define=ACCOUNTS_URL=https://... to reach the service.',
+  'accountsEmail': 'Email',
+  'accountsPassword': 'Password',
+  'accountsSignIn': 'Sign in',
+  'accountsSignOut': 'Sign out',
+  'accountsCreateHead': 'Create the department and its head',
+  'accountsCreateHeadHint': 'The first account of a department is its head. The email and the password above are the ones used.',
+  'accountsDepartmentName': 'Department name',
+  'accountsSignedIn': 'Signed in',
+  'accountsDepartmentValue': 'Department: {name}',
+  'accountsRoleValue': 'Role: {role}',
+  'accountsRoleHead': 'head',
+  'accountsRoleDoctor': 'doctor',
+  'accountsSessionEnds': 'The session ends {when}',
+  'accountsInviteTitle': 'Invite a doctor',
+  'accountsDoctorId': 'Doctor id (optional)',
+  'accountsInvite': 'Make an invite link',
+  'accountsInviteLink': 'Invite link',
+  'accountsInviteOnce': 'The link is shown once. The service keeps only its hash.',
+  'accountsInviteNotYet': 'The doctor opens it to set a password, up to {when}. That page is the next step and is not in this build yet.',
+  'accountsBusy': 'Working...',
+  'accountsWrong': 'Email or password is wrong',
+  'accountsExpired': 'The session has ended. Sign in again.',
 };
 
 const Map<String, String> _ar = {
@@ -1756,6 +1900,74 @@ const Map<String, String> _ar = {
   'rotaShortOfNumber': 'ناقص {n} عن رقمه',
   'rotaOverNumber': 'زائد {n} عن رقمه',
   'rotaAtNumber': 'عند رقمه',
+  'firstRunQuestion': 'تحب تبدأ إزاي؟',
+  'firstRunBackupTitle': 'عندي نسخة احتياطية',
+  'firstRunBackupBody': 'استعيد الأقسام والشهور من الملف.',
+  'firstRunImportTitle': 'عندي ملف جدول قديم',
+  'firstRunImportBody': 'استورد جدول موجود.',
+  'firstRunFreshTitle': 'أبدأ من الأول',
+  'firstRunFreshBody': 'اضبط إعدادات أول قسم.',
+  'backupRestoreTitle': 'النسخ الاحتياطي والاستعادة',
+  'backupDownloadStarted': 'بدأ تنزيل الملف: {name}',
+  'backupSavedAs': 'اتحفظت النسخة: {name}',
+  'backupSaveFailed': 'مقدرناش نحفظ النسخة الاحتياطية. مفيش بيانات اتغيّرت.',
+  'backupNotValid':
+      'الملف مش نسخة كاملة صالحة من Resus-Rota. مفيش بيانات اتغيّرت.',
+  'backupOpenFailed': 'مقدرناش نفتح الملف. مفيش بيانات اتغيّرت.',
+  'backupReplaceTitle': 'تستبدل البيانات على الجهاز ده؟',
+  'backupReplaceBody':
+      'النسخة اللي اخترتها هتستبدل كل الأقسام والشهور والطلبات والإعدادات الحالية. أي حاجة مش في الملف هتتمسح.',
+  'backupReplaceAction': 'استبدال واستعادة',
+  'backupRestored': 'تمت استعادة النسخة.',
+  'backupStale': 'البيانات اتغيّرت. اختار الملف تاني عشان تراجع التغييرات.',
+  'backupRollbackFailed':
+      'الاستعادة مرجعتش كل البيانات المحفوظة. سيب التطبيق مفتوح ونزّل نسخة من البيانات اللي لسه ظاهرة قبل ما تقفله.',
+  'backupRestoreFailed': 'الاستعادة ما تمتّش. بياناتك الحالية ما اتغيّرتش.',
+  'backupIntro':
+      'احفظ كل الأقسام والشهور والإعدادات في ملف واحد. فيه بيانات فريق العمل، فاحتفظ بيه في مكان خاص.',
+  'backupSaveAction': 'حفظ نسخة احتياطية',
+  'backupChooseAction': 'اختيار ملف نسخة احتياطية',
+  'backupReviewAction': 'مراجعة الاستبدال',
+  'backupFrom': 'نسخة احتياطية بتاريخ {date}',
+  'backupInThisFile': 'محتوى الملف',
+  'backupNoMonths': 'مفيش شهور محفوظة',
+  'backupOnDeviceNow': 'الموجود على الجهاز دلوقتي (هيتستبدل)',
+  'backupWillReplace': 'البيانات والإعدادات الحالية هتتستبدل، مش هتتدمج.',
+  'backupDiscardsDraft': 'المسودة المفتوحة غير المحفوظة هتتمسح كمان.',
+  'backupCounts':
+      'الأقسام: {departments} · الشهور: {months}\nالطلبات: {requests} · إصدارات الإعدادات: {settings}',
+  'listSeparator': '، ',
+  'languageEnglish': 'English',
+  'languageArabic': 'العربية',
+  'leftOn': 'غادر {date}',
+  'nightWord': 'ليلي',
+  'accountsTitle': 'الحسابات',
+  'accountsDemo': 'الحسابات (قسم تجريبي)',
+  'accountsDemoHint': 'دخول على قسم مخترع. مش بيلمس شهورك.',
+  'accountsDemoBanner': 'قسم تجريبي على قسم مخترع. مفيش حاجة هنا بتقرا أو بتغيّر شهر.',
+  'accountsNoAddress': 'مفيش عنوان للحسابات في البيلد ده. ابني بـ --dart-define=ACCOUNTS_URL=https://... عشان توصل للخدمة.',
+  'accountsEmail': 'الإيميل',
+  'accountsPassword': 'كلمة السر',
+  'accountsSignIn': 'دخول',
+  'accountsSignOut': 'خروج',
+  'accountsCreateHead': 'أنشئ القسم ورئيسه',
+  'accountsCreateHeadHint': 'أول حساب في القسم هو رئيسه. الإيميل وكلمة السر اللي فوق هما اللي هيتستخدموا.',
+  'accountsDepartmentName': 'اسم القسم',
+  'accountsSignedIn': 'مسجّل الدخول',
+  'accountsDepartmentValue': 'القسم: {name}',
+  'accountsRoleValue': 'الدور: {role}',
+  'accountsRoleHead': 'رئيس القسم',
+  'accountsRoleDoctor': 'طبيب',
+  'accountsSessionEnds': 'الجلسة بتنتهي {when}',
+  'accountsInviteTitle': 'اعزم طبيب',
+  'accountsDoctorId': 'معرّف الطبيب (اختياري)',
+  'accountsInvite': 'اعمل لينك دعوة',
+  'accountsInviteLink': 'لينك الدعوة',
+  'accountsInviteOnce': 'اللينك بيظهر مرة واحدة. الخدمة بتحتفظ بهاشه بس.',
+  'accountsInviteNotYet': 'الطبيب بيفتحه عشان يحط كلمة سر، لحد {when}. الصفحة دي هي الخطوة الجاية ولسه مش في البيلد ده.',
+  'accountsBusy': 'شغال...',
+  'accountsWrong': 'الإيميل أو كلمة السر غلط',
+  'accountsExpired': 'الجلسة خلصت. ادخل تاني.',
 };
 
 /// v848 (main, 22 Dec): ONE CLAUSE NAMING WHY A DOCTOR IS SHORT. The validator
@@ -1790,3 +2002,46 @@ String shortWhyAr(Map<String, String> args) {
 }
 
 
+/// Where a sentence a reader sees is allowed to live outside the key maps.
+///
+/// The plan of 22 December 2026 is explicit: a sentence a doctor reads lives in
+/// the key maps, not inline in the code, because inline prose with its own
+/// Arabic branch is translated and invisible at the same time - the key audit
+/// only sees keys a screen calls. One exception is allowed: a string used once,
+/// in one language pair, may stay inline if it is registered in a list the audit
+/// reads. This is that list.
+///
+/// Each entry is a file under `lib/` that carries a word in Arabic, or a
+/// bilingual pair, outside `l10n.dart`, with the reason it is not a key. The
+/// audit in test/item50_language_rule_test.dart fails on a file with Arabic in it
+/// that is not here, and on an entry here for a file that no longer has one: the
+/// list cannot rot in either direction.
+const List<String> inlineProse = [
+  // The four theme names, each with its Arabic beside it in one place. They are
+  // shown in Settings through Palette.name, which picks the language.
+  'src/theme/theme.dart',
+  // The honorifics a name may begin with, in both scripts. They are read, not
+  // written: the parser strips a title off a name.
+  'src/ui/widgets.dart',
+  // The Arabic list separator, the one punctuation mark that differs. It is
+  // written where a list is joined, not read from a sentence.
+  'src/ui/today.dart',
+  'src/ui/setup.dart',
+  // The import vocabularies: the words a department's own workbook uses for a
+  // month, a leave, a name column or a notes sheet. They are matched, never
+  // shown, and they belong to the reader's file rather than to the app.
+  'src/import/sheet_month.dart',
+  'src/import/code_mapper.dart',
+  'src/import/grid_finder.dart',
+  'src/import/workbook_import.dart',
+  'src/ui/import_month.dart',
+  // The validator's own names for two rules, carried from the rules document in
+  // the language the document states them in.
+  'src/validation/validator.dart',
+  // Comments that quote the owner's own words, kept in his language because the
+  // wording is his.
+  'src/model/model.dart',
+  'src/engine/fairness_stages.dart',
+  'src/ui/month.dart',
+  'src/ui/month_table.dart',
+];

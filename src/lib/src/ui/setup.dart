@@ -250,10 +250,12 @@ class _ShiftsTab extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 10),
             child: Card(
               child: ListTile(
-                title: Text('${shift.code}  ·  ${shift.timeRange}'),
-                subtitle: Text(
-                    '${shift.label.isEmpty ? '' : '${l.shiftLabel(shift.label)} · '}${shift.durationMinutes ~/ 60}h'
-                    '${config.isNightShift(shift.code) ? ' · night' : ''}'),
+                title:
+                    Text(l.isolateDigits('${shift.code}  ·  ${shift.timeRange}')),
+                subtitle: Text(l.isolateDigits(
+                    '${shift.label.isEmpty ? '' : '${l.shiftLabel(shift.label)} · '}'
+                    '${l.digits('${shift.durationMinutes ~/ 60}h')}'
+                    '${config.isNightShift(shift.code) ? ' · ${l.t('nightWord')}' : ''}')),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -699,7 +701,7 @@ class _CoverageTab extends StatelessWidget {
       children: [
         Text(l.t('coverage'), style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 4),
-        Text('${config.postsPerWeek()} ${l.t('postsPerWeek')}',
+        Text(l.isolateDigits('${config.postsPerWeek()} ${l.t('postsPerWeek')}'),
             style: Theme.of(context).textTheme.bodySmall),
         // Shown whenever the month has a post, not only when the numbers are
         // above zero: a department whose numbers are all zero used to draw
@@ -724,9 +726,9 @@ class _CoverageTab extends StatelessWidget {
                     Text(
                       l
                           .t('coverArithmetic')
-                          .replaceAll('{posts}', '$posts')
+                          .replaceAll('{posts}', l.digits('$posts'))
                           .replaceAll('{month}', l.month(shown.month))
-                          .replaceAll('{owed}', '$owed'),
+                          .replaceAll('{owed}', l.digits('$owed')),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: blocked.isNotEmpty ? p.warning : p.muted),
                     ),
@@ -736,7 +738,7 @@ class _CoverageTab extends StatelessWidget {
                             .t(owed - posts == 1
                                 ? 'coverSurplusGapOne'
                                 : 'coverSurplusGap')
-                            .replaceAll('{extra}', '${owed - posts}'),
+                            .replaceAll('{extra}', l.digits('${owed - posts}')),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color:
                                 blocked.isNotEmpty ? p.warning : p.muted),
@@ -766,7 +768,7 @@ class _CoverageTab extends StatelessWidget {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: Text('${shift.code} · ${shift.label}'),
+              title: Text(l.isolateDigits('${shift.code} · ${shift.label}')),
               value: shift.distributable,
               onChanged: (v) => onChanged(config.copyWith(shiftCodes: [
                 for (final c in config.shiftCodes)
@@ -956,6 +958,7 @@ class _CountStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = L10n.of(context);
     final active = count > 0;
     final p = paletteOf(context);
     return Container(
@@ -972,7 +975,7 @@ class _CountStepper extends StatelessWidget {
             icon: const Icon(Icons.remove, size: 16),
             onPressed: count == 0 ? null : () => onChanged(count - 1),
           ),
-          Text('$code ×$count',
+          Text(l.isolateDigits('$code ×$count'),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: active ? p.accent : null)),
@@ -1162,12 +1165,12 @@ class _SurplusOrderCardState extends State<_SurplusOrderCard> {
                     children: [
                       SizedBox(
                         width: 26,
-                        child: Text('${i + 1}.',
+                        child: Text(l.digits('${i + 1}.'),
                             style: Theme.of(context).textTheme.bodyMedium),
                       ),
                       Expanded(
-                        child: Text(
-                            '${rows[i].code} · ${l.weekday(rows[i].weekday)}',
+                        child: Text(l.isolateDigits(
+                            '${rows[i].code} · ${l.weekday(rows[i].weekday)}'),
                             style: Theme.of(context).textTheme.bodyMedium),
                       ),
                       IconButton(
@@ -1554,10 +1557,12 @@ class _HourStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = L10n.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('$label ', style: Theme.of(context).textTheme.bodySmall),
+        Text('${l.isolateDigits(label)} ',
+            style: Theme.of(context).textTheme.bodySmall),
         IconButton(
           visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.remove_circle_outline, size: 18),
@@ -1926,6 +1931,7 @@ class _NumberRule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = L10n.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Card(
@@ -1941,7 +1947,7 @@ class _NumberRule extends StatelessWidget {
               ),
               SizedBox(
                 width: 34,
-                child: Text('$value',
+                child: Text(l.digits('$value'),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleMedium),
               ),
@@ -2043,12 +2049,12 @@ class _DoctorsTab extends StatelessWidget {
             child: Card(
               child: ListTile(
                 title: Text(doctor.name),
-                subtitle: Text(
+                subtitle: Text(l.isolateDigits(
                     '${doctor.role.isEmpty ? '' : '${l.roleLabel(doctor.role)} · '}'
                     '${doctor.targetShifts} · '
                     '${doctor.allowedCodes.isEmpty ? l.t('allShifts') : doctor.allowedCodes.join(' ')}'
                     '${doctor.leave.isEmpty ? '' : ' · ${l.t('leave')} ${_leaveDays(doctor)}'}'
-                    '${doctor.phone.isEmpty ? '' : ' · ${doctor.phone}'}'),
+                    '${doctor.phone.isEmpty ? '' : ' · ${doctor.phone}'}')),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

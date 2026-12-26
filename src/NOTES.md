@@ -56,6 +56,20 @@ document states rather than one it has proved.
   mode as a setting.
 - Rule 42: night is defined by the department's night window (start, end).
 - Rule 50: paper size is an export setting (S30), A4 by default.
+- Item 50 of the build order - Arabic and English with one written rule for
+  digits and dates (R-10 and G-20 of the product specification; the rules
+  document states no language rule): the rule is written once in
+  `lib/src/l10n/l10n.dart` above `t`. In Arabic every run of digits is laid out
+  as a left-to-right run of its own, through `t` for a translated sentence and
+  through `digits` for a number or a date a screen composes itself; English is
+  untouched. The screens' numbers, dates and layout follow it: the month grid,
+  Rota, Week, the analysis table, the arithmetic lines, the backup preview and
+  the import preview; and the chevrons that mean back and forward are chosen by
+  direction in one place. `test/item50_language_rule_test.dart` holds the line:
+  the two maps carry the same keys, every key a screen asks for is in both, every
+  file that carries Arabic outside the maps is registered in `L10n.inlineProse`,
+  no screen writes a number straight into a `Text`, and no screen lays out by
+  left and right.
 
 - Rule 13/14 state machine, rule 16 tail read, rule 37/39 measurement, rule 50
   paper size: tests in `test/month_state_test.dart`, `test/continuity_test.dart`,

@@ -134,13 +134,14 @@ class AnalysisTable extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      border: Border(
+                      border: BorderDirectional(
                           bottom: BorderSide(color: p.border),
-                          left: BorderSide(color: p.border)),
+                          start: BorderSide(color: p.border)),
                     ),
                     // Always a number, never a dash: the rule says a cell
                     // starts from zero, so zero is written.
-                    child: Text('${counts[doctor.id]?[code] ?? 0}',
+                    child: Text(
+                        l.digits('${counts[doctor.id]?[code] ?? 0}'),
                         style: text.bodySmall),
                   ),
               ],
@@ -164,10 +165,11 @@ class AnalysisTable extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                         color: p.surfaceAlt,
-                        border: Border(
-                            left: BorderSide(color: p.border))),
+                        border: BorderDirectional(
+                            start: BorderSide(color: p.border))),
                     child: Text(
-                        '${counts.values.fold<int>(0, (sum, row) => sum + (row[code] ?? 0))}',
+                        l.digits(
+                            '${counts.values.fold<int>(0, (sum, row) => sum + (row[code] ?? 0))}'),
                         style: text.bodySmall
                             ?.copyWith(fontWeight: FontWeight.w700)),
                   ),

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../export/sheet_launcher.dart';
+import '../l10n/l10n.dart';
 import '../store/backup.dart';
 import '../store/store.dart';
 import '../theme/theme.dart';
@@ -19,7 +20,7 @@ class BackupRestorePage extends StatefulWidget {
   const BackupRestorePage({super.key, this.pickFile, this.saveFile});
 
   static String title(BuildContext context) =>
-      _tr(context, 'Backup & restore', 'النسخ الاحتياطي والاستعادة');
+      L10n.of(context).t('backupRestoreTitle');
 
   @override
   State<BackupRestorePage> createState() => _BackupRestorePageState();
@@ -31,7 +32,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
   bool _confirming = false;
   String? _status;
 
-  String tr(String en, String ar) => _tr(context, en, ar);
+  L10n get l => L10n.of(context);
 
   Future<void> _save(AppStore store) async {
     if (_busy) return;
@@ -44,20 +45,14 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
       final name = await (widget.saveFile ?? _saveBackup)(file);
       if (!mounted || name == null) return;
       setState(
-        () => _status = kIsWeb
-            ? tr(
-                'Download started: $name',
-                'بدأ تنزيل الملف: $name',
-              )
-            : tr('Backup saved: $name', 'اتحفظت النسخة: $name'),
+        () => _status = l
+            .t(kIsWeb ? 'backupDownloadStarted' : 'backupSavedAs')
+            .replaceAll('{name}', name),
       );
     } on Object {
       if (!mounted) return;
       setState(
-        () => _status = tr(
-          'Could not save the backup. No data changed.',
-          'مقدرناش نحفظ النسخة الاحتياطية. مفيش بيانات اتغيّرت.',
-        ),
+        () => _status = l.t('backupSaveFailed'),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -88,18 +83,12 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     } on FormatException {
       if (!mounted) return;
       setState(
-        () => _status = tr(
-          'This is not a readable full Resus-Rota backup. No data changed.',
-          'الملف مش نسخة كاملة صالحة من Resus-Rota. مفيش بيانات اتغيّرت.',
-        ),
+        () => _status = l.t('backupNotValid'),
       );
     } on Object {
       if (!mounted) return;
       setState(
-        () => _status = tr(
-          'Could not open the file. No data changed.',
-          'مقدرناش نفتح الملف. مفيش بيانات اتغيّرت.',
-        ),
+        () => _status = l.t('backupOpenFailed'),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -117,31 +106,17 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(
-            _tr(
-              context,
-              'Replace data on this device?',
-              'تستبدل البيانات على الجهاز ده؟',
-            ),
-          ),
-          content: Text(
-            _tr(
-              context,
-              'The selected backup will replace all current departments, months, requests, and settings. Anything not in the file will be removed.',
-              'النسخة اللي اخترتها هتستبدل كل الأقسام والشهور والطلبات والإعدادات الحالية. أي حاجة مش في الملف هتتمسح.',
-            ),
-          ),
+          title: Text(l.t('backupReplaceTitle')),
+          content: Text(l.t('backupReplaceBody')),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: Text(_tr(context, 'Cancel', 'إلغاء')),
+              child: Text(l.t('cancel')),
             ),
             FilledButton(
               key: const Key('backup-confirm-replace'),
               onPressed: () => Navigator.pop(context, true),
-              child: Text(
-                _tr(context, 'Replace and restore', 'استبدال واستعادة'),
-              ),
+              child: Text(l.t('backupReplaceAction')),
             ),
           ],
         ),
@@ -157,35 +132,24 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
       if (!mounted) return;
       setState(() {
         _plan = null;
-        _status = store.languageCode == 'ar'
-            ? 'تمت استعادة النسخة.'
-            : 'Backup restored.';
+        _status = l.t('backupRestored');
       });
     } on StaleRestorePlan {
       if (!mounted) return;
       setState(() {
         _plan = null;
-        _status = tr(
-          'Device data changed. Choose the file again to review it.',
-          'البيانات اتغيّرت. اختار الملف تاني عشان تراجع التغييرات.',
-        );
+        _status = l.t('backupStale');
       });
     } on DeviceBackupRollbackFailed {
       if (!mounted) return;
       setState(() {
         _plan = null;
-        _status = tr(
-          'Could not finish restoring or recover the saved copy. Keep this app open and download a backup of the data still on screen before closing it.',
-          'الاستعادة مرجعتش كل البيانات المحفوظة. سيب التطبيق مفتوح ونزّل نسخة من البيانات اللي لسه ظاهرة قبل ما تقفله.',
-        );
+        _status = l.t('backupRollbackFailed');
       });
     } on Object {
       if (!mounted) return;
       setState(
-        () => _status = tr(
-          'Could not restore. Your current data is unchanged.',
-          'الاستعادة ما تمتّش. بياناتك الحالية ما اتغيّرتش.',
-        ),
+        () => _status = l.t('backupRestoreFailed'),
       );
     } finally {
       if (mounted)
@@ -205,25 +169,20 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
         children: [
-          Text(
-            tr(
-              'Save all departments, months and settings in one file. It contains staff data. Keep it somewhere private.',
-              'احفظ كل الأقسام والشهور والإعدادات في ملف واحد. فيه بيانات فريق العمل، فاحتفظ بيه في مكان خاص.',
-            ),
-          ),
+          Text(l.t('backupIntro')),
           const SizedBox(height: 12),
           FilledButton.icon(
             key: const Key('backup-save-file'),
             onPressed: _busy ? null : () => _save(store),
             icon: const Icon(Icons.download_outlined),
-            label: Text(tr('Save backup', 'حفظ نسخة احتياطية')),
+            label: Text(l.t('backupSaveAction')),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             key: const Key('backup-pick-file'),
             onPressed: _busy ? null : () => _pick(store),
             icon: const Icon(Icons.file_open_outlined),
-            label: Text(tr('Choose a backup file', 'اختيار ملف نسخة احتياطية')),
+            label: Text(l.t('backupChooseAction')),
           ),
           if (_busy && !_confirming) const LinearProgressIndicator(),
           if (_status != null) ...[
@@ -237,7 +196,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
             FilledButton(
               key: const Key('backup-review-replace'),
               onPressed: _busy ? null : () => _restore(store, plan),
-              child: Text(tr('Review replacement', 'مراجعة الاستبدال')),
+              child: Text(l.t('backupReviewAction')),
             ),
           ],
         ],
@@ -252,9 +211,13 @@ class _RestorePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    String tr(String en, String ar) => _tr(context, en, ar);
-    final dates = MaterialLocalizations.of(context);
-    final created = dates.formatFullDate(plan.writtenAt.toLocal());
+    final l = L10n.of(context);
+    // The date the backup was written is read through the app's one rule for
+    // digits and dates (item 50). MaterialLocalizations.formatFullDate was a
+    // second date mechanism in the app, and in Arabic it counts in Arabic-Indic
+    // digits: one screen writing the day in Western digits and the next in
+    // Arabic-Indic ones is the defect the rule exists to prevent.
+    final created = l.stamp(plan.writtenAt.toUtc().toIso8601String());
     final incoming = plan.incoming;
     final current = plan.current;
     return Card(
@@ -264,12 +227,12 @@ class _RestorePreview extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              tr('Backup from $created', 'نسخة احتياطية بتاريخ $created'),
+              l.t('backupFrom').replaceAll('{date}', created),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
             Text(
-              tr('In this file', 'محتوى الملف'),
+              l.t('backupInThisFile'),
               style: Theme.of(context).textTheme.titleSmall,
             ),
             _counts(context, incoming),
@@ -278,39 +241,26 @@ class _RestorePreview extends StatelessWidget {
               Text(d.name, style: Theme.of(context).textTheme.titleSmall),
               Text(
                 incoming.monthsOf(d.id).isEmpty
-                    ? tr('No saved months', 'مفيش شهور محفوظة')
+                    ? l.t('backupNoMonths')
                     : incoming
                         .monthsOf(d.id)
-                        .map(
-                          (month) => dates.formatMonthYear(
-                            DateTime(month.year, month.month),
-                          ),
-                        )
-                        .join(tr(', ', '، ')),
+                        .map((month) => l.monthYear(month.year, month.month))
+                        .join(l.t('listSeparator')),
               ),
             ],
             const Divider(height: 24),
             Text(
-              tr(
-                'On this device now (will be replaced)',
-                'الموجود على الجهاز دلوقتي (هيتستبدل)',
-              ),
+              l.t('backupOnDeviceNow'),
               style: Theme.of(context).textTheme.titleSmall,
             ),
             _counts(context, current),
             const SizedBox(height: 8),
             Text(
-              tr(
-                'Current data and settings will be replaced, not merged.',
-                'البيانات والإعدادات الحالية هتتستبدل، مش هتتدمج.',
-              ),
+              l.t('backupWillReplace'),
             ),
             if (plan.discardsDraft)
               Text(
-                tr(
-                  'The open unsaved draft will also be discarded.',
-                  'المسودة المفتوحة غير المحفوظة هتتمسح كمان.',
-                ),
+                l.t('backupDiscardsDraft'),
               ),
           ],
         ),
@@ -318,17 +268,16 @@ class _RestorePreview extends StatelessWidget {
     );
   }
 
-  Widget _counts(BuildContext context, BackupContents data) => Text(
-        _tr(
-          context,
-          'Departments: ${data.departments.length} · Months: ${data.monthCount}\nRequests: ${data.requestCount} · Settings versions: ${data.settingsVersionCount}',
-          'الأقسام: ${data.departments.length} · الشهور: ${data.monthCount}\nالطلبات: ${data.requestCount} · إصدارات الإعدادات: ${data.settingsVersionCount}',
-        ),
-      );
+  Widget _counts(BuildContext context, BackupContents data) {
+    final l = L10n.of(context);
+    return Text(l
+        .t('backupCounts')
+        .replaceAll('{departments}', l.digits('${data.departments.length}'))
+        .replaceAll('{months}', l.digits('${data.monthCount}'))
+        .replaceAll('{requests}', l.digits('${data.requestCount}'))
+        .replaceAll('{settings}', l.digits('${data.settingsVersionCount}')));
+  }
 }
-
-String _tr(BuildContext context, String en, String ar) =>
-    Localizations.localeOf(context).languageCode == 'ar' ? ar : en;
 
 Future<XFile?> _pickBackup() => openFile(
       acceptedTypeGroups: const [

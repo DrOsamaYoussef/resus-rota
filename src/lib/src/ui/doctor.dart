@@ -118,7 +118,9 @@ class _DoctorPageState extends State<DoctorPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${invite.departmentName} · ${invite.hospital}',
+                  Text(
+                      l.isolateDigits(
+                          '${invite.departmentName} · ${invite.hospital}'),
                       style: Theme.of(context).textTheme.bodySmall),
                   const SizedBox(height: 12),
                   Wrap(
@@ -128,13 +130,14 @@ class _DoctorPageState extends State<DoctorPage> {
                       StatPill(
                           label: l.t('month'),
                           value: '${l.month(invite.month)} ${l.number(invite.year)}'),
-                      StatPill(label: l.t('worked'), value: '$worked'),
+                      StatPill(label: l.t('worked'), value: l.digits('$worked')),
                       StatPill(
-                          label: l.t('yourNumber'), value: '${invite.target}'),
+                          label: l.t('yourNumber'),
+                          value: l.digits('${invite.target}')),
                       if (invite.leaveDates.isNotEmpty)
                         StatPill(
                             label: l.t('leave'),
-                            value: '${invite.leaveDates.length}',
+                            value: l.digits('${invite.leaveDates.length}'),
                             tint: p.warning),
                     ],
                   ),
