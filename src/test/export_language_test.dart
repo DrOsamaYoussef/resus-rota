@@ -57,7 +57,12 @@ MonthSchedule _month(DepartmentConfig config) {
   for (var d = 1; d <= 31; d++) {
     final key = '2026-12-${d.toString().padLeft(2, '0')}';
     days[key] = [
-      Slot(code: 'A', doctorId: d.isEven ? 'doc-one' : null),
+      // 10 and 12 December are his leave in this fixture, so no code may sit
+      // on them: a fixture that says he works a leave day is a fixture that
+      // proves something the app cannot do.
+      Slot(
+          code: 'A',
+          doctorId: d.isEven && !(d >= 10 && d <= 12) ? 'doc-one' : null),
     ];
   }
   return MonthSchedule(

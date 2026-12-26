@@ -1,9 +1,12 @@
-// The covered row on the printed sheet.
+// The printed sheet carries no covered row.
 //
-// He asked for one row: how many shifts the month covers, and nothing else. The
-// sheet he signs carries no explanatory text, so the row is a label and the two
-// numbers the month screen already shows - filled against required - and any
-// explanation belongs to the legend, not to this row.
+// His word, 26 December 2026: «لا مش محتاجه في ورقة الطباعة». The row that
+// printed how many shifts the month covers is off the sheet, and this is the
+// test that keeps it off: anything that puts a coverage row back under the grid
+// fails here.
+//
+// It replaces the test that used to assert the row was there. The file keeps
+// its name because that is where a reader looks for this rule.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +23,15 @@ DepartmentConfig _department() => const DepartmentConfig(
       headName: 'Dr Head',
       headTitle: 'Consultant',
       weekendDays: [5, 6],
-      coverage: {1: ['A'], 2: ['A'], 3: ['A'], 4: ['A'], 5: ['A'], 6: ['A'], 7: ['A']},
+      coverage: {
+        1: ['A'],
+        2: ['A'],
+        3: ['A'],
+        4: ['A'],
+        5: ['A'],
+        6: ['A'],
+        7: ['A'],
+      },
       shiftCodes: [
         ShiftCode(code: 'A', startMin: 7 * 60, endMin: 15 * 60),
       ],
@@ -46,43 +57,35 @@ MonthSchedule _month() {
   );
 }
 
+String _sheet() {
+  final config = _department();
+  return Exporter.html(config, _month(),
+      labels: exportLabelsFor(const L10n(Locale('en'), {}), config),
+      paperSize: 'A4');
+}
+
 void main() {
-  test('the sheet carries one covered row with the two numbers', () {
-    final config = _department();
-    final month = _month();
-    final sheet = Exporter.html(config, month,
-        labels: exportLabelsFor(const L10n(Locale('en'), {}), config),
-        paperSize: 'A4');
-
-    expect(sheet.contains('class="cover"'), isTrue,
-        reason: 'the covered row is on the sheet');
-    expect(sheet.contains('15 / 31'), isTrue,
-        reason: 'filled against required, the same two numbers the month '
-            'screen shows, and the only thing the row says');
-
-    // The row must not grow into the sentence he banned on paper.
-    final row = sheet.substring(sheet.indexOf('<tfoot>'), sheet.indexOf('</tfoot>'));
-    for (final banned in ['filled', 'of 31', 'doctors', 'exactly', 'none over']) {
-      expect(row.contains(banned), isFalse,
-          reason: 'the covered row carries no sentence: "$banned" must not be '
-              'in it');
-    }
-    expect(row.contains('Covered'), isTrue,
-        reason: 'it carries its own label and nothing more');
+  test('the sheet carries no covered row', () {
+    final sheet = _sheet();
+    expect(sheet.contains('class="cover"'), isFalse,
+        reason: 'the coverage row is off the sheet the chief signs');
+    expect(sheet.contains('<tfoot'), isFalse,
+        reason: 'a footer written to carry it back is the same defect in '
+            'another place');
+    expect(sheet.contains('15 / 31'), isFalse,
+        reason: 'filled against required was the whole of that row, and it is '
+            'gone with it');
+    expect(sheet.contains('Covered'), isFalse,
+        reason: 'the label does not survive anywhere on the paper');
   });
 
-  test('the row closes the table, inside the grid it describes', () {
-    final config = _department();
-    final month = _month();
-    final sheet = Exporter.html(config, month,
-        labels: exportLabelsFor(const L10n(Locale('en'), {}), config),
-        paperSize: 'A4');
-    final tbody = sheet.indexOf('</tbody>');
-    final tfoot = sheet.indexOf('<tfoot>');
-    final table = sheet.indexOf('</table>', tfoot);
-    expect(tbody < tfoot, isTrue,
-        reason: 'a footer written inside the body is invalid nesting and a '
-            'browser may reparent it out of the grid');
-    expect(tfoot < table, isTrue);
+  test('the on-duty row is what closes the grid instead', () {
+    final sheet = _sheet();
+    final od = sheet.indexOf('<tr class="od"');
+    expect(od, greaterThan(-1), reason: 'the on-duty row is on the sheet');
+    expect(od < sheet.indexOf('</tbody>'), isTrue,
+        reason: 'it closes the body of the grid, not a footer under it');
+    expect(od > sheet.indexOf('<tbody>'), isTrue,
+        reason: 'it comes after the doctor rows');
   });
 }

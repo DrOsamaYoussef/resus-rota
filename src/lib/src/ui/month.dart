@@ -23,7 +23,7 @@ import 'widgets.dart';
 /// an Arabic department signed an English-headed page. Everything the paper says
 /// comes from here now, and the direction follows the language with it.
 ExportLabels exportLabelsFor(L10n l, DepartmentConfig config) => ExportLabels(
-  covered: l.t('coveredShifts'),
+  onDuty: l.t('onDuty'),
       date: l.t('exportDate'),
       day: l.t('exportDay'),
       post: l.t('exportPost'),
