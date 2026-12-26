@@ -1538,6 +1538,23 @@ class _Attempt {
     // the switch count, so a month can never report a count no pass counted.
     _balanceSpread();
     switchTrace['afterSpread'] = _switchCount();
+    // The passes the fill used to run after it, restored: the fill places a
+    // post at a time and stops when it can place no more, so the month it
+    // leaves can hold an open post a move would close, a doctor under his
+    // number next to a colleague over his, and a doctor's shifts scattered
+    // across families when a swap would gather them. Each of the three works
+    // on the finished table and is bounded, and each records the switch count
+    // so a count can be attributed to the pass that made it.
+    _repair();
+    switchTrace['afterRepair'] = _switchCount();
+    _chainRepair();
+    switchTrace['afterChain'] = _switchCount();
+    _balanceTargets();
+    _handOffForNumbers();
+    _gatherDaysOff();
+    switchTrace['afterBalance'] = _switchCount();
+    _gather();
+    switchTrace['afterGather'] = _switchCount();
     // Rule 45: the cover comes before everything else, and before the surplus.
     // A cover post left open because one of a doctor's other posts would push
     // his run one day over the cap is closed by handing that other post to a
@@ -1546,6 +1563,7 @@ class _Attempt {
     _closeCoverByMoving();
     _audit();
   }
+
 
   /// Puts the best doctor on one open post by the engine's one criterion: what
   /// the month says (terms), then what the placement costs him in family
@@ -1820,8 +1838,14 @@ class _Attempt {
   /// inside each group. Nothing already placed is moved - this is the same walk
   /// finishing, not a repair after it.
   void _fillRest() {
+    // A bounded walk: each sweep places one post, so the number of sweeps is at
+    // most the number of posts plus one. The cap is a guard against a sweep that
+    // keeps reporting progress without placing, not the stopping rule.
+    const maxSweeps = 400;
+    var sweeps = 0;
     var placed = true;
-    while (placed) {
+    while (placed && sweeps < maxSweeps) {
+      sweeps++;
       placed = false;
       final posts = <_Post>[];
       for (final date in dates) {
@@ -1858,7 +1882,36 @@ class _Attempt {
         }
       }
     }
+    fillSweeps = sweeps;
+
+    // Why the pass ended with a post still open. A post nobody may take is a
+    // rule refusing it, and the rule has a name; a post nobody owes is the
+    // doctors' numbers already spent. Either way `unspentCapacity` carries a
+    // reason rather than a count.
+    fillStopReasons.clear();
+    for (final date in dates) {
+      final key = dateKey(date);
+      for (final slot in days[key]!) {
+        if (slot.doctorId != null) continue;
+        final owing = [
+          for (final doctor in config.doctors)
+            if ((need[doctor.id] ?? 0) > 0) doctor
+        ];
+        if (owing.isEmpty) {
+          fillStopReasons['$key|${slot.code}'] = 'noCapacity';
+          continue;
+        }
+        fillStopReasons['$key|${slot.code}'] = [
+          for (final doctor in owing)
+            '${doctor.id}:${_blockReason(doctor, date, slot.code) ?? "free"}'
+        ].join(',');
+      }
+    }
   }
+
+  /// The sweeps the fill took, and why each post it left open was left open.
+  int fillSweeps = 0;
+  final Map<String, String> fillStopReasons = {};
 
   /// Rule 45, across the days: a cover post that is open only because the
   /// doctor who could take it is one day over the consecutive-run cap is closed
@@ -2274,6 +2327,182 @@ class _Attempt {
     }
     return switches;
   }
+
+  /// Rule 36's numbers where the fill left them: a post is open, a doctor still
+  /// owes a shift and cannot take that post, and a colleague who can take it is
+  /// exactly at his number. Neither can move alone - the colleague has nothing
+  /// to spare and the owing doctor cannot work the day - but together they can:
+  /// the colleague takes the open post and hands one of his own to the doctor
+  /// who owes, on a day that doctor may work. One takes a shift and gives one
+  /// back, so no number moves and no post opens.
+  ///
+  /// Bounded by [_handOffPassLimit], and it stops as soon as a pass changes
+  /// nothing.
+  void _handOffForNumbers() {
+    for (var pass = 0; pass < 3; pass++) {
+      var changed = false;
+      for (final date in dates) {
+        if (changed) break;
+        final key = dateKey(date);
+        for (final open in days[key]!) {
+          if (changed) break;
+          if (open.doctorId != null) continue;
+          final owing = [
+            for (final doctor in config.doctors)
+              if ((need[doctor.id] ?? 0) > 0) doctor
+          ];
+          if (owing.isEmpty) break;
+          for (final taker in config.doctors) {
+            if (changed) break;
+            if ((need[taker.id] ?? 0) > 0) continue;
+            if (taker.id == null) continue;
+            if (!_mayTake(taker, date, open.code)) continue;
+            final otherKeys = days.keys.toList()..sort();
+            for (final otherKey in otherKeys) {
+              if (changed) break;
+              if (otherKey == key) continue;
+              final otherDate = dateByKey[otherKey];
+              if (otherDate == null) continue;
+              Slot? given;
+              for (final candidate in days[otherKey]!) {
+                if (candidate.doctorId == taker.id && !candidate.pinned) {
+                  given = candidate;
+                  break;
+                }
+              }
+              if (given == null) continue;
+              Doctor? receiver;
+              for (final doctor in owing) {
+                if (_mayTake(doctor, otherDate, given.code)) {
+                  receiver = doctor;
+                  break;
+                }
+              }
+              if (receiver == null) continue;
+              final givenCode = given.code;
+              // The colleague takes the open post and gives his own up, and the
+              // doctor who owed takes the post he gave - through the same two
+              // primitives as everywhere else, so the counters move with them.
+              given.doctorId = null;
+              worked[otherKey]!.remove(taker.id);
+              need[taker.id] = (need[taker.id] ?? 0) + 1;
+              _uncountPlacement(otherKey, taker.id, givenCode);
+              _assign(key, taker.id, open);
+              _assign(otherKey, receiver.id, given);
+              changed = true;
+            }
+          }
+        }
+      }
+      if (!changed) break;
+    }
+  }
+
+  /// Rule 39: days off come in blocks, and no run of them is longer than the
+  /// department's cap. The fill places shifts and never looks at the run of
+  /// days it leaves behind; this pass reads the finished month and exchanges
+  /// two posts between two doctors so that a run longer than the cap is broken.
+  /// One doctor takes a shift inside his run and gives one back on a day he
+  /// already works, so no total moves and no post opens. Bounded, and it
+  /// records what it did in [daysOffTrace] - the rule is measured on the month,
+  /// and a measurement with no pass behind it is a hope.
+  void _gatherDaysOff() {
+    final cap = config.rules.maxDaysOffInRow;
+    if (cap <= 0 || config.doctors.length < 2) return;
+    for (var pass = 0; pass < 3; pass++) {
+      var changed = false;
+      for (final doctor in config.doctors) {
+        for (var guard = 0; guard < 4; guard++) {
+          final run = _longestRunOff(doctor.id);
+          if (run == null || run.$2 - run.$1 + 1 <= cap) break;
+          var broke = false;
+          // A day inside the run, earliest first, that he could work.
+          for (var i = run.$1 + 1; i < run.$2 && !broke; i++) {
+            final date = dates[i];
+            final key = dateKey(date);
+            for (final holder in config.doctors) {
+              if (broke) break;
+              if (holder.id == doctor.id) continue;
+              Slot? theirs;
+              for (final candidate in days[key]!) {
+                if (candidate.doctorId == holder.id && !candidate.pinned) {
+                  theirs = candidate;
+                  break;
+                }
+              }
+              if (theirs == null) continue;
+              if (!_mayTake(doctor, date, theirs.code)) continue;
+              // One of the doctor's own posts, on a day the holder may work.
+              for (final giveKey in days.keys.toList()..sort()) {
+                if (broke) break;
+                if (giveKey == key) continue;
+                final giveDate = dateByKey[giveKey];
+                if (giveDate == null) continue;
+                Slot? mine;
+                for (final candidate in days[giveKey]!) {
+                  if (candidate.doctorId == doctor.id && !candidate.pinned) {
+                    mine = candidate;
+                    break;
+                  }
+                }
+                if (mine == null) continue;
+                if (!_mayTake(holder, giveDate, mine.code)) continue;
+                final code = mine.code;
+                final theirCode = theirs.code;
+                // Exchange: he takes the day inside his run, the holder takes
+                // the shift he gave up. Same two primitives as everywhere.
+                mine.doctorId = null;
+                worked[giveKey]!.remove(doctor.id);
+                need[doctor.id] = (need[doctor.id] ?? 0) + 1;
+                _uncountPlacement(giveKey, doctor.id, code);
+                theirs.doctorId = null;
+                worked[key]!.remove(holder.id);
+                need[holder.id] = (need[holder.id] ?? 0) + 1;
+                _uncountPlacement(key, holder.id, theirCode);
+                _assign(key, doctor.id, theirs);
+                _assign(giveKey, holder.id, mine);
+                daysOffTrace['brokeRun'] = (daysOffTrace['brokeRun'] ?? 0) + 1;
+                broke = true;
+                changed = true;
+              }
+            }
+          }
+          if (!broke) {
+            daysOffTrace['noPartner'] = (daysOffTrace['noPartner'] ?? 0) + 1;
+            break;
+          }
+        }
+      }
+      if (!changed) break;
+    }
+  }
+
+  /// The doctor's longest run of days with no shift, as first and last index
+  /// into [dates]. Null when he works every day or never does.
+  (int, int)? _longestRunOff(String doctorId) {
+    (int, int)? best;
+    int? start;
+    for (var i = 0; i < dates.length; i++) {
+      final works = worked[dateKey(dates[i])]?.containsKey(doctorId) ?? false;
+      if (works) {
+        if (start != null && (best == null || i - 1 - start > best.$2 - best.$1)) {
+          best = (start, i - 1);
+        }
+        start = null;
+      } else {
+        start ??= i;
+      }
+    }
+    if (start != null &&
+        (best == null || dates.length - 1 - start > best.$2 - best.$1)) {
+      best = (start, dates.length - 1);
+    }
+    return best;
+  }
+
+  /// Rule 39's pass, recorded: how many runs it broke and how many it could
+  /// not, so the report can say which.
+  final Map<String, int> daysOffTrace = {};
 
   /// Rule 44: switches after each pass, in the order the passes run.
   final Map<String, int> switchTrace = {};
