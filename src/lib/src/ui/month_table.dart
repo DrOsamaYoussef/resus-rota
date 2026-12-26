@@ -259,9 +259,16 @@ class _MonthTableState extends State<MonthTable> {
     // MediaQuery: the table is one card on a page, not the whole screen, and
     // the fold changes the width without changing the device.
     return LayoutBuilder(builder: (context, constraints) {
-      _measure(constraints.maxWidth);
+      // The fixed TOTAL column sits at the right edge of the table and, at 390,
+      // its figures ran into the last pixel of the screen. The padding is taken
+      // out of the width the cells are measured against, so the column keeps
+      // its room and nothing overflows.
+      const endPad = 12.0;
+      _measure(constraints.maxWidth - endPad);
       final bodyHeight = (doctors.length * _rowH).clamp(_rowH, cap);
-      return Column(
+      return Padding(
+      padding: const EdgeInsetsDirectional.only(end: endPad),
+      child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -402,6 +409,7 @@ class _MonthTableState extends State<MonthTable> {
           ),
         ),
       ],
+      ),
       );
     });
   }

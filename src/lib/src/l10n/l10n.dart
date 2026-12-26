@@ -1097,7 +1097,10 @@ const Map<String, String> _en = {
   'rotaThisMonth': 'THIS MONTH',
   'rotaCoreRule': 'cover {n} a day',
   'rotaDaysShort': 'days short of the cover you set',
-  'rotaCoreFilledLine': '{filled} placed · the cover needs {needed}',
+  // 26 December 2026: the figure counts CORE posts, and the bare word
+  // "placed" read as every shift in the month. The line says core.
+  'rotaCoreFilledLine':
+      '{filled} core shifts placed · the cover needs {needed}',
   'rotaShortOn': 'short on {detail}',
   'rotaDoctorsUnder': 'doctors under their own number',
   'rotaDayShortOne': 'day short of the cover you set',
@@ -1898,7 +1901,8 @@ const Map<String, String> _ar = {
   'rotaThisMonth': 'هذا الشهر',
   'rotaCoreRule': 'الغطاء {n} في اليوم',
   'rotaDaysShort': 'يوم ناقص عن الغطاء اللي حددته',
-  'rotaCoreFilledLine': '{filled} شيفت متغطي · الغطاء محتاج {needed}',
+  'rotaCoreFilledLine':
+      '{filled} شيفت أساسي متغطي · الغطاء محتاج {needed}',
   'rotaShortOn': 'ناقص {detail}',
   'rotaDoctorsUnder': 'أطباء أقل من رقمهم',
   'rotaDayShortOne': 'يوم ناقص عن الغطاء اللي حددته',

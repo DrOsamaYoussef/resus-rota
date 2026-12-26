@@ -2831,3 +2831,10 @@ class GenerationReport {
       );
 }
 
+/// The shape of a month's key: one department's one month, in the store and in
+/// every tool that writes a seed. It lives here, in pure Dart, because a tool
+/// that cannot import the Flutter store still has to write the key the store
+/// reads: on 26 December 2026 tool/seed.dart wrote 'id:2027-1' by hand while the
+/// store read 'id|2027-01', and every seed looked like an empty department.
+String rotaMonthKey(String departmentId, int year, int month) =>
+    '$departmentId|$year-${month.toString().padLeft(2, '0')}';

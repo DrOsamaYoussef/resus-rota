@@ -162,7 +162,9 @@ class AppStore extends ChangeNotifier implements RosterStore {
   }
 
   static String monthKeyFor(String departmentId, int year, int month) =>
-      '$departmentId|$year-${month.toString().padLeft(2, '0')}';
+      // The shape is defined once, in model.dart, so a tool that cannot import
+      // this Flutter file still writes the key this store reads.
+      rotaMonthKey(departmentId, year, month);
 
   static String monthKey(int year, int month) =>
       '$year-${month.toString().padLeft(2, '0')}';
