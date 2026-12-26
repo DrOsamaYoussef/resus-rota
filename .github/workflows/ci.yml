@@ -403,6 +403,71 @@ jobs:
           path: /tmp/test.log
           if-no-files-found: warn
 
+      - name: Record the run's result where git can read it
+        # The build lane holds no token and cannot read the Actions API, so a
+        # run's verdict exists only on a page it cannot open - and "did the run
+        # even start" became a question no one in that lane could answer. This
+        # step writes the verdict into the repository instead: one JSON file per
+        # run on branch `artifacts`, carrying the run id, the commit, the branch,
+        # the job's conclusion, the test counts and the names of the failing
+        # tests, plus one line in CI_LOG.md so the history reads at a glance.
+        #
+        # always(), because a red run is exactly the one whose result has to be
+        # readable, and `set -e` is deliberately absent around the commit: this
+        # step records the outcome and never becomes the outcome.
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python3 - <<'PY'
+          import datetime, glob, json, os, re
+          log = '/tmp/test.log'
+          text = open(log, encoding='utf-8', errors='replace').read() if os.path.exists(log) else ''
+          last = text.strip().splitlines()[-1] if text.strip() else ''
+          def num(pat):
+              found = re.findall(pat, last)
+              return int(found[-1]) if found else 0
+          names = []
+          for line in text.splitlines():
+              if not line.rstrip().endswith('[E]'):
+                  continue
+              name = re.sub(r'^\d+:\d+ \+\d+( ~\d+)?( -\d+)?: ', '', line).replace(' [E]', '').strip()
+              if name and name not in names:
+                  names.append(name)
+          out = {
+              'run_id': os.environ.get('GITHUB_RUN_ID', ''),
+              'run_attempt': os.environ.get('GITHUB_RUN_ATTEMPT', ''),
+              'commit': os.environ.get('GITHUB_SHA', ''),
+              'branch': os.environ.get('GITHUB_REF_NAME', ''),
+              'conclusion': os.environ.get('JOB_STATUS', ''),
+              'passed': num(r'\+(\d+)'),
+              'skipped': num(r'~(\d+)'),
+              'failed': num(r'-(\d+)'),
+              'failing_tests': names[:40],
+              'finished_at': datetime.datetime.utcnow().isoformat(timespec='seconds') + 'Z',
+          }
+          path = '/tmp/ci-status-%s.json' % (os.environ.get('GITHUB_RUN_ID') or 'local')
+          json.dump(out, open(path, 'w', encoding='utf-8'), indent=2)
+          print(json.dumps(out, indent=2))
+          PY
+          rm -rf ci-status && mkdir ci-status && cd ci-status
+          git init -q
+          git config user.name "ci-status-bot"
+          git config user.email "ci-status-bot@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin artifacts; then
+            git checkout -q -B artifacts FETCH_HEAD
+          else
+            git checkout -q --orphan artifacts
+          fi
+          cp /tmp/ci-status-*.json .
+          counts=$(python3 -c "import glob,json;d=json.load(open(sorted(glob.glob('ci-status-*.json'))[-1]));print('%d passed / %d skipped / %d failed' % (d['passed'], d['skipped'], d['failed']))")
+          printf '| %s | %s | %s | %s | %s |\n' "${GITHUB_RUN_ID}" "${GITHUB_REF_NAME}" "${GITHUB_SHA}" "${JOB_STATUS}" "${counts}" >> CI_LOG.md
+          git add -A
+          git commit -qm "ci ${GITHUB_RUN_ID} ${GITHUB_REF_NAME} ${GITHUB_SHA} ${JOB_STATUS}" || true
+          git push -q origin HEAD:artifacts || echo "could not publish the status; the run's own result stands"
+
 
 
       - name: Upload the APK
