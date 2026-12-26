@@ -32,6 +32,11 @@ class ExportLabels {
   /// carries no sentences.
   final String onDuty;
 
+  /// A code that carries no hours prints this instead of a time window: a
+  /// 00:00 to 00:00 range on the sheet reads as a shift that starts and ends
+  /// at midnight, which is the opposite of what the code means.
+  final String noHours;
+
   /// Rule 60: the name printed above each signature line, in the department's
   /// own words. An empty name prints nothing rather than an empty line.
   final String chiefSignName;
@@ -72,6 +77,7 @@ class ExportLabels {
     this.type = 'Type',
     this.chiefSign = 'Chief, A & E Dept',
     this.onDuty = 'On duty',
+    this.noHours = 'no hours',
     this.directorSign = 'Director, Medical Administration',
     this.chiefSignName = '',
     this.directorSignName = '',
@@ -481,9 +487,12 @@ class Exporter {
         for (final shift in config.shiftCodes) {
           // The code's own letter carries its colour on the same white ground
           // as the grid, so the legend maps a code to a colour without a swatch.
+          // The window prints as the clock reads it, and a code that carries no
+          // hours says so instead of printing 00:00 to 00:00.
+          final window = shift.noHours ? labels.noHours : shift.timeRange;
           b.writeln('<div><span class="ink" style="color:'
-              '${codeInk(config, shift)}">${_esc(shift.code)}</span>:'
-              '${shift.timeRange.replaceAll('-', 'H-')}H'
+              '${codeInk(config, shift)}">${_esc(shift.code)}</span> '
+              '${_esc(window)}'
               '${shift.label.isEmpty ? '' : ' ${_esc(shift.label)}'}</div>');
         }
         b.writeln('</div>');

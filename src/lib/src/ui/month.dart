@@ -24,6 +24,7 @@ import 'widgets.dart';
 /// comes from here now, and the direction follows the language with it.
 ExportLabels exportLabelsFor(L10n l, DepartmentConfig config) => ExportLabels(
   onDuty: l.t('onDuty'),
+  noHours: l.t('rotaNoHours'),
       date: l.t('exportDate'),
       day: l.t('exportDay'),
       post: l.t('exportPost'),
