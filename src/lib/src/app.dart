@@ -53,6 +53,9 @@ class ResusRotaApp extends StatelessWidget {
               GlobalCupertinoLocalizations.delegate,
             ],
             theme: palette.toThemeData(),
+            // A mouse drags as a finger does, in the app's own theme rather
+            // than one widget at a time.
+            scrollBehavior: const AppScrollBehavior(),
             // A doctor link opens his own month and nothing else; every other
             // way in is the head's app. A link that was there and did not
             // decode says so, in the app's own words, rather than pretending

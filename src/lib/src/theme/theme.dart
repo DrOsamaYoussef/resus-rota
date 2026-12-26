@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 /// One theme is data: five roles and a brightness. A fifth theme is a new
@@ -189,3 +190,25 @@ const List<AppPalette> palettes = [
 
 AppPalette paletteById(String id) =>
     palettes.firstWhere((p) => p.id == id, orElse: () => palettes.first);
+
+/// The app's scroll behaviour: a mouse drags as a finger does.
+///
+/// Flutter's default leaves PointerDeviceKind.mouse out of dragDevices on the
+/// web and on desktop, so a table that scrolls sideways only answers a
+/// trackpad, a scrollbar or a finger - and a mouse drag moves nothing at all.
+/// His decision of 26 December 2026: «نفس الشغل على الموبايل هو اللي على الويب»
+/// - the same work on the phone is the work on the web - so the mouse is in the
+/// set. Touch, stylus and trackpad stay in it, and a vertical list still scrolls
+/// by mouse drag as well.
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => <PointerDeviceKind>{
+        PointerDeviceKind.touch,
+        PointerDeviceKind.stylus,
+        PointerDeviceKind.invertedStylus,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.mouse,
+      };
+}

@@ -369,11 +369,13 @@ class _HomeShellState extends State<HomeShell> {
               label: l.t('export')),
           // The design's last destination is Settings, not the department: the
           // department is a room inside settings, and the bar names the door a
-          // head actually looks for.
+          // head actually looks for. The label is the short one the language
+          // file keeps for this bar: six labels share a 390-wide phone, and the
+          // full word wraps to two lines there and breaks the bar.
           NavigationDestination(
               icon: const Icon(Icons.settings_outlined),
               selectedIcon: const Icon(Icons.settings),
-              label: l.t('settings')),
+              label: l.t('departmentTab')),
         ],
       ),
     );
