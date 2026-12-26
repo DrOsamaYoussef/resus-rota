@@ -233,6 +233,20 @@ class DeptRules {
   final int? maxHoursPerMonth;
   final int? minHoursPerMonth;
 
+  /// Setting S41, `fairness_tolerance`: how far apart two doctors may be on
+  /// weekend and holiday days (rule 36), and how far apart two days may be in
+  /// surplus shifts (rule 33 item 5). The rules document makes it a setting -
+  /// "the tolerance in rules 36 and 33 item 5, now a setting instead of the
+  /// number one" - and its default is 1.
+  final int fairnessTolerance;
+
+  /// Setting, `fairness_window`: how far apart two doctors may be on the count
+  /// of any one shift code (rule 36). A window of 1 means a code may be held by
+  /// one doctor more than another, never by two. It is a setting because a
+  /// department with a two-week block rotation cannot hold the same window as
+  /// one that rotates every week.
+  final int fairnessWindow;
+
   /// How long a month sent for review stays open before it is deemed approved
   /// (setting: review_deadline_hours, default 72). The reminder goes out 24
   /// hours before the deadline. It is shown to the head before he sends, because
@@ -286,6 +300,8 @@ class DeptRules {
     this.maxHoursPerMonth,
     this.minHoursPerMonth,
     this.reviewDeadlineHours = 72,
+    this.fairnessTolerance = 1,
+    this.fairnessWindow = 1,
     this.overtimeDays = const [],
     this.overtimeAcceptPercent,
     this.surplusOrder = const [],
@@ -314,6 +330,8 @@ class DeptRules {
     int? maxHoursPerMonth,
     int? minHoursPerMonth,
     int? reviewDeadlineHours,
+    int? fairnessTolerance,
+    int? fairnessWindow,
     List<SurplusRow>? surplusOrder,
     int? weekStart,
     int? daysOffPerLongBlock,
@@ -342,6 +360,8 @@ class DeptRules {
         maxHoursPerMonth: maxHoursPerMonth ?? this.maxHoursPerMonth,
         minHoursPerMonth: minHoursPerMonth ?? this.minHoursPerMonth,
         reviewDeadlineHours: reviewDeadlineHours ?? this.reviewDeadlineHours,
+        fairnessTolerance: fairnessTolerance ?? this.fairnessTolerance,
+        fairnessWindow: fairnessWindow ?? this.fairnessWindow,
         surplusOrder: surplusOrder ?? this.surplusOrder,
         weekStart: weekStart ?? this.weekStart,
         daysOffPerLongBlock: daysOffPerLongBlock ?? this.daysOffPerLongBlock,
@@ -372,6 +392,8 @@ class DeptRules {
         'maxHoursPerMonth': maxHoursPerMonth,
         'minHoursPerMonth': minHoursPerMonth,
         'reviewDeadlineHours': reviewDeadlineHours,
+        'fairnessTolerance': fairnessTolerance,
+        'fairnessWindow': fairnessWindow,
         'overtimeDays': overtimeDays,
         'overtimeAcceptPercent': overtimeAcceptPercent,
         'surplusOrder': [for (final row in surplusOrder) row.toJson()],
@@ -409,6 +431,8 @@ class DeptRules {
       maxHoursPerMonth: intOf('maxHoursPerMonth'),
       minHoursPerMonth: intOf('minHoursPerMonth'),
       reviewDeadlineHours: intOf('reviewDeadlineHours') ?? 72,
+      fairnessTolerance: intOf('fairnessTolerance') ?? 1,
+      fairnessWindow: intOf('fairnessWindow') ?? 1,
       overtimeDays: ((j['overtimeDays'] as List?) ?? const [])
           .cast<String>()
           .toList(),
