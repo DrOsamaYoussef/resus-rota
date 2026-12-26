@@ -1,12 +1,16 @@
-// The printed sheet carries no covered row.
+// The printed sheet carries a covered row.
 //
-// His word, 26 December 2026: «لا مش محتاجه في ورقة الطباعة». The row that
-// printed how many shifts the month covers is off the sheet, and this is the
-// test that keeps it off: anything that puts a coverage row back under the grid
-// fails here.
+// This file has now said both things, and the later word wins:
+//   - earlier on 26 December 2026 he said the row was not needed on the print
+//     sheet («لا مش محتاجه في ورقة الطباعة»), and the file kept it off;
+//   - at 18:34 the same day he reversed it: the row was missing, it prints
+//     covered against needed per day and in all, in the same shape as the
+//     on-duty row, with no sentence anywhere («يبقى الصف ناقص فعلًا، ويتعمل»).
 //
-// It replaces the test that used to assert the row was there. The file keeps
-// its name because that is where a reader looks for this rule.
+// So the absence test is gone - it proved the absence, and the absence is now
+// the defect. What the row prints is asserted in export_shifts_count_test.dart
+// against the screen's own CORE count; this file keeps the place a reader looks
+// for the decision, and checks that the on-duty row still stands.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,27 +69,17 @@ String _sheet() {
 }
 
 void main() {
-  test('the sheet carries no covered row', () {
+  test('the covered row is on the sheet, and the on-duty row still stands', () {
     final sheet = _sheet();
-    expect(sheet.contains('class="cover"'), isFalse,
-        reason: 'the coverage row is off the sheet the chief signs');
-    expect(sheet.contains('<tfoot'), isFalse,
-        reason: 'a footer written to carry it back is the same defect in '
-            'another place');
-    expect(sheet.contains('15 / 31'), isFalse,
-        reason: 'filled against required was the whole of that row, and it is '
-            'gone with it');
-    expect(sheet.contains('Covered'), isFalse,
-        reason: 'the label does not survive anywhere on the paper');
-  });
-
-  test('the on-duty row is what closes the grid instead', () {
-    final sheet = _sheet();
+    final cv = sheet.indexOf('<tr class="cv"');
     final od = sheet.indexOf('<tr class="od"');
-    expect(od, greaterThan(-1), reason: 'the on-duty row is on the sheet');
-    expect(od < sheet.indexOf('</tbody>'), isTrue,
-        reason: 'it closes the body of the grid, not a footer under it');
-    expect(od > sheet.indexOf('<tbody>'), isTrue,
-        reason: 'it comes after the doctor rows');
+    expect(cv, greaterThan(-1), reason: 'the covered row is printed');
+    expect(od, greaterThan(-1), reason: 'the on-duty row is printed too');
+    expect(od < cv, isTrue,
+        reason: 'the headcount comes first and the coverage closes the grid');
+    expect(cv < sheet.indexOf('</tbody>'), isTrue,
+        reason: 'the covered row sits inside the grid, not in a footer under it');
+    expect(sheet.contains('<tfoot'), isFalse,
+        reason: 'a footer is the same row in another place');
   });
 }

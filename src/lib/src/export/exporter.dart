@@ -1,4 +1,7 @@
 import '../model/model.dart';
+// The covered row prints the screen's own count rather than a second one: one
+// definition, so the paper and the screen cannot drift apart.
+import '../ui/coverage.dart';
 
 /// Every word that appears in an export file comes from here, so the file is
 /// written in the language the app is in. The engine and the exporter hold no
@@ -31,6 +34,14 @@ class ExportLabels {
   /// day. One label and a count per day, and nothing else: the sheet he signs
   /// carries no sentences.
   final String onDuty;
+
+  /// The row under [onDuty] that carries the month's own core coverage: how
+  /// many of the day's core posts hold a doctor, against how many the day asks
+  /// for, and the same pair for the month. It prints the numbers the screen's
+  /// CORE row prints, from the same count, so the paper and the screen cannot
+  /// disagree. A bare number would not say whether a day is covered: 4/4 does,
+  /// and 3/4 says the day is one short.
+  final String covered;
 
   /// A code that carries no hours prints this instead of a time window: a
   /// 00:00 to 00:00 range on the sheet reads as a shift that starts and ends
@@ -77,6 +88,7 @@ class ExportLabels {
     this.type = 'Type',
     this.chiefSign = 'Chief, A & E Dept',
     this.onDuty = 'On duty',
+    this.covered = 'Covered',
     this.noHours = 'no hours',
     this.directorSign = 'Director, Medical Administration',
     this.chiefSignName = '',
@@ -474,6 +486,22 @@ class Exporter {
         b.write('<td$cls>${_onDutyCount(config, schedule, key)}</td>');
       }
       b.writeln('<td></td></tr>');
+      // Rule 50, and the head's own reading of it: the covered count is the
+      // month's CORE row on paper - the same numbers the screen shows, per day
+      // and for the month, from the same count (CoreCoverage). It sits under
+      // the on-duty row and in the same shape, with no sentence anywhere.
+      final core = CoreCoverage.of(config, schedule);
+      b.write('<tr class="cv"><td class="lbl" colspan="2">'
+          '${_esc(labels.covered)}</td>');
+      for (final key in dates) {
+        final date = parseDateKey(key);
+        final cls =
+            config.weekendDays.contains(date.weekday) ? ' class="wk"' : '';
+        final day = core.forDate(date);
+        final text = day == null ? '-' : '${day.filled}/${day.needed}';
+        b.write('<td$cls>$text</td>');
+      }
+      b.writeln('<td class="tot">${core.filled}/${core.needed}</td></tr>');
       b.writeln('</tbody>');
       b.writeln('</table>');
 

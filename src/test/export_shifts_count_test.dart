@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resus_rota/src/export/exporter.dart';
 import 'package:resus_rota/src/l10n/l10n.dart';
 import 'package:resus_rota/src/model/model.dart';
+import 'package:resus_rota/src/ui/coverage.dart';
 import 'package:resus_rota/src/ui/month.dart';
 
 DepartmentConfig _department() => const DepartmentConfig(
@@ -94,11 +95,52 @@ void main() {
             'is without a fill behind it');
   });
 
-  test('the sheet carries no covered row', () {
-    final sheet = _sheet();
-    expect(sheet.contains('class="cover"'), isFalse);
-    expect(sheet.contains('<tfoot'), isFalse,
-        reason: 'the covered row is off the printed sheet and nothing took its '
-            'place in a footer');
+  test('the covered row prints the screen\'s own numbers, per day and in all',
+      () {
+    // Rule 50, at his word of 26 December 2026: the sheet carries the month's
+    // core coverage - covered against needed, per day and for the month - and
+    // the numbers are the screen's CORE numbers, not a second count that could
+    // drift from them. The comparison is against CoreCoverage, which is what
+    // the screen draws.
+    final config = _department();
+    final month = _month();
+    final core = CoreCoverage.of(config, month);
+    final covered = _row(_sheet(), 'cv');
+
+    for (final key in month.orderedDates) {
+      final date = parseDateKey(key);
+      final day = core.forDate(date)!;
+      expect(covered, contains('>${day.filled}/${day.needed}</td>'),
+          reason: 'the row says ${day.filled}/${day.needed} on '
+              '${dateKey(date)}, as the screen does');
+    }
+    expect(covered, contains('<td class="tot">${core.filled}/${core.needed}'
+        '</td>'),
+        reason: 'the month\'s own pair closes the row');
+  });
+
+  test('a day short of its cover prints 3/4, not 4/4', () {
+    // The point of a pair rather than a number: a day one post short has to
+    // read as short on the paper. December's cover is one post a day, so the
+    // first day is emptied of its doctor and the row must say 0/1 there while
+    // every other day says 1/1.
+    final config = _department();
+    final month = _month();
+    // Every day holds the cover code, then the first day is emptied: the row
+    // has to read 0/1 there and 1/1 on the thirty days that still hold it.
+    for (final key in month.days.keys) {
+      month.days[key] = [Slot(code: 'A', doctorId: 'doc-alpha')];
+    }
+    final first = month.orderedDates.first;
+    month.days[first] = [Slot(code: 'A')];
+
+    final sheet = Exporter.html(config, month,
+        labels: exportLabelsFor(const L10n(Locale('en'), {}), config),
+        paperSize: 'A4');
+    final covered = _row(sheet, 'cv');
+    expect(covered, contains('>0/1</td>'),
+        reason: 'the emptied day is the only one short, and the row says so');
+    expect(RegExp(r'>1/1</td>').allMatches(covered).length, 30,
+        reason: 'the other thirty days are whole');
   });
 }
