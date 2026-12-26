@@ -1238,6 +1238,144 @@ class _SurplusOrderCardState extends State<_SurplusOrderCard> {
   }
 }
 
+/// The order the cover posts are left empty in when a month cannot fill them
+/// all. First in the list is left empty first; a code the list does not name
+/// ranks after every code it does. An empty list leaves the document's own
+/// default in force: nights are the last thing left empty.
+class _PostPriorityCard extends StatefulWidget {
+  final DepartmentConfig config;
+  final ValueChanged<DepartmentConfig> onChanged;
+  const _PostPriorityCard({required this.config, required this.onChanged});
+
+  @override
+  State<_PostPriorityCard> createState() => _PostPriorityCardState();
+}
+
+class _PostPriorityCardState extends State<_PostPriorityCard> {
+  String? _code;
+
+  List<ShiftCode> get _cover =>
+      [for (final c in widget.config.shiftCodes) if (c.isClinical) c];
+
+  void _write(List<String> codes) => widget.onChanged(widget.config
+      .copyWith(rules: widget.config.rules.copyWith(emptyPostPriority: codes)));
+
+  void _add(String code) {
+    final codes = List<String>.from(widget.config.rules.emptyPostPriority);
+    if (codes.contains(code)) return;
+    codes.add(code);
+    _write(codes);
+  }
+
+  void _remove(int at) {
+    final codes = List<String>.from(widget.config.rules.emptyPostPriority)
+      ..removeAt(at);
+    _write(codes);
+  }
+
+  void _move(int at, int delta) {
+    final codes = List<String>.from(widget.config.rules.emptyPostPriority);
+    final to = at + delta;
+    if (to < 0 || to >= codes.length) return;
+    final code = codes.removeAt(at);
+    codes.insert(to, code);
+    _write(codes);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L10n.of(context);
+    final p = paletteOf(context);
+    final codes = widget.config.rules.emptyPostPriority;
+    final cover = _cover;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l.t('emptyPostPriority'),
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(l.t('emptyPostPriorityHint'),
+                  style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 10),
+              if (codes.isEmpty)
+                Text(l.t('emptyPostPriorityNone'),
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: p.muted))
+              else
+                for (var i = 0; i < codes.length; i++)
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 26,
+                        child: Text(l.digits('${i + 1}.'),
+                            style: Theme.of(context).textTheme.bodyMedium),
+                      ),
+                      Expanded(
+                        child: Text(l.isolateDigits(codes[i]),
+                            style: Theme.of(context).textTheme.bodyMedium),
+                      ),
+                      IconButton(
+                        tooltip: l.t('moveUp'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: i == 0 ? null : () => _move(i, -1),
+                        icon: const Icon(Icons.arrow_upward, size: 18),
+                      ),
+                      IconButton(
+                        tooltip: l.t('moveDown'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed:
+                            i == codes.length - 1 ? null : () => _move(i, 1),
+                        icon: const Icon(Icons.arrow_downward, size: 18),
+                      ),
+                      IconButton(
+                        tooltip: l.t('remove'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _remove(i),
+                        icon: const Icon(Icons.close, size: 18),
+                      ),
+                    ],
+                  ),
+              const SizedBox(height: 8),
+              if (cover.isEmpty)
+                Text(l.t('surplusNoDistributable'),
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: p.warning))
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final c in cover)
+                      PickChip(
+                        label: c.code,
+                        selected: false,
+                        onTap: () => _add(c.code),
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: cover.isEmpty ? null : () => _add(cover.first.code),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: Text(l.t('addRow')),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Which weekday a week starts on. The grid and the week headers read it; the
 /// department's week is not assumed to begin on Monday.
 class _WeekStartCard extends StatelessWidget {
@@ -1326,6 +1464,27 @@ class _RulesTab extends StatelessWidget {
           onChanged: (v) => onChanged(
               config.copyWith(rules: rules.copyWith(fairnessWindow: v))),
         ),
+        // Rules 39 and 40: how long the engine may search for a month that
+        // keeps the fairness numbers, and how many orders it may try. Both are
+        // the department's numbers, not constants inside the engine, so both
+        // are set here.
+        _NumberRule(
+          label: l.t('searchBudgetMinutes'),
+          value: rules.searchBudgetMinutes,
+          min: 1,
+          max: 15,
+          onChanged: (v) => onChanged(
+              config.copyWith(rules: rules.copyWith(searchBudgetMinutes: v))),
+        ),
+        _NumberRule(
+          label: l.t('searchBudgetAttempts'),
+          value: rules.searchBudgetAttempts,
+          min: 50,
+          max: 1000,
+          step: 50,
+          onChanged: (v) => onChanged(
+              config.copyWith(rules: rules.copyWith(searchBudgetAttempts: v))),
+        ),
         _NumberRule(
           label: l.t('maxConsecutiveNights'),
           value: rules.maxConsecutiveNights,
@@ -1366,6 +1525,7 @@ class _RulesTab extends StatelessWidget {
         ),
         _NightWindowCard(config: config, onChanged: onChanged),
         _SurplusOrderCard(config: config, onChanged: onChanged),
+        _PostPriorityCard(config: config, onChanged: onChanged),
         _WeekStartCard(config: config, onChanged: onChanged),
         _NumberRule(
           label: l.t('blockTarget'),
@@ -1940,6 +2100,10 @@ class _NumberRule extends StatelessWidget {
   final int value;
   final int min;
   final int max;
+
+  /// How far one press moves the number. A budget of attempts is not set one
+  /// attempt at a time, so the same row carries it in fifties.
+  final int step;
   final ValueChanged<int> onChanged;
   const _NumberRule({
     required this.label,
@@ -1947,6 +2111,7 @@ class _NumberRule extends StatelessWidget {
     required this.min,
     required this.max,
     required this.onChanged,
+    this.step = 1,
   });
 
   @override
@@ -1963,7 +2128,9 @@ class _NumberRule extends StatelessWidget {
               IconButton(
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.remove_circle_outline, size: 20),
-                onPressed: value <= min ? null : () => onChanged(value - 1),
+                onPressed: value <= min
+                    ? null
+                    : () => onChanged(value - step < min ? min : value - step),
               ),
               SizedBox(
                 width: 34,
@@ -1974,7 +2141,9 @@ class _NumberRule extends StatelessWidget {
               IconButton(
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.add_circle_outline, size: 20),
-                onPressed: value >= max ? null : () => onChanged(value + 1),
+                onPressed: value >= max
+                    ? null
+                    : () => onChanged(value + step > max ? max : value + step),
               ),
             ],
           ),
