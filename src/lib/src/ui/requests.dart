@@ -334,9 +334,7 @@ class RequestsPage extends StatelessWidget {
     if (accepted && request.kind == RequestKind.leave) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           duration: const Duration(seconds: 30),
-          content: Text(Localizations.localeOf(context).languageCode == 'ar'
-              ? 'بنحسب الإجازة في الشهر...'
-              : 'Working the leave into the month...')));
+          content: Text(l.t('leaveWorking'))));
     }
     final leave = await store.answerRequest(request.id,
         accepted: accepted, reason: reason.text.trim());
@@ -767,45 +765,31 @@ class RequestsPage extends StatelessWidget {
 
 
 /// One line per month an accepted leave touched: what happened to it, and what
-/// it cost the table. Bilingual on the spot, like the backup screen, so this
-/// lane adds no key to the shared string file another lane is editing.
+/// it cost the table. Every sentence is a key in both maps (item 50), and the
+/// month and the count are filled in here so the digits rule holds in Arabic.
 String _leaveMonthLine(BuildContext context, LeaveMonth month) {
-  final arabic = Localizations.localeOf(context).languageCode == 'ar';
-  final name = MaterialLocalizations.of(context)
-      .formatMonthYear(DateTime(month.year, month.month));
+  final l = L10n.of(context);
+  final name = '${l.t('month_${month.month}')} ${l.isolateDigits('${month.year}')}';
+  String key;
   switch (month.state) {
     case LeaveMonthState.rebuilt:
-      if (arabic) {
-        return month.openPosts > 0
-            ? '$name: الشهر اتبنى من جديد بالإجازة، وفاضل ${month.openPosts} شيفت مفتوح'
-            : '$name: الشهر اتبنى من جديد بالإجازة، وكل الشيفتات متغطية';
-      }
-      return month.openPosts > 0
-          ? '$name: rebuilt with the leave; ${month.openPosts} posts left open'
-          : '$name: rebuilt with the leave, every post covered';
+      key = month.openPosts > 0 ? 'leaveMonthRebuiltOpen' : 'leaveMonthRebuilt';
     case LeaveMonthState.keptEdits:
-      return arabic
-          ? '$name: فيه تعديلات بإيدك، فما اتبناش من جديد — ابنِه لو عايز الإجازة تدخل'
-          : '$name: has your own edits, so it was not rebuilt - rebuild it to take the leave';
+      key = 'leaveMonthKeptEdits';
     case LeaveMonthState.approved:
-      return arabic
-          ? '$name: معتمد، فما اتغيّرش — الإجازة تتحسب في الشهر الجاي'
-          : '$name: approved, so it was not changed - the leave counts from the next build';
+      key = 'leaveMonthApproved';
     case LeaveMonthState.inReview:
-      return arabic
-          ? '$name: عند الدكاترة، فما اتغيّرش لحد ما يخلص'
-          : '$name: with the doctors, so it stays as it is until they answer';
+      key = 'leaveMonthInReview';
     case LeaveMonthState.pastMonth:
-      return arabic
-          ? '$name: خلص، فما اتبناش تاني — الإجازة مسجلة على الدكتور وبتطلع في جدول الإجازات'
-          : '$name: already over, so it was not rebuilt - the leave is on the doctor and prints in the leave table';
+      key = 'leaveMonthPast';
     case LeaveMonthState.notBuilt:
-      return arabic
-          ? '$name: لسه ما اتبناش — الإجازة هتتحسب أول ما تبنيه'
-          : '$name: not built yet - the leave is counted when you build it';
+      key = 'leaveMonthNotBuilt';
     case LeaveMonthState.failed:
-      return arabic
-          ? '$name: مقدرناش نبنيه بالإجازة (${month.failureKey ?? 'سبب مش معروف'}) — الجدول زي ما هو'
-          : '$name: could not be rebuilt with the leave (${month.failureKey ?? 'no reason given'}) - the table is as it was';
+      key = 'leaveMonthFailed';
   }
+  return l
+      .t(key)
+      .replaceAll('{month}', name)
+      .replaceAll('{n}', l.isolateDigits('${month.openPosts}'))
+      .replaceAll('{reason}', l.isolateDigits(month.failureKey ?? ''));
 }
