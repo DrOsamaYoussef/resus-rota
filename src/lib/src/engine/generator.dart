@@ -1536,35 +1536,52 @@ class _Attempt {
     // Rule 36: the totals are one clause of fairness and the codes are another.
     // The pass reads the finished month, and the trace records what it did to
     // the switch count, so a month can never report a count no pass counted.
+    _handoverForOpenPosts();
     _balanceSpread();
     switchTrace['afterSpread'] = _switchCount();
-    // The passes the fill used to run after it, restored: the fill places a
-    // post at a time and stops when it can place no more, so the month it
-    // leaves can hold an open post a move would close, a doctor under his
-    // number next to a colleague over his, and a doctor's shifts scattered
-    // across families when a swap would gather them. Each of the three works
-    // on the finished table and is bounded, and each records the switch count
-    // so a count can be attributed to the pass that made it.
-    _repair();
-    switchTrace['afterRepair'] = _switchCount();
-    _chainRepair();
-    switchTrace['afterChain'] = _switchCount();
+    // Rule 44, and rule 12's order: gathering comes after fairness, so it is
+    // handed the month the spread pass left - a month whose codes are already
+    // inside the window - and may not take it back outside. Rule 43's previous
+    // month is read inside the pass, so this is also what makes the month
+    // before change the month.
+    // Rule 17: the counts come out equal, and the selection alone is not a
+    // guarantee of it. The pass below is the one that pulls a doctor back onto
+    // his number by exchanging two posts across two days - the edge case is a
+    // month that arrives with somebody above his number already (a manual edit,
+    // a frozen day, a pin carried in), and it is the path that puts him back.
     _balanceTargets();
-    _handOffForNumbers();
-    _gatherDaysOff();
+    // The count the gather pass is measured against: the month the balancing
+    // passes left. It is the same number as `afterSpread` when nothing was out
+    // of line, and it is the one rule 44 is judged on.
     switchTrace['afterBalance'] = _switchCount();
     _gather();
     switchTrace['afterGather'] = _switchCount();
+    // A post the earlier passes could not place may be placeable once they have
+    // moved the doctors they were allowed to move - a surplus post nobody could
+    // take when it was added is capacity the month paid for and left empty.
+    _fillRest();
+    // The repair the old pipeline ran: an open post - above the cover as well as
+    // on it - is closed by handing a colleague's post on the same day to a
+    // doctor who still owes a shift. It runs on every open post, not only the
+    // cover's, because an empty extra is capacity the month paid for.
+    _repair();
+    // Rule 39: the days off gather into blocks, and the cap is reported.
+    _spreadDaysOff();
+    // Fairness is stage 1 and gathering stage 3, so the window is enforced on
+    // the month the later passes left, not only on the one they were handed.
+    _balanceSpread();
     // Rule 45: the cover comes before everything else, and before the surplus.
     // A cover post left open because one of a doctor's other posts would push
     // his run one day over the cap is closed by handing that other post to a
     // colleague who can take it - nothing is left open by the move, because the
     // post he gives up is taken, not dropped.
     _closeCoverByMoving();
+    // The last point at which a pass can change the count, recorded so the
+    // report's number and the trace's number can be compared at the end rather
+    // than at whichever pass the reader guessed was last.
+    switchTrace['afterFinal'] = _switchCount();
     _audit();
   }
-
-
 
   /// Puts the best doctor on one open post by the engine's one criterion: what
   /// the month says (terms), then what the placement costs him in family
@@ -1610,6 +1627,7 @@ class _Attempt {
   /// hard. A cover post nobody can take is left open here and reported by
   /// [_audit] - it is never covered by moving someone later.
   void _fillCover() {
+    _syncNeed();
     // Scarcest post first: the one two doctors can take waits for nothing, and
     // the one nine can take waits behind it. Then the day with the smallest
     // pool, so a thin day is closed before a rich one takes another doctor.
@@ -1657,15 +1675,7 @@ class _Attempt {
       });
     for (final post in posts) {
       if (post.slot.doctorId != null) continue;
-      // A doctor whose number is spent is not a candidate: placing him would
-      // take the month past his number while a colleague still owes shifts, and
-      // the surplus below reads `need` to decide where a post can be carried.
-      // The old fill read `need` for the same reason; this one did not, and a
-      // doctor ended the cover at minus one while the post he took was the one
-      // the least-covered pass was about to count.
-      final candidates = _candidates(post.date, post.slot.code)
-          .where((id) => (need[id] ?? 0) > 0)
-          .toList();
+      final candidates = _candidates(post.date, post.slot.code);
       if (candidates.isNotEmpty) {
         _place(post.date, post.key, post.slot, candidates);
       }
@@ -1707,6 +1717,7 @@ class _Attempt {
   /// whose cover is whole carry one, so a month can never show a doctor on the
   /// extra while the sheet shows an empty cover code beside him.
   void _fillSurplus() {
+    _syncNeed();
     final cover = <Slot>{};
     for (final key in days.keys) {
       cover.addAll(_coverSlots[key] ?? const <Slot>{});
@@ -1847,14 +1858,9 @@ class _Attempt {
   /// inside each group. Nothing already placed is moved - this is the same walk
   /// finishing, not a repair after it.
   void _fillRest() {
-    // A bounded walk: each sweep places one post, so the number of sweeps is at
-    // most the number of posts plus one. The cap is a guard against a sweep that
-    // keeps reporting progress without placing, not the stopping rule.
-    const maxSweeps = 400;
-    var sweeps = 0;
+    _syncNeed();
     var placed = true;
-    while (placed && sweeps < maxSweeps) {
-      sweeps++;
+    while (placed) {
       placed = false;
       final posts = <_Post>[];
       for (final date in dates) {
@@ -1891,36 +1897,7 @@ class _Attempt {
         }
       }
     }
-    fillSweeps = sweeps;
-
-    // Why the pass ended with a post still open. A post nobody may take is a
-    // rule refusing it, and the rule has a name; a post nobody owes is the
-    // doctors' numbers already spent. Either way `unspentCapacity` carries a
-    // reason rather than a count.
-    fillStopReasons.clear();
-    for (final date in dates) {
-      final key = dateKey(date);
-      for (final slot in days[key]!) {
-        if (slot.doctorId != null) continue;
-        final owing = [
-          for (final doctor in config.doctors)
-            if ((need[doctor.id] ?? 0) > 0) doctor
-        ];
-        if (owing.isEmpty) {
-          fillStopReasons['$key|${slot.code}'] = 'noCapacity';
-          continue;
-        }
-        fillStopReasons['$key|${slot.code}'] = [
-          for (final doctor in owing)
-            '${doctor.id}:${_blockReason(doctor, date, slot.code) ?? "free"}'
-        ].join(',');
-      }
-    }
   }
-
-  /// The sweeps the fill took, and why each post it left open was left open.
-  int fillSweeps = 0;
-  final Map<String, String> fillStopReasons = {};
 
   /// Rule 45, across the days: a cover post that is open only because the
   /// doctor who could take it is one day over the consecutive-run cap is closed
@@ -1933,7 +1910,11 @@ class _Attempt {
         final key = dateKey(date);
         final cover = _coverSlots[key] ?? const <Slot>{};
         for (final slot in days[key]!) {
-          if (slot.doctorId != null || !cover.contains(slot)) continue;
+          if (slot.doctorId != null) continue;
+          // Rule 45 puts the cover first, and it is tried first here: a cover
+          // post is closed before an extra is. An extra is closed too, because a
+          // doctor one shift short of his number and an empty post he could hold
+          // is the same defect on the other side of the cover.
           if (_closeOne(date, key, slot)) changed = true;
         }
       }
@@ -1949,8 +1930,13 @@ class _Attempt {
       if (worked[key]!.containsKey(doctor.id)) continue;
       if (!doctor.allows(open.code)) continue;
       final blocked = _restBlock(doctor, date, open.code);
+      // The block that a move can answer: a run one day too long, a backward
+      // shift, or a rest gap with a post the move can take away. A boundary
+      // with the month before is not a block a move inside this month answers,
+      // and it is left to the audit to name.
       if (blocked != 'rule38:consecutiveRun' &&
-          blocked != 'rule41:backwardShift') {
+          blocked != 'rule41:backwardShift' &&
+          blocked != 'rule41:restGap') {
         continue;
       }
       // Rule 45 puts the cover above everything else, and a run that blocks a
@@ -1999,11 +1985,6 @@ class _Attempt {
         for (final taker in config.doctors) {
           if (taker.id == doctor.id) continue;
           if (worked[otherKey]!.containsKey(taker.id)) continue;
-          // A doctor whose number is spent takes nothing: the exchange below
-          // would place him and take the month past his own number, which is
-          // how one doctor ended the cover at minus one while a colleague still
-          // owed four.
-          if ((need[taker.id] ?? 0) <= 0) continue;
           if (!_mayTake(taker, dates[j], given)) continue;
           // The exchange, done with the same two primitives the rest of the
           // engine uses, so the counters move with the placements.
@@ -2031,11 +2012,37 @@ class _Attempt {
     return false;
   }
 
+  /// The doctors' numbers, recomputed from the table the month actually holds.
+  ///
+  /// `need` is kept up to date as posts are placed, but it is a cache: one pass
+  /// that moves a post without moving the counter leaves a doctor "full" while
+  /// the table shows him short, and every later decision that reads the cache
+  /// refuses him - the post stays open, `_blockReason` finds nothing wrong with
+  /// him, and the audit's two lines disagree about the same month. That is the
+  /// shape rules_39 caught: three cover posts open, both doctors short, and no
+  /// doctor blocked. So the number every pass reads is read off the table.
+  void _syncNeed() {
+    final counts = <String, int>{};
+    for (final slots in days.values) {
+      for (final slot in slots) {
+        final id = slot.doctorId;
+        if (id == null) continue;
+        counts[id] = (counts[id] ?? 0) + 1;
+      }
+    }
+    for (final doctor in config.doctors) {
+      need[doctor.id] = doctor.targetShifts - (counts[doctor.id] ?? 0);
+    }
+  }
+
   /// Why a doctor with a shift still owed cannot take this post, by the rule
   /// that refused him. Null when nothing refuses him - which, on a post the
   /// audit calls open, would itself be the finding.
   String? _blockReason(Doctor doctor, DateTime date, String code) {
     final key = dateKey(date);
+    // The number is named here too: a post the fill skipped because the doctor
+    // was already at his number is not a post "nobody was available" for.
+    if ((need[doctor.id] ?? 0) <= 0) return 'numberMet';
     if (!doctor.allows(code)) return 'allowedCodes';
     if (doctor.unavailableDates.contains(key)) return 'unavailableDates';
     if (_away(doctor.id, key)) return 'leave';
@@ -2047,6 +2054,197 @@ class _Attempt {
     final rest = _restBlock(doctor, date, code);
     if (rest != null) return rest;
     return null;
+  }
+
+  /// A post nobody holds while a doctor is short of his number is capacity the
+  /// month paid for and left empty (rule 33: the surplus is placed until the
+  /// doctors' capacity is used up). The single move in [_closeOne] answers a
+  /// doctor who is blocked; this answers the other shape - the only doctors who
+  /// could take the post are already at their number, so one of them takes it
+  /// and hands his own post to the doctor who is short. Two moves, no total
+  /// moved, no cover post opened.
+  void _handoverForOpenPosts() {
+    _syncNeed();
+    for (var pass = 0; pass < 3; pass++) {
+      var changed = false;
+      for (final date in dates) {
+        final key = dateKey(date);
+        final cover = _coverSlots[key] ?? const <Slot>{};
+        final open = [
+          for (final slot in days[key]!)
+            if (slot.doctorId == null) slot,
+        ]..sort((a, b) {
+            final ca = cover.contains(a) ? 0 : 1;
+            final cb = cover.contains(b) ? 0 : 1;
+            return ca.compareTo(cb);
+          });
+        for (final slot in open) {
+          if (_handoverOne(date, key, slot)) changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+  }
+
+  bool _handoverOne(DateTime date, String key, Slot open) {
+    final owed = [
+      for (final doctor in config.doctors)
+        if ((need[doctor.id] ?? 0) > 0) doctor
+    ];
+    if (owed.isEmpty) return false;
+    for (final taker in config.doctors) {
+      if ((need[taker.id] ?? 0) > 0) continue;
+      if (worked[key]!.containsKey(taker.id)) continue;
+      if (!_mayTake(taker, date, open.code)) continue;
+      for (final other in dates) {
+        final otherKey = dateKey(other);
+        if (otherKey == key) continue;
+        final given = worked[otherKey]?[taker.id];
+        if (given == null) continue;
+        final slot = _slotFor(otherKey, given, taker.id);
+        if (slot == null) continue;
+        for (final doctor in owed) {
+          if (worked[otherKey]!.containsKey(doctor.id)) continue;
+          if (!_mayTake(doctor, other, given)) continue;
+          // The taker takes the open post and the doctor who was short takes
+          // the one he gave up.
+          final keepGiven = given;
+          slot.doctorId = null;
+          worked[otherKey]!.remove(taker.id);
+          need[taker.id] = (need[taker.id] ?? 0) + 1;
+          _uncountPlacement(otherKey, taker.id, keepGiven);
+          _assign(key, taker.id, open);
+          _assign(otherKey, doctor.id, slot);
+          final okOpen = _restAllows(taker, date, open.code);
+          final okGiven = _restAllows(doctor, other, keepGiven);
+          if (okOpen && okGiven) return true;
+          // Undo, in the same order.
+          slot.doctorId = null;
+          worked[otherKey]!.remove(doctor.id);
+          need[doctor.id] = (need[doctor.id] ?? 0) + 1;
+          _uncountPlacement(otherKey, doctor.id, keepGiven);
+          open.doctorId = null;
+          worked[key]!.remove(taker.id);
+          need[taker.id] = (need[taker.id] ?? 0) + 1;
+          _uncountPlacement(key, taker.id, open.code);
+          _assign(otherKey, taker.id, slot);
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Rule 39: days off gather into blocks rather than falling as single days,
+  /// and the days off in a row are capped. The cap is reported, never enforced -
+  /// the month is not refused for it - but a month that leaves one doctor with a
+  /// twelve-day hole while another works through it has not gathered anything.
+  ///
+  /// The pass reads the finished month and moves one of a doctor's own posts
+  /// into the middle of his longest hole, handing the post he gave up to the
+  /// colleague who was working there. Two moves, no total moved, no post opened,
+  /// and nothing pinned touched. It keeps a move only when the longest run of
+  /// days off gets shorter.
+  void _spreadDaysOff() {
+    final cap = config.rules.maxDaysOffInRow;
+    if (cap <= 0 || config.doctors.length < 2) return;
+    int longestRun(String doctorId) {
+      var run = 0;
+      var worst = 0;
+      for (final date in dates) {
+        final key = dateKey(date);
+        final off = !(worked[key]?.containsKey(doctorId) ?? false);
+        run = off ? run + 1 : 0;
+        if (run > worst) worst = run;
+      }
+      return worst;
+    }
+
+    int worstOfAll() =>
+        config.doctors.map((d) => longestRun(d.id)).reduce(math.max);
+    final before = worstOfAll();
+    var changed = false;
+    for (var pass = 0; pass < 8; pass++) {
+      var moved = false;
+      for (final doctor in config.doctors) {
+        if (longestRun(doctor.id) <= cap) continue;
+        // The hole to fill: the run of days he does not work, longest first.
+        var start = -1;
+        var bestStart = -1;
+        var bestLength = 0;
+        for (var i = 0; i <= dates.length; i++) {
+          final off = i < dates.length &&
+              !(worked[dateKey(dates[i])]?.containsKey(doctor.id) ?? false);
+          if (off && start < 0) start = i;
+          if (!off && start >= 0) {
+            if (i - start > bestLength) {
+              bestLength = i - start;
+              bestStart = start;
+            }
+            start = -1;
+          }
+        }
+        if (bestStart < 0 || bestLength <= cap) continue;
+        for (var i = bestStart; i < bestStart + bestLength && !moved; i++) {
+          final date = dates[i];
+          final key = dateKey(date);
+          if (worked[key]!.containsKey(doctor.id)) continue;
+          if (!_mayTakeDay(doctor, date)) continue;
+          for (final slot in days[key]!) {
+            final holder = slot.doctorId;
+            if (holder == null || holder == doctor.id || slot.pinned) continue;
+            if (!doctor.allows(slot.code)) continue;
+            if (!_restAllows(doctor, date, slot.code)) continue;
+            final taker = config.doctorById(holder);
+            if (taker == null) continue;
+            // The post he gives up: one of his own, on a day the taker is free.
+            for (final hisDate in dates) {
+              final hisKey = dateKey(hisDate);
+              final hisCode = worked[hisKey]?[doctor.id];
+              if (hisCode == null) continue;
+              final hisSlot = _slotFor(hisKey, hisCode, doctor.id);
+              if (hisSlot == null) continue;
+              if (worked[hisKey]!.containsKey(holder)) continue;
+              if (!_mayTake(taker, hisDate, hisCode)) continue;
+              // The exchange.
+              hisSlot.doctorId = null;
+              worked[hisKey]!.remove(doctor.id);
+              need[doctor.id] = (need[doctor.id] ?? 0) + 1;
+              _uncountPlacement(hisKey, doctor.id, hisCode);
+              _assign(hisKey, holder, hisSlot);
+              slot.doctorId = null;
+              worked[key]!.remove(holder);
+              need[holder] = (need[holder] ?? 0) + 1;
+              _uncountPlacement(key, holder, slot.code);
+              _assign(key, doctor.id, slot);
+              final okHere = _restAllows(doctor, date, slot.code);
+              final okThere = _restAllows(taker, hisDate, hisCode);
+              if (okHere && okThere && longestRun(doctor.id) < bestLength) {
+                moved = true;
+                break;
+              }
+              // Undo, in the same order.
+              slot.doctorId = null;
+              worked[key]!.remove(doctor.id);
+              need[doctor.id] = (need[doctor.id] ?? 0) + 1;
+              _uncountPlacement(key, doctor.id, slot.code);
+              _assign(key, holder, slot);
+              hisSlot.doctorId = null;
+              worked[hisKey]!.remove(holder);
+              need[holder] = (need[holder] ?? 0) + 1;
+              _uncountPlacement(hisKey, holder, hisCode);
+              _assign(hisKey, doctor.id, hisSlot);
+            }
+            if (moved) break;
+          }
+        }
+      }
+      if (!moved) break;
+      changed = true;
+    }
+    final after = worstOfAll();
+    if (changed) {
+      notes.add(ReportNote('daysOffSpread', {'before': before, 'after': after}));
+    }
   }
 
   /// Rule 36: "the counts of each code are balanced across doctors within the
@@ -2061,6 +2259,7 @@ class _Attempt {
   /// closer to the window. It is bounded, it is deterministic, and it never
   /// trades one measure's spread for another's beyond the window.
   void _balanceSpread() {
+    _syncNeed();
     final tolerance = config.rules.fairnessTolerance;
     if (config.doctors.length < 2) return;
     final keys = [for (final date in dates) dateKey(date)];
@@ -2270,6 +2469,7 @@ class _Attempt {
   /// Reads the table it just built and says what is missing, by name: the day,
   /// the code, and the doctors who could have taken it. It changes nothing.
   void _audit() {
+    _syncNeed();
     for (final date in dates) {
       final key = dateKey(date);
       final cover = _coverSlots[key] ?? const <Slot>{};
@@ -2341,188 +2541,6 @@ class _Attempt {
     }
     return switches;
   }
-
-  /// Rule 36's numbers where the fill left them: a post is open, a doctor still
-  /// owes a shift and cannot take that post, and a colleague who can take it is
-  /// exactly at his number. Neither can move alone - the colleague has nothing
-  /// to spare and the owing doctor cannot work the day - but together they can:
-  /// the colleague takes the open post and hands one of his own to the doctor
-  /// who owes, on a day that doctor may work. One takes a shift and gives one
-  /// back, so no number moves and no post opens.
-  ///
-  /// Bounded by [_handOffPassLimit], and it stops as soon as a pass changes
-  /// nothing.
-  void _handOffForNumbers() {
-    for (var pass = 0; pass < 3; pass++) {
-      var changed = false;
-      for (final date in dates) {
-        if (changed) break;
-        final key = dateKey(date);
-        for (final open in days[key]!) {
-          if (changed) break;
-          if (open.doctorId != null) continue;
-          final owing = [
-            for (final doctor in config.doctors)
-              if ((need[doctor.id] ?? 0) > 0) doctor
-          ];
-          if (owing.isEmpty) break;
-          for (final taker in config.doctors) {
-            if (changed) break;
-            if ((need[taker.id] ?? 0) > 0) continue;
-            if (worked[key]!.containsKey(taker.id)) continue;
-            if (!_mayTake(taker, date, open.code)) continue;
-            final otherKeys = days.keys.toList()..sort();
-            for (final otherKey in otherKeys) {
-              if (changed) break;
-              if (otherKey == key) continue;
-              final otherDate = dateByKey[otherKey];
-              if (otherDate == null) continue;
-              Slot? given;
-              for (final candidate in days[otherKey]!) {
-                if (candidate.doctorId == taker.id && !candidate.pinned) {
-                  given = candidate;
-                  break;
-                }
-              }
-              if (given == null) continue;
-              Doctor? receiver;
-              for (final doctor in owing) {
-                if (worked[otherKey]!.containsKey(doctor.id)) continue;
-                if (_mayTake(doctor, otherDate, given.code)) {
-                  receiver = doctor;
-                  break;
-                }
-              }
-              if (receiver == null) continue;
-              final givenCode = given.code;
-              // The colleague takes the open post and gives his own up, and the
-              // doctor who owed takes the post he gave - through the same two
-              // primitives as everywhere else, so the counters move with them.
-              given.doctorId = null;
-              worked[otherKey]!.remove(taker.id);
-              need[taker.id] = (need[taker.id] ?? 0) + 1;
-              _uncountPlacement(otherKey, taker.id, givenCode);
-              _assign(key, taker.id, open);
-              _assign(otherKey, receiver.id, given);
-              changed = true;
-            }
-          }
-        }
-      }
-      if (!changed) break;
-    }
-  }
-
-  /// Rule 39: days off come in blocks, and no run of them is longer than the
-  /// department's cap. The fill places shifts and never looks at the run of
-  /// days it leaves behind; this pass reads the finished month and exchanges
-  /// two posts between two doctors so that a run longer than the cap is broken.
-  /// One doctor takes a shift inside his run and gives one back on a day he
-  /// already works, so no total moves and no post opens. Bounded, and it
-  /// records what it did in [daysOffTrace] - the rule is measured on the month,
-  /// and a measurement with no pass behind it is a hope.
-  void _gatherDaysOff() {
-    final cap = config.rules.maxDaysOffInRow;
-    if (cap <= 0 || config.doctors.length < 2) return;
-    for (var pass = 0; pass < 3; pass++) {
-      var changed = false;
-      for (final doctor in config.doctors) {
-        for (var guard = 0; guard < 4; guard++) {
-          final run = _longestRunOff(doctor.id);
-          if (run == null || run.$2 - run.$1 + 1 <= cap) break;
-          var broke = false;
-          // A day inside the run, earliest first, that he could work.
-          for (var i = run.$1 + 1; i < run.$2 && !broke; i++) {
-            final date = dates[i];
-            final key = dateKey(date);
-            for (final holder in config.doctors) {
-              if (broke) break;
-              if (holder.id == doctor.id) continue;
-              Slot? theirs;
-              for (final candidate in days[key]!) {
-                if (candidate.doctorId == holder.id && !candidate.pinned) {
-                  theirs = candidate;
-                  break;
-                }
-              }
-              if (theirs == null) continue;
-              // `_mayTake` reads the hard rules but not the day's own table: a
-              // doctor who already holds a post that day may not hold a second,
-              // and without this the exchange below would put him on two.
-              if (worked[key]!.containsKey(doctor.id)) continue;
-              if (!_mayTake(doctor, date, theirs.code)) continue;
-              // One of the doctor's own posts, on a day the holder may work.
-              for (final giveKey in days.keys.toList()..sort()) {
-                if (broke) break;
-                if (giveKey == key) continue;
-                final giveDate = dateByKey[giveKey];
-                if (giveDate == null) continue;
-                Slot? mine;
-                for (final candidate in days[giveKey]!) {
-                  if (candidate.doctorId == doctor.id && !candidate.pinned) {
-                    mine = candidate;
-                    break;
-                  }
-                }
-                if (mine == null) continue;
-                if (worked[giveKey]!.containsKey(holder.id)) continue;
-                if (!_mayTake(holder, giveDate, mine.code)) continue;
-                final code = mine.code;
-                final theirCode = theirs.code;
-                // Exchange: he takes the day inside his run, the holder takes
-                // the shift he gave up. Same two primitives as everywhere.
-                mine.doctorId = null;
-                worked[giveKey]!.remove(doctor.id);
-                need[doctor.id] = (need[doctor.id] ?? 0) + 1;
-                _uncountPlacement(giveKey, doctor.id, code);
-                theirs.doctorId = null;
-                worked[key]!.remove(holder.id);
-                need[holder.id] = (need[holder.id] ?? 0) + 1;
-                _uncountPlacement(key, holder.id, theirCode);
-                _assign(key, doctor.id, theirs);
-                _assign(giveKey, holder.id, mine);
-                daysOffTrace['brokeRun'] = (daysOffTrace['brokeRun'] ?? 0) + 1;
-                broke = true;
-                changed = true;
-              }
-            }
-          }
-          if (!broke) {
-            daysOffTrace['noPartner'] = (daysOffTrace['noPartner'] ?? 0) + 1;
-            break;
-          }
-        }
-      }
-      if (!changed) break;
-    }
-  }
-
-  /// The doctor's longest run of days with no shift, as first and last index
-  /// into [dates]. Null when he works every day or never does.
-  (int, int)? _longestRunOff(String doctorId) {
-    (int, int)? best;
-    int? start;
-    for (var i = 0; i < dates.length; i++) {
-      final works = worked[dateKey(dates[i])]?.containsKey(doctorId) ?? false;
-      if (works) {
-        if (start != null && (best == null || i - 1 - start > best.$2 - best.$1)) {
-          best = (start, i - 1);
-        }
-        start = null;
-      } else {
-        start ??= i;
-      }
-    }
-    if (start != null &&
-        (best == null || dates.length - 1 - start > best.$2 - best.$1)) {
-      best = (start, dates.length - 1);
-    }
-    return best;
-  }
-
-  /// Rule 39's pass, recorded: how many runs it broke and how many it could
-  /// not, so the report can say which.
-  final Map<String, int> daysOffTrace = {};
 
   /// Rule 44: switches after each pass, in the order the passes run.
   final Map<String, int> switchTrace = {};
@@ -3039,6 +3057,7 @@ class _Attempt {
   /// number takes a post from a colleague over theirs, first by a straight
   /// move, then by exchanging two posts across two days.
   void _balanceTargets() {
+    _syncNeed();
     for (var pass = 0; pass < 4; pass++) {
       var changed = false;
       for (final under in config.doctors) {
@@ -3207,6 +3226,7 @@ class _Attempt {
   /// cannot spin, which is exactly what an unbounded "until nothing changes"
   /// loop would do.
   void _gather() {
+    _syncNeed();
     final baseline = monthBreaches(this).toSet();
     // Rule 36 balances each code across the doctors, and this pass hands days
     // and nights between them. The bound is on the month the pass produces, not
@@ -3217,8 +3237,20 @@ class _Attempt {
     for (var pass = 0; pass < _gatherPassLimit; pass++) {
       var changed = false;
       for (final doctor in config.doctors) {
-        if (_familySwitchesOf(doctor.id) <= 1) continue;
+        if (_familySwitchesOf(doctor.id) <= 1) {
+          // The trace names the doctor the pass had nothing to do for as well
+          // as the ones it moved: an empty trace reads as a pass that was never
+          // reached, which is a different finding from a month already gathered.
+          if (traceGather) {
+            gatherBlockTrace
+                .add('BLOCK ${doctor.id} none -> one stretch already');
+          }
+          continue;
+        }
         if (_gatherFor(doctor, baseline, nightBaseline)) {
+          if (traceGather) {
+            gatherBlockTrace.add('SWAP ${doctor.id} -> accepted');
+          }
           changed = true;
         } else if (_gatherBlockFor(doctor, baseline, nightBaseline)) {
           changed = true;
@@ -3341,11 +3373,21 @@ class _Attempt {
               }
             }
             if (ok) {
-              // The same bound the block exchange is held to, on the month the
-              // move would make: a single swap hands a night over just as a
-              // block does, and a guard that only watched the block would be
-              // five guards out of six.
-              if (_nightDistance() > nightBaseline) {
+              // The same bound the block exchange is held to, measured on the
+              // step: a single swap hands a night over just as a block does, and
+              // a guard that only watched the block would be five guards out of
+              // six. What the swap changes is the two doctors' night counts, so
+              // that is what is priced.
+              final nightDelta = <String, int>{};
+              if (config.isNightShift(ca)) {
+                nightDelta[doctor.id] = (nightDelta[doctor.id] ?? 0) - 1;
+                nightDelta[otherId] = (nightDelta[otherId] ?? 0) + 1;
+              }
+              if (config.isNightShift(cb)) {
+                nightDelta[doctor.id] = (nightDelta[doctor.id] ?? 0) + 1;
+                nightDelta[otherId] = (nightDelta[otherId] ?? 0) - 1;
+              }
+              if (_nightStepWorse(nightDelta)) {
                 _refused('nights');
                 ok = false;
               }
@@ -3458,7 +3500,16 @@ class _Attempt {
     // was, and one whose stretch were a third family would raise it; neither is
     // offered, so the no-rise guard is a backstop rather than the filter.
     final mine = _islandsOf(doctor.id);
-    if (mine.isEmpty) return false;
+    if (mine.isEmpty) {
+      // Rule 51: the trace says why the branch did nothing as well as what it
+      // did. A month whose doctors already hold one stretch of each family has
+      // no island to exchange, and an empty trace would read as a pass that was
+      // never reached rather than a pass with nothing to do.
+      if (traceGather) {
+        gatherBlockTrace.add('BLOCK ${doctor.id} none -> no island to exchange');
+      }
+      return false;
+    }
     for (final island in mine) {
       for (final partner in config.doctors) {
         if (partner.id == doctor.id) continue;
@@ -3642,12 +3693,26 @@ class _Attempt {
       }
     }
     if (ok) {
-      // Rule 36 on the month the block would make, against the month the pass
-      // started from. `validate` never counts a doctor's codes, so nothing else
-      // in the engine would have caught a repair that bought gathering with
-      // nights. Measured on the end state rather than on the step, so the search
-      // may cross a worse position and still arrive somewhere no worse.
-      if (_nightDistance() > nightBaseline) {
+      // Rule 36 on the step the block exchange makes. `validate` never counts a
+      // doctor's codes, so nothing else in the engine would catch a repair that
+      // bought gathering with nights - and pricing the step is what lets the
+      // guard refuse at all, rather than only after the pass has already gone
+      // past a worse month.
+      var mineNights = 0;
+      for (final key in give) {
+        final code = worked[key]?[doctor.id];
+        if (code != null && config.isNightShift(code)) mineNights++;
+      }
+      var theirsNights = 0;
+      for (final key in take) {
+        final code = worked[key]?[partner.id];
+        if (code != null && config.isNightShift(code)) theirsNights++;
+      }
+      final nightDelta = <String, int>{
+        doctor.id: theirsNights - mineNights,
+        partner.id: mineNights - theirsNights,
+      };
+      if (_nightStepWorse(nightDelta)) {
         _refused('nights');
         ok = false;
       }
@@ -3725,6 +3790,35 @@ class _Attempt {
   /// The worst nights distance in the month as it stands: the furthest any
   /// doctor sits from the department's mean. Rule 36 balances each code across
   /// the doctors, and the gathering pass moves nights between them.
+  /// Rule 36's nights bound, measured on the STEP rather than on the month's
+  /// end state.
+  ///
+  /// A guard that reads the end state only refuses once the pass has already
+  /// crossed a worse position - protection that arrives after the damage - and
+  /// on a month that never crosses one it never refuses at all, so nothing can
+  /// prove it is in the path. This asks the question the rule asks: after the
+  /// proposed move, is any doctor further from the nights mean than he is now?
+  /// [delta] is what each doctor's night count would change by.
+  bool _nightStepWorse(Map<String, int> delta) {
+    final doctors = config.doctors.length;
+    if (doctors == 0) return false;
+    for (final entry in delta.entries) {
+      if (entry.value == 0) continue;
+      final now = GatherGuard.nightDistance(
+        nights: nightShifts[entry.key] ?? 0,
+        doctors: doctors,
+        totalNights: totalNightShifts,
+      );
+      final after = GatherGuard.nightDistance(
+        nights: (nightShifts[entry.key] ?? 0) + entry.value,
+        doctors: doctors,
+        totalNights: totalNightShifts,
+      );
+      if (after > now) return true;
+    }
+    return false;
+  }
+
   int _nightDistance() {
     final doctors = config.doctors.length;
     if (doctors == 0) return 0;
@@ -3765,7 +3859,11 @@ class _Attempt {
   /// or the pass would optimise a number the probe does not assert.
   int _familySwitchesOf(String doctorId) {
     var switches = 0;
-    String? lastFamily;
+    // Rule 44: "the part he starts with is the family he ended the previous
+    // month on". A month that opens on the other family has turned at the
+    // boundary, and that turn is a switch like any other - counting it here is
+    // what makes the month before change the month.
+    String? lastFamily = _familyEndedOn(doctorId);
     for (final date in dates) {
       final code = worked[dateKey(date)]?[doctorId];
       if (code == null) continue;
@@ -4115,6 +4213,7 @@ class _Attempt {
   /// After the greedy pass: fill what is left by moving a post off a doctor who
   /// is already working that day onto a free, eligible colleague.
   void _repair() {
+    _syncNeed();
     for (var pass = 0; pass < 3; pass++) {
       var changed = false;
       for (final date in dates) {
@@ -4216,7 +4315,10 @@ class _Attempt {
     var switches = 0;
     var misses = 0;
     for (final doctor in config.doctors) {
-      String? last;
+      // Rule 44 counts the turn at the boundary: a month that opens on the
+      // other family has turned there, and the selection has to see it or the
+      // month before never changes the month.
+      String? last = _familyEndedOn(doctor.id);
       for (final date in dates) {
         final code = worked[dateKey(date)]?[doctor.id];
         if (code == null) continue;
