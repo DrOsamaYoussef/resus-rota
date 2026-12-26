@@ -851,6 +851,429 @@ class Validator {
       breaches: types,
     ));
 
+    // Rules 30, 31, 32 and 11: the four numbers the month is planned on, worked
+    // out again here from the department's own settings and the finished table.
+    // They are the cheapest four in the document and the ones a head reads
+    // first - capacity, requirement, the size of the month, and whether a month
+    // that could not hold its cover said so instead of shrinking the cover.
+    final numbersSum =
+        config.doctors.fold<int>(0, (sum, d) => sum + d.targetShifts);
+    final coverSum =
+        dates.fold<int>(0, (sum, d) => sum + config.postsFor(d).length);
+    final postsInTable =
+        schedule.days.values.fold<int>(0, (sum, slots) => sum + slots.length);
+
+    // Rule 30: capacity is the sum of the doctors' numbers for this month.
+    final capacityBreaches = <RuleBreach>[];
+    if (schedule.report.capacity != numbersSum) {
+      capacityBreaches.add(RuleBreach(
+          'capacity is ${schedule.report.capacity} and the numbers add up to '
+          '$numbersSum',
+          key: 'capacityNotSum',
+          args: {'capacity': '${schedule.report.capacity}', 'sum': '$numbersSum'}));
+    }
+    results.add(RuleResult(
+      rule: 30,
+      title: _titles[30]!,
+      kind: RuleKind.hard,
+      evaluated: 1,
+      breaches: capacityBreaches,
+    ));
+
+    // Rule 31: the requirement is the cover summed over the days.
+    final requirementBreaches = <RuleBreach>[];
+    if (schedule.report.baseRequirement != coverSum) {
+      requirementBreaches.add(RuleBreach(
+          'the requirement is ${schedule.report.baseRequirement} and the cover '
+          'adds up to $coverSum',
+          key: 'requirementNotCover',
+          args: {
+            'requirement': '${schedule.report.baseRequirement}',
+            'cover': '$coverSum',
+          }));
+    }
+    results.add(RuleResult(
+      rule: 31,
+      title: _titles[31]!,
+      kind: RuleKind.hard,
+      evaluated: 1,
+      breaches: requirementBreaches,
+    ));
+
+    // Rule 32: the comparison decides the size of the month - capacity against
+    // requirement - and the table must hold what the comparison says: the
+    // capacity when it covers the month, the requirement when it does not.
+    final sizeBreaches = <RuleBreach>[];
+    final expectedPosts =
+        numbersSum >= coverSum ? numbersSum : coverSum;
+    if (postsInTable != expectedPosts) {
+      sizeBreaches.add(RuleBreach(
+          'the month holds $postsInTable posts where capacity $numbersSum '
+          'against cover $coverSum makes $expectedPosts',
+          key: 'monthSizeWrong',
+          args: {
+            'posts': '$postsInTable',
+            'capacity': '$numbersSum',
+            'cover': '$coverSum',
+            'expected': '$expectedPosts',
+          }));
+    }
+    results.add(RuleResult(
+      rule: 32,
+      title: _titles[32]!,
+      kind: RuleKind.hard,
+      evaluated: 1,
+      breaches: sizeBreaches,
+    ));
+
+    // Rule 11: a month that cannot hold its cover is reported short, and the
+    // requirement is never lowered to what the numbers can do. The check reads
+    // the finished table: a cover post nobody holds must be in the shortfall.
+    final shortBreaches = <RuleBreach>[];
+    var openCover = 0;
+    for (final date in dates) {
+      final key = dateKey(date);
+      final asked = <String, int>{};
+      for (final code in config.postsFor(date)) {
+        asked[code] = (asked[code] ?? 0) + 1;
+      }
+      final placed = <String, int>{};
+      for (final slot in schedule.days[key] ?? const <Slot>[]) {
+        if (slot.doctorId == null) continue;
+        placed[slot.code] = (placed[slot.code] ?? 0) + 1;
+      }
+      asked.forEach((code, want) {
+        final got = placed[code] ?? 0;
+        if (got < want) openCover += want - got;
+      });
+    }
+    if (openCover > 0 && schedule.report.shortfall == 0) {
+      shortBreaches.add(RuleBreach(
+          '$openCover cover posts are open and the month reports no shortfall',
+          key: 'shortNotReported',
+          args: {'open': '$openCover'}));
+    }
+    if (schedule.report.baseRequirement < coverSum) {
+      shortBreaches.add(RuleBreach(
+          'the requirement was lowered to ${schedule.report.baseRequirement} '
+          'from the cover $coverSum',
+          key: 'requirementLowered',
+          args: {
+            'requirement': '${schedule.report.baseRequirement}',
+            'cover': '$coverSum',
+          }));
+    }
+    results.add(RuleResult(
+      rule: 11,
+      title: _titles[11]!,
+      kind: RuleKind.hard,
+      evaluated: 1 + coverSum,
+      breaches: shortBreaches,
+    ));
+
+    // Rule 36: the same count, and the shared spread. Read off the finished
+    // table and the month's own numbers, and measured against the department's
+    // tolerance (setting S41) rather than a number written here.
+    final fairnessBreaches = <RuleBreach>[];
+    var fairnessEvaluated = 0;
+    for (final doctor in config.doctors) {
+      fairnessEvaluated++;
+      final got = schedule.report.perDoctor[doctor.id] ?? 0;
+      if (got != doctor.targetShifts) {
+        fairnessBreaches.add(RuleBreach(
+            'works $got against a number of ${doctor.targetShifts}',
+            doctor: doctor.name,
+            key: 'numberMissed',
+            args: {'got': '$got', 'target': '${doctor.targetShifts}'}));
+      }
+    }
+    final restCounts = <String, int>{};
+    for (final entry in schedule.days.entries) {
+      final date = parseDateKey(entry.key);
+      final isRest = config.weekendDays.contains(date.weekday) ||
+          config.holidays.contains(entry.key);
+      if (!isRest) continue;
+      for (final slot in entry.value) {
+        final id = slot.doctorId;
+        if (id == null) continue;
+        restCounts[id] = (restCounts[id] ?? 0) + 1;
+      }
+    }
+    // Only doctors who take rest days are compared: a doctor who does not work
+    // weekends holds none by rule, and counting him would flag every month for
+    // a difference the department itself asked for.
+    final compared = [
+      for (final doctor in config.doctors)
+        if (doctor.worksWeekends) restCounts[doctor.id] ?? 0
+    ];
+    if (compared.length > 1) {
+      fairnessEvaluated++;
+      final most = compared.reduce((a, b) => a > b ? a : b);
+      final fewest = compared.reduce((a, b) => a < b ? a : b);
+      if (most - fewest > config.rules.fairnessTolerance) {
+        // Named, not just counted: a head reading "3 apart" cannot act on it,
+        // and the two doctors at the ends are the whole of the finding.
+        final high = [
+          for (final doctor in config.doctors)
+            if (doctor.worksWeekends && (restCounts[doctor.id] ?? 0) == most)
+              '${doctor.name} $most'
+        ];
+        final low = [
+          for (final doctor in config.doctors)
+            if (doctor.worksWeekends && (restCounts[doctor.id] ?? 0) == fewest)
+              '${doctor.name} $fewest'
+        ];
+        fairnessBreaches.add(RuleBreach(
+            'the rest days are ${most - fewest} apart and the department allows '
+            '${config.rules.fairnessTolerance}: ${high.join(", ")} against '
+            '${low.join(", ")}',
+            key: 'restSpreadOverTolerance',
+            args: {
+              'spread': '${most - fewest}',
+              'tolerance': '${config.rules.fairnessTolerance}',
+              'most': high.join(","),
+              'fewest': low.join(","),
+            }));
+      }
+    }
+    results.add(RuleResult(
+      rule: 36,
+      title: _titles[36]!,
+      kind: RuleKind.hard,
+      evaluated: fairnessEvaluated,
+      breaches: fairnessBreaches,
+    ));
+
+    // Rule 33: the surplus. Two things can be read off a finished month without
+    // rebuilding the order: the cover is a precondition (no post above the cover
+    // on a day whose cover has a hole), and the posts above the cover are spread
+    // across the days within the same tolerance (item 5, setting S41).
+    final surplusBreaches = <RuleBreach>[];
+    var surplusEvaluated = 0;
+    final surplusOnDay = <String, int>{};
+    for (final date in dates) {
+      final key = dateKey(date);
+      final asked = <String, int>{};
+      for (final code in config.postsFor(date)) {
+        asked[code] = (asked[code] ?? 0) + 1;
+      }
+      final seen = <String, int>{};
+      var above = 0;
+      var coverOpen = false;
+      for (final slot in schedule.days[key] ?? const <Slot>[]) {
+        final left = (asked[slot.code] ?? 0) - (seen[slot.code] ?? 0);
+        if (left > 0) {
+          seen[slot.code] = (seen[slot.code] ?? 0) + 1;
+          if (slot.doctorId == null) coverOpen = true;
+        } else {
+          above++;
+          surplusEvaluated++;
+          if (coverOpen || (slot.doctorId == null && asked.values.isNotEmpty)) {
+            // The hole may come after the extra in the list; the day's own
+            // cover is what decides, so it is read once the day is walked.
+          }
+        }
+      }
+      surplusOnDay[key] = above;
+      if (above > 0) {
+        final stillOpen = <String>[];
+        for (final entry in asked.entries) {
+          final got = (schedule.days[key] ?? const <Slot>[])
+              .where((s) => s.code == entry.key && s.doctorId != null)
+              .length;
+          if (got < entry.value) stillOpen.add(entry.key);
+        }
+        if (stillOpen.isNotEmpty) {
+          surplusBreaches.add(RuleBreach(
+              'a post above the cover sits on a day whose cover is short '
+              '(${stillOpen.join(", ")})',
+              date: key,
+              key: 'surplusOverHole',
+              args: {'codes': stillOpen.join(",")}));
+        }
+      }
+    }
+    if (surplusOnDay.isNotEmpty) {
+      surplusEvaluated++;
+      final values = surplusOnDay.values.toList();
+      final most = values.reduce((a, b) => a > b ? a : b);
+      final fewest = values.reduce((a, b) => a < b ? a : b);
+      if (most - fewest > config.rules.fairnessTolerance) {
+        surplusBreaches.add(RuleBreach(
+            'the surplus is ${most - fewest} apart across the days and the '
+            'department allows ${config.rules.fairnessTolerance}',
+            key: 'surplusSpreadOverTolerance',
+            args: {
+              'spread': '${most - fewest}',
+              'tolerance': '${config.rules.fairnessTolerance}',
+              'reason': 'the cover and the numbers come before fairness '
+                  '(rule 45)',
+            }));
+      }
+    }
+    results.add(RuleResult(
+      rule: 33,
+      title: _titles[33]!,
+      kind: RuleKind.hard,
+      evaluated: surplusEvaluated,
+      breaches: surplusBreaches,
+    ));
+
+    // Rule 44: one stretch of each family. A doctor's month turns at most once
+    // between the morning/evening family and the night family; a month that
+    // alternates is not gathered, however good its numbers are. The family is
+    // derived here from the code's own start and end rather than imported, so
+    // the check stays different code from the placement.
+    String? familyOf(String code) {
+      final shift = config.shiftByCode(code);
+      if (shift == null || shift.noHours) return null;
+      if (config.isNightShift(code)) return 'night';
+      return shift.startMin < 12 * 60 ? 'morning' : 'evening';
+    }
+
+    final stretchBreaches = <RuleBreach>[];
+    var stretchEvaluated = 0;
+    for (final doctor in config.doctors) {
+      String? last;
+      var switches = 0;
+      for (final date in dates) {
+        final code = schedule.days[dateKey(date)]
+            ?.where((slot) => slot.doctorId == doctor.id)
+            .map((slot) => slot.code)
+            .firstOrNull;
+        if (code == null) continue;
+        final family = familyOf(code);
+        if (family == null) continue;
+        if (last != null && last != family) switches++;
+        last = family;
+      }
+      if (last == null) continue;
+      stretchEvaluated++;
+      if (switches > 1) {
+        stretchBreaches.add(RuleBreach(
+            'his month turns $switches times between the families; one stretch '
+            'of each is what the rule asks',
+            doctor: doctor.name,
+            key: 'familyAlternates',
+            args: {'switches': '$switches'}));
+      }
+    }
+    results.add(RuleResult(
+      rule: 44,
+      title: _titles[44]!,
+      kind: RuleKind.soft,
+      evaluated: stretchEvaluated,
+      breaches: stretchBreaches,
+    ));
+
+    // Rule 74: when the capacity cannot hold the cover, the shortfall is walked
+    // down a ladder before it is declared, the requirement is not lowered and no
+    // safety rule is broken to reach the cover. Read off the finished table: a
+    // cover post left open while a doctor still had number left and could take
+    // it is the ladder not walked, and it is named with the doctor.
+    final ladderBreaches = <RuleBreach>[];
+    var ladderEvaluated = 0;
+    for (final date in dates) {
+      final key = dateKey(date);
+      final asked = <String, int>{};
+      for (final code in config.postsFor(date)) {
+        asked[code] = (asked[code] ?? 0) + 1;
+      }
+      final onDay = schedule.days[key] ?? const <Slot>[];
+      for (final entry in asked.entries) {
+        final code = entry.key;
+        final held = onDay.where((s) => s.code == code && s.doctorId != null).length;
+        if (held >= entry.value) continue;
+        ladderEvaluated++;
+        for (final doctor in config.doctors) {
+          if (!doctor.allows(code)) continue;
+          if ((schedule.report.perDoctor[doctor.id] ?? 0) >= doctor.targetShifts) {
+            continue;
+          }
+          if (onDay.any((s) => s.doctorId == doctor.id)) continue;
+          if (doctor.unavailableDates.contains(key)) continue;
+          final start = doctor.startDate;
+          if (start != null && start.isNotEmpty && key.compareTo(start) < 0) {
+            continue;
+          }
+          if (!doctor.worksWeekends && config.weekendDays.contains(date.weekday)) {
+            continue;
+          }
+          ladderBreaches.add(RuleBreach(
+              'the $code post is open and ${doctor.name} is free with number '
+              'left',
+              date: key,
+              doctor: doctor.name,
+              key: 'ladderNotWalked',
+              args: {'code': code}));
+          break;
+        }
+      }
+    }
+    if (schedule.report.baseRequirement < coverSum) {
+      ladderBreaches.add(RuleBreach(
+          'the requirement was lowered instead of the shortfall being walked',
+          key: 'ladderRequirementLowered',
+          args: {
+            'requirement': '${schedule.report.baseRequirement}',
+            'cover': '$coverSum',
+          }));
+    }
+    results.add(RuleResult(
+      rule: 74,
+      title: _titles[74]!,
+      kind: RuleKind.hard,
+      evaluated: ladderEvaluated,
+      breaches: ladderBreaches,
+    ));
+
+    // Rule 45: precedence when rules collide. The document's order is the cover,
+    // the doctors' numbers, leave and allowed codes, rest and run limits, then
+    // fairness; a month that cannot hold the hard set is reported short, never
+    // relaxed. Two things can be read off a finished month without rebuilding
+    // the choice: one doctor's number was never paid for with another's, and
+    // the requirement was never lowered to fit.
+    final precedenceBreaches = <RuleBreach>[];
+    var precedenceEvaluated = 0;
+    final above = <String>[];
+    final below = <String>[];
+    for (final doctor in config.doctors) {
+      precedenceEvaluated++;
+      final got = schedule.report.perDoctor[doctor.id] ?? 0;
+      if (got > doctor.targetShifts) {
+        above.add('${doctor.name} $got/${doctor.targetShifts}');
+      } else if (got < doctor.targetShifts) {
+        below.add('${doctor.name} $got/${doctor.targetShifts}');
+      }
+    }
+    // The numbers are a level of the hard set, not a currency between doctors:
+    // a month that pays one doctor above his number while another sits below his
+    // has traded one hard rule for another at the same level.
+    if (above.isNotEmpty && below.isNotEmpty) {
+      precedenceBreaches.add(RuleBreach(
+          'a number was paid for with another: above ${above.join(", ")}; '
+          'below ${below.join(", ")}',
+          key: 'numberTraded',
+          args: {'above': above.join(","), 'below': below.join(",")}));
+    }
+    if (schedule.report.baseRequirement < coverSum) {
+      precedenceBreaches.add(RuleBreach(
+          'the month was relaxed: the requirement is '
+          '${schedule.report.baseRequirement} against a cover of $coverSum',
+          key: 'monthRelaxed',
+          args: {
+            'requirement': '${schedule.report.baseRequirement}',
+            'cover': '$coverSum',
+          }));
+    }
+    results.add(RuleResult(
+      rule: 45,
+      title: _titles[45]!,
+      kind: RuleKind.hard,
+      evaluated: precedenceEvaluated,
+      breaches: precedenceBreaches,
+    ));
+
     // Everything else: named, counted as not implemented, never quietly passed.
     //
     // The bound is the build stamp's rule count, which tool/stamp_rules.dart
@@ -889,4 +1312,5 @@ class Validator {
         againstSnapshot: terms?.settings != null);
   }
 }
+
 

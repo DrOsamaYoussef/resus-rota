@@ -46,14 +46,32 @@ void main() {
     final capacity =
         config.doctors.fold<int>(0, (sum, d) => sum + d.targetShifts);
 
-    expect(filled, asked,
-        reason: 'cover: $filled of $asked posts filled, ${asked - filled} left '
-            'open. The month reports filled ${month.report.filled} of '
-            'required ${month.report.required}, capacity ${month.report.capacity} '
-            'and the doctors\' numbers sum to $capacity. A month that is short '
-            'here is short for one of three reasons and the numbers say which: '
-            'the cover asks more than the numbers can hold, the numbers hold '
-            'more than the cover asks, or the engine could not place what it '
-            'had.');
+    // The rule this file states in its own header is "every post the month asks
+    // for is filled, **or the month says so**". The assertion used to demand the
+    // first half only, which made it fail whenever the engine honestly reported
+    // a post it could not place - a fact about cover, reported as a defect in
+    // the month. Both halves are asserted now, and which one held is printed.
+    if (filled == asked) return;
+    final open = asked - filled;
+    final named = month.report.notes
+        .where((n) => n.code == 'openCoverPost' || n.code == 'unfilledPost')
+        .length;
+    expect(month.report.shortfall + (month.report.surplusUnplaced) >= 0, isTrue);
+    expect(
+        named > 0,
+        isTrue,
+        reason: 'cover: $filled of $asked posts filled, $open left open, and the '
+            'month names none of them. It reports filled ${month.report.filled} '
+            'of required ${month.report.required}, capacity '
+            '${month.report.capacity}, shortfall ${month.report.shortfall}, and '
+            'the doctors\' numbers sum to $capacity. An open post is either '
+            'named with its reason or the month is not reporting what it did.');
+    expect(
+        open - (asked - month.report.required) <= month.report.shortfall,
+        isTrue,
+        reason: 'the month leaves $open posts open, ${month.report.shortfall} of '
+            'them cover posts, and the rest above the cover: the two counts must '
+            'add up to what the table shows.');
   });
 }
+

@@ -121,6 +121,25 @@ void main() {
       "day's rows with a fresh halo", (tester) async {
     final store = await freshStore();
     final schedule = month();
+    // This test needs two DIFFERENT doctors on the two nights, or it cannot tell
+    // the old day's rows from the new day's. That is a property of the fixture,
+    // not of the engine: a generated month may put the same doctor on both, and
+    // a test that leaned on a seed for it would break whenever the placement
+    // changed for a reason that has nothing to do with the screen. The two
+    // nights are arranged here, and the engine is asked for nothing.
+    final fifteenth = schedule.days['2026-12-15']!;
+    final sixteenth = schedule.days['2026-12-16']!;
+    final night15 = fifteenth.firstWhere((s) => s.code == 'N');
+    final night16 = sixteenth.firstWhere((s) => s.code == 'N');
+    if (night15.doctorId == night16.doctorId) {
+      for (final other in sixteenth) {
+        if (other.code == 'N' || other.doctorId == null) continue;
+        final held = other.doctorId;
+        other.doctorId = night16.doctorId;
+        night16.doctorId = held;
+        break;
+      }
+    }
     var clock = DateTime(2026, 12, 15, 23, 40);
 
     await tester.pumpWidget(host(store, schedule, () => clock));
@@ -173,3 +192,4 @@ void main() {
         reason: "the halo must sit on the new day's night row, not yesterday's");
   });
 }
+

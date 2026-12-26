@@ -270,8 +270,16 @@ class RosterEngine {
     // screen look dead is worse than one that tries fewer orders.
     final work = roster * dates.length;
     final scaled = 240000 ~/ (work < 120 ? 120 : work);
-    final budget = attempts <= 8 ? attempts : scaled.clamp(8, attempts);
+    // Setting S40 `search_budget`: two minutes or 200 attempts, whichever comes
+    // first, and changeable (rule 74 item 3). The ceiling is the department's;
+    // the work estimate below only lowers it so the screen answers in time.
+    final ceiling = config.rules.searchBudgetAttempts;
+    final deadline = DateTime.now()
+        .add(Duration(minutes: config.rules.searchBudgetMinutes));
+    final budget =
+        (attempts <= 8 ? attempts : scaled.clamp(8, attempts)).clamp(1, ceiling);
     for (var a = 0; a < budget; a++) {
+      if (a > 0 && DateTime.now().isAfter(deadline)) break;
       final int order;
       final int blockBias;
       if (a < 3) {
@@ -396,10 +404,20 @@ class RosterEngine {
     for (final d in config.doctors) {
       perDoctor[d.id] = 0;
     }
+    // Rule 32: `required` is the department's cover and nothing else. The posts
+    // the doctors' numbers paid for above it are a separate number, counted
+    // separately - one figure may never add the two together.
     var required = 0;
+    var surplusHeld = 0;
     for (final date in dates) {
-      for (final slot in a.days[dateKey(date)]!) {
-        required++;
+      final key = dateKey(date);
+      final cover = a._coverSlots[key] ?? const <Slot>{};
+      for (final slot in a.days[key]!) {
+        if (cover.contains(slot)) {
+          required++;
+        } else if (slot.doctorId != null) {
+          surplusHeld++;
+        }
         if (slot.doctorId != null) {
           perDoctor[slot.doctorId!] = (perDoctor[slot.doctorId!] ?? 0) + 1;
         }
@@ -425,7 +443,12 @@ class RosterEngine {
     // and the placement disagreeing about the same month.
     final rawSurplus = capacity > baseRequirement ? capacity - baseRequirement : 0;
     final surplus = carriedSurplus ?? rawSurplus;
-    final shortfall = baseRequirement > capacity ? baseRequirement - capacity : 0;
+    // Rule 32: the shortfall a head acts on is the cover posts nobody holds, not
+    // the arithmetic gap between the doctors' numbers and the cover. A month can
+    // carry capacity above the cover and still leave cover posts empty - the
+    // numbers went onto surplus posts - and a report that said "no shortfall"
+    // beside a sheet with empty cover posts was stating two different things.
+    // It is computed below, once the month's own posts have been walked.
     final extras = required > baseRequirement ? required - baseRequirement : 0;
 
     final notes = <ReportNote>[];
@@ -444,11 +467,14 @@ class RosterEngine {
     // number and calling the month fine.
     final changes = <SmallestChange>[];
     var openPosts = 0;
+    var openCoverPosts = 0;
     for (final date in dates) {
       final key = dateKey(date);
+      final cover = a._coverSlots[key] ?? const <Slot>{};
       for (final slot in a.days[key]!) {
         if (slot.doctorId != null) continue;
         openPosts++;
+        if (cover.contains(slot)) openCoverPosts++;
         // Rule 51: a post is never left open without the reason it is open.
         notes.add(ReportNote('unfilledPost', {
           'day': date.day,
@@ -483,11 +509,70 @@ class RosterEngine {
     }
     // Rule 37 and 39: the ceilings are reported, never enforced, and a month is
     // never made short for them. These lines are what "reported" means.
-    if (extras > 0) {
-      notes.add(ReportNote('surplusPlaced', {'value': extras}));
+    if (a.surplusPlacedPosts > 0) {
+      notes.add(ReportNote('surplusPlaced', {'value': a.surplusPlacedPosts}));
     }
+    // Rule 10: a technical boundary is not a rule - and it is not silence
+    // either. The shifts the numbers paid for that the month cannot hold are a
+    // number on the screen, so a head reading the month sees the boundary
+    // instead of finding the numbers quietly smaller than he set them.
+    final shortOfNumbers =
+        surplus > a.surplusPlacedPosts ? surplus - a.surplusPlacedPosts : 0;
+    if (shortOfNumbers > 0) {
+      notes.add(ReportNote('shortOfNumbers', {'value': shortOfNumbers}));
+    }
+    // Rule 32: the cover posts the month could not hold, by day and code, with
+    // the doctors who could have taken each one - read off the audit so the
+    // report and the table cannot disagree about the same month.
+    for (final open in a.auditOpen) {
+      notes.add(ReportNote('openCoverPost', {
+        'day': open.date,
+        'code': open.code,
+        'couldTake': open.couldTake,
+        'blocked': [
+          for (final entry in open.blocked.entries)
+            '${entry.key}:${entry.value}'
+        ],
+      }));
+    }
+    for (final unspent in a.auditUnspent) {
+      notes.add(ReportNote('unspentCapacity', {
+        'doctor': unspent.doctorId,
+        'left': unspent.left,
+        'couldTake': unspent.couldTake,
+      }));
+    }
+    // Rule 32: the shortfall a head acts on is the cover posts nobody holds,
+    // walked off the month's own table - not the arithmetic gap between the
+    // doctors' numbers and the cover, which read `shortfall 0` beside a sheet
+    // with empty cover posts.
+    final shortfall = openCoverPosts;
     if (shortfall > 0) {
       notes.add(ReportNote('shortfall', {'value': shortfall}));
+    }
+    // Rule 33 item 5: the spread of the posts above the cover across the days,
+    // against the department's own tolerance (setting S41). A month that cannot
+    // meet it says so, with the reason - the document asks for the difference in
+    // the check, not for the cover to be spent buying it back.
+    if (dates.isNotEmpty) {
+      var fewest = 1 << 30;
+      var most = 0;
+      for (final date in dates) {
+        final key = dateKey(date);
+        final cover = a._coverSlots[key] ?? const <Slot>{};
+        final n = a.days[key]!.where((slot) => !cover.contains(slot)).length;
+        if (n < fewest) fewest = n;
+        if (n > most) most = n;
+      }
+      final spread = most - (fewest == 1 << 30 ? 0 : fewest);
+      if (spread > config.rules.fairnessTolerance) {
+        notes.add(ReportNote('surplusDaySpread', {
+          'value': spread,
+          'tolerance': config.rules.fairnessTolerance,
+          'reason': 'the cover and the numbers come before fairness (rule 45), '
+              'so the extra could not be spread within the tolerance',
+        }));
+      }
     }
     analysis.forEach((doctor, a) {
       for (final hit in a.overCeilings) {
@@ -575,10 +660,10 @@ class RosterEngine {
       // The requirement is the rule's cover and nothing else. What the placer
       // put on top is a separate number, stored separately.
       requirement: baseRequirement,
-      surplusPlaced: required > baseRequirement ? required - baseRequirement : 0,
+      surplusPlaced: a.surplusPlacedPosts,
       surplus: surplus,
-      surplusUnplaced: surplus > required - baseRequirement
-          ? surplus - (required - baseRequirement)
+      surplusUnplaced: surplus > a.surplusPlacedPosts
+          ? surplus - a.surplusPlacedPosts
           : 0,
       shortfall: shortfall,
       smallestChanges: changes,
@@ -1202,8 +1287,15 @@ class _Attempt {
     if (existing != null && frozenUntil != null) {
       _freezeWorkedDays(existing, frozenUntil);
     }
-    if (surplus > 0) _addExtras(surplus);
+    // Rule 32 as the department reads it: the cover is closed first and the
+    // posts above it are added after that, so the surplus can never land on a
+    // day whose cover still has a hole. [_addSurplus] runs from [run].
+    _surplusToPlace = surplus;
   }
+
+  /// The posts the doctors' numbers paid for above the cover. Placed only after
+  /// the cover is closed.
+  int _surplusToPlace = 0;
 
   /// Rule 27: the days that have already been worked are copied in as they
   /// stand and never moved. The rest of the month is built around them.
@@ -1396,18 +1488,516 @@ class _Attempt {
   int get unfilledCount =>
       days.values.expand((s) => s).where((s) => s.doctorId == null).length;
 
+  /// The distribution, in one order and one pass: the day's cover first, then
+  /// the posts above it on the days whose cover is whole, then the audit that
+  /// reads the table and says what is missing. Nothing moves a doctor after he
+  /// is placed - a pass that re-places him is a second opinion on a decision
+  /// already made, and every one of them undid something the order had got
+  /// right.
   void run() {
     _placePins();
-    _fillDays();
-    switchTrace['afterFill'] = _switchCount();
-    _repair();
-    switchTrace['afterRepair'] = _switchCount();
-    _chainRepair();
-    switchTrace['afterChain'] = _switchCount();
-    _balanceTargets();
-    switchTrace['afterBalance'] = _switchCount();
-    _gather();
-    switchTrace['afterGather'] = _switchCount();
+    _fillCover();
+    switchTrace['afterCover'] = _switchCount();
+    _addSurplus(_surplusToPlace);
+    switchTrace['afterSurplus'] = _switchCount();
+    _fillSurplus();
+    // The same pass carries on: it does not stop while a doctor still has
+    // capacity and a post he may take is open. Nothing already placed moves.
+    _fillRest();
+    switchTrace['afterSurplusFill'] = _switchCount();
+    // Rule 45: the cover comes before everything else, and before the surplus.
+    // A cover post left open because one of a doctor's other posts would push
+    // his run one day over the cap is closed by handing that other post to a
+    // colleague who can take it - nothing is left open by the move, because the
+    // post he gives up is taken, not dropped.
+    _closeCoverByMoving();
+    _audit();
+  }
+
+  /// Puts the best doctor on one open post by the engine's one criterion: what
+  /// the month says (terms), then what the placement costs him in family
+  /// switches, then the draw. Every hard rule was already applied when the
+  /// candidates were worked out, so this is a choice among men who may take it.
+  void _place(DateTime date, String key, Slot slot, List<String> candidates) {
+    final isCover = (_coverSlots[key] ?? const <Slot>{}).contains(slot);
+    // Rule 68 item 3: on a cover post a joiner takes it before anyone else,
+    // within his own number. Above the cover he takes his turn with everyone
+    // else, because the surplus is not what he came for.
+    final joiners =
+        isCover ? candidates.where(_isJoiner).toList() : const <String>[];
+    final pool = joiners.isNotEmpty ? joiners : candidates;
+    String? bestId;
+    var bestTerms = double.negativeInfinity;
+    var bestSwitch = 1 << 30;
+    var bestDraw = double.negativeInfinity;
+    for (final id in pool) {
+      final parts = _scoreParts(date, id, slot.code);
+      final switchCost = _switchDelta(id, key, slot.code);
+      var better = false;
+      if (bestId == null || parts.terms > bestTerms) {
+        better = true;
+      } else if (parts.terms == bestTerms) {
+        if (switchCost < bestSwitch) {
+          better = true;
+        } else if (switchCost == bestSwitch && parts.draw > bestDraw) {
+          better = true;
+        }
+      }
+      if (better) {
+        bestTerms = parts.terms;
+        bestSwitch = switchCost;
+        bestDraw = parts.draw;
+        bestId = id;
+      }
+    }
+    if (bestId != null) _assign(key, bestId, slot);
+  }
+
+  /// The cover, in one pass: every cover post in the month, the post fewest
+  /// doctors can take first, and the earlier day first when two are equally
+  /// hard. A cover post nobody can take is left open here and reported by
+  /// [_audit] - it is never covered by moving someone later.
+  void _fillCover() {
+    // Scarcest post first: the one two doctors can take waits for nothing, and
+    // the one nine can take waits behind it. Then the day with the smallest
+    // pool, so a thin day is closed before a rich one takes another doctor.
+    final hard = <String, int>{};
+    final poolOf = <String, int>{};
+    for (final date in dates) {
+      final key = dateKey(date);
+      var pool = 0;
+      for (final slot in days[key]!) {
+        final count = _candidates(date, slot.code).length;
+        hard['$key|${slot.code}'] = count;
+        pool += count;
+      }
+      poolOf[key] = pool;
+    }
+    // The department's ranked list is the surplus order; here it only breaks a
+    // tie between two posts the first two keys cannot separate.
+    final rank = <String, int>{};
+    for (var i = 0; i < config.rules.surplusOrder.length; i++) {
+      final row = config.rules.surplusOrder[i];
+      rank['${row.weekday}|${row.code}'] = i;
+    }
+    final posts = <_Post>[
+      for (final date in dates)
+        for (final slot in days[dateKey(date)]!) _Post(date, dateKey(date), slot),
+    ]..sort((a, b) {
+        final ca = hard['${a.key}|${a.slot.code}'] ?? 0;
+        final cb = hard['${b.key}|${b.slot.code}'] ?? 0;
+        if (ca != cb) return ca.compareTo(cb);
+        final pa = poolOf[a.key] ?? 0;
+        final pb = poolOf[b.key] ?? 0;
+        if (pa != pb) return pa.compareTo(pb);
+        // Setting S39 `empty_post_priority`: the order in which posts are left
+        // empty when the shortfall survives the ladder. A post the order names
+        // early is filled last, so the ones it names late are the ones the month
+        // keeps. The default - no list - is the document's own: nights are the
+        // last thing left empty, so they are filled first.
+        final ea = _abandonRank(a.slot.code);
+        final eb = _abandonRank(b.slot.code);
+        if (ea != eb) return eb.compareTo(ea);
+        final ra = rank['${a.date.weekday}|${a.slot.code}'] ?? 1 << 20;
+        final rb = rank['${b.date.weekday}|${b.slot.code}'] ?? 1 << 20;
+        if (ra != rb) return ra.compareTo(rb);
+        return a.date.compareTo(b.date);
+      });
+    for (final post in posts) {
+      if (post.slot.doctorId != null) continue;
+      final candidates = _candidates(post.date, post.slot.code);
+      if (candidates.isNotEmpty) {
+        _place(post.date, post.key, post.slot, candidates);
+      }
+      // A cover post nobody free can take is not abandoned while a doctor
+      // already working that day could take it and hand his own post to
+      // someone else. The chain runs inside this pass, before the month is
+      // finished - it is the same walk reaching further, not a repair after it.
+      if (post.slot.doctorId == null) {
+        _fillByChain(post.date, post.slot, 0, <String>{});
+      }
+      // Rule 45 puts the cover above the doctors' numbers. A cover post still
+      // open after every doctor who owes a shift has been offered it is filled
+      // by a doctor already at his number, who goes one above it - because a
+      // month with an empty cover post is worse than a month with a doctor one
+      // over his number, and the report says which doctor and by how much.
+      if (post.slot.doctorId == null) {
+        final spare = <String>[];
+        for (final doctor in config.doctors) {
+          if ((need[doctor.id] ?? 0) > 0) continue;
+          if (worked[post.key]?.containsKey(doctor.id) ?? false) continue;
+          if (!_mayTake(doctor, post.date, post.slot.code)) continue;
+          spare.add(doctor.id);
+        }
+        if (spare.isNotEmpty) _place(post.date, post.key, post.slot, spare);
+      }
+    }
+  }
+
+  /// Setting S39 `empty_post_priority`, as a rank: 0 is left empty first. With
+  /// no list the document's default applies - nights are the last thing left
+  /// empty, so they rank above the rest.
+  int _abandonRank(String code) {
+    final list = config.rules.emptyPostPriority;
+    if (list.isNotEmpty) {
+      final i = list.indexOf(code);
+      return i < 0 ? list.length : i;
+    }
+    return config.isNightShift(code) ? 1 : 0;
+  }
+
+  /// A day's cover is whole when every cover post on it holds a doctor.
+  bool _coverWhole(String key) {
+    final cover = _coverSlots[key] ?? const <Slot>{};
+    return !cover.any((slot) => slot.doctorId == null);
+  }
+
+  /// Fills the posts added above the cover, by the same criterion. Only days
+  /// whose cover is whole carry one, so a month can never show a doctor on the
+  /// extra while the sheet shows an empty cover code beside him.
+  void _fillSurplus() {
+    final cover = <Slot>{};
+    for (final key in days.keys) {
+      cover.addAll(_coverSlots[key] ?? const <Slot>{});
+    }
+    final posts = <_Post>[
+      for (final date in dates)
+        for (final slot in days[dateKey(date)]!)
+          if (!cover.contains(slot)) _Post(date, dateKey(date), slot),
+    ];
+    for (final post in posts) {
+      if (post.slot.doctorId != null) continue;
+      if (!_coverWhole(post.key)) continue;
+      final candidates = _candidates(post.date, post.slot.code);
+      if (candidates.isEmpty) continue;
+      _place(post.date, post.key, post.slot, candidates);
+    }
+  }
+
+  /// Rule 33 as the department amended it: ONE ranked list of shift-and-day
+  /// pairs decides who takes the surplus FIRST, and the days it does not name
+  /// take what is left, thinnest day first. A post is only added to a day whose
+  /// cover is whole - that is the whole point of closing the cover first.
+  void _addSurplus(int surplus) {
+    if (surplus <= 0) return;
+    var placed = 0;
+    final surplusOnDay = <String, int>{};
+    final frozen = <String>{
+      for (final entry in days.entries)
+        if (entry.value.any((slot) => slot.pinned)) entry.key,
+    };
+
+    // Rule 33 item 5: the difference between the day with the most surplus and
+    // the day with the least may not exceed `fairness_tolerance` - the same
+    // setting, S41. Rule 45 puts fairness after the cover and the numbers and
+    // before the ranked list, so the tolerance gates the list rather than the
+    // other way round.
+    // The least any day that CAN carry a surplus is holding. A day whose cover
+    // is not whole is not in the comparison: it never takes one (rule 33: the
+    // cover is a precondition), so counting it would hold the minimum at zero
+    // for ever and cap every day at one post - which is a per-day maximum, the
+    // thing item 4 says does not exist.
+    int leastSurplus() {
+      var least = 1 << 30;
+      for (final date in dates) {
+        final key = dateKey(date);
+        if (!_coverWhole(key)) continue;
+        final count = surplusOnDay[key] ?? 0;
+        if (count < least) least = count;
+      }
+      return least == 1 << 30 ? 0 : least;
+    }
+
+    bool canCarry(String key, String code, {bool needsTaker = true}) {
+      if (frozen.contains(key)) return false;
+      if (!_coverWhole(key)) return false;
+      if (days[key]!.isEmpty) return false;
+      if ((surplusOnDay[key] ?? 0) >=
+          leastSurplus() + config.rules.fairnessTolerance) {
+        return false;
+      }
+      if (!config.shiftCodes.any((c) => c.code == code && c.distributable)) {
+        return false;
+      }
+      // A post above the cover that nobody left can take is not capacity: it
+      // would sit empty while a doctor stays a shift short of his number. The
+      // surplus goes where the doctors who still owe a shift can work it.
+      // Rule 33 item 2: the ranked list is the department's own decision and
+      // takes the surplus before the least-covered pass, so a listed day is not
+      // refused because the doctor who owes a shift cannot work that code - the
+      // list already said where the extra goes. The fallback days are the ones
+      // that have to be workable.
+      if (!needsTaker) return true;
+      final date = dateByKey[key];
+      if (date == null) return true;
+      return config.doctors.any((doctor) =>
+          (need[doctor.id] ?? 0) > 0 &&
+          !(worked[key]?.containsKey(doctor.id) ?? false) &&
+          _mayTake(doctor, date, code));
+    }
+
+    void put(String key, String code) {
+      days[key]!.add(Slot(code: code));
+      surplusOnDay[key] = (surplusOnDay[key] ?? 0) + 1;
+      placed++;
+    }
+
+    final named = <String>{};
+    for (final row in config.rules.surplusOrder) {
+      if (placed >= surplus) break;
+      for (final date in dates) {
+        if (placed >= surplus) break;
+        if (date.weekday != row.weekday) continue;
+        final key = dateKey(date);
+        if (!canCarry(key, row.code, needsTaker: false)) continue;
+        named.add('$key|${row.code}');
+        put(key, row.code);
+      }
+    }
+
+    var moved = true;
+    while (placed < surplus && moved) {
+      moved = false;
+      final ordered = dates.toList()
+        ..sort((a, b) {
+          final byPosts =
+              days[dateKey(a)]!.length.compareTo(days[dateKey(b)]!.length);
+          return byPosts != 0 ? byPosts : a.compareTo(b);
+        });
+      for (final date in ordered) {
+        if (placed >= surplus) break;
+        final key = dateKey(date);
+        if (days[key]!.isEmpty) continue;
+        final code = days[key]!.first.code;
+        if (!canCarry(key, code)) continue;
+        if (named.contains('$key|$code')) continue;
+        named.add('$key|$code');
+        put(key, code);
+        moved = true;
+      }
+    }
+    surplusPlacedPosts = placed;
+  }
+
+  /// The posts above the cover this attempt actually added.
+  int surplusPlacedPosts = 0;
+
+  /// Every cover post the month could not fill, with the doctors who could have
+  /// taken it. Written by [_audit], read by the report - nothing acts on it.
+  final List<OpenCoverPost> auditOpen = [];
+
+  /// Every doctor who ended the pass with capacity left, and the open posts he
+  /// could have taken. Written by [_audit], read by the report.
+  final List<UnspentCapacity> auditUnspent = [];
+
+  /// The pass carried on to its end: while a doctor has capacity left and a post
+  /// he may take is open, the post is filled. The cover comes first, then the
+  /// posts above it on days whose cover is whole, and the scarcest post first
+  /// inside each group. Nothing already placed is moved - this is the same walk
+  /// finishing, not a repair after it.
+  void _fillRest() {
+    var placed = true;
+    while (placed) {
+      placed = false;
+      final posts = <_Post>[];
+      for (final date in dates) {
+        final key = dateKey(date);
+        final cover = _coverSlots[key] ?? const <Slot>{};
+        for (final slot in days[key]!) {
+          if (slot.doctorId != null) continue;
+          if (!cover.contains(slot) && !_coverWhole(key)) continue;
+          posts.add(_Post(date, key, slot));
+        }
+      }
+      posts.sort((a, b) {
+        final ca = (_coverSlots[a.key]?.contains(a.slot) ?? false) ? 0 : 1;
+        final cb = (_coverSlots[b.key]?.contains(b.slot) ?? false) ? 0 : 1;
+        if (ca != cb) return ca.compareTo(cb);
+        final na = _candidates(a.date, a.slot.code).length;
+        final nb = _candidates(b.date, b.slot.code).length;
+        if (na != nb) return na.compareTo(nb);
+        return a.date.compareTo(b.date);
+      });
+      for (final post in posts) {
+        final candidates = _candidates(post.date, post.slot.code)
+            .where((id) => (need[id] ?? 0) > 0)
+            .toList();
+        if (candidates.isNotEmpty) {
+          _place(post.date, post.key, post.slot, candidates);
+        }
+        if (post.slot.doctorId == null) {
+          _fillByChain(post.date, post.slot, 0, <String>{});
+        }
+        if (post.slot.doctorId != null) {
+          placed = true;
+          break;
+        }
+      }
+    }
+  }
+
+  /// Rule 45, across the days: a cover post that is open only because the
+  /// doctor who could take it is one day over the consecutive-run cap is closed
+  /// by moving one of his own posts to a colleague. Bounded, and it never
+  /// leaves a post open: the shift he gives up is taken by the colleague.
+  void _closeCoverByMoving() {
+    for (var pass = 0; pass < 3; pass++) {
+      var changed = false;
+      for (final date in dates) {
+        final key = dateKey(date);
+        final cover = _coverSlots[key] ?? const <Slot>{};
+        for (final slot in days[key]!) {
+          if (slot.doctorId != null || !cover.contains(slot)) continue;
+          if (_closeOne(date, key, slot)) changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+  }
+
+  bool _closeOne(DateTime date, String key, Slot open) {
+    final index = dateIndex[key] ?? -1;
+    if (index < 0) return false;
+    for (final doctor in config.doctors) {
+      if ((need[doctor.id] ?? 0) <= 0) continue;
+      if (worked[key]!.containsKey(doctor.id)) continue;
+      if (!doctor.allows(open.code)) continue;
+      final blocked = _restBlock(doctor, date, open.code);
+      if (blocked != 'rule38:consecutiveRun' &&
+          blocked != 'rule41:backwardShift') {
+        continue;
+      }
+      for (final offset in [1, -1]) {
+        final j = index + offset;
+        if (j < 0 || j >= dates.length) continue;
+        final otherKey = dateKey(dates[j]);
+        Slot? other;
+        for (final candidate in days[otherKey]!) {
+          if (candidate.doctorId == doctor.id && !candidate.pinned) {
+            other = candidate;
+            break;
+          }
+        }
+        if (other == null) continue;
+        final given = other.code;
+        // Before hunting a taker: a post above the cover in the run that blocks
+        // him is dropped rather than moved. Rule 45 puts the cover above the
+        // surplus, so giving up an extra to close a cover post is the order the
+        // document asks for, and nothing is left open by it - a surplus post
+        // carries no cover.
+        final coverOfDay = _coverSlots[otherKey] ?? const <Slot>{};
+        if (!coverOfDay.contains(other)) {
+          other.doctorId = null;
+          worked[otherKey]!.remove(doctor.id);
+          need[doctor.id] = (need[doctor.id] ?? 0) + 1;
+          _uncountPlacement(otherKey, doctor.id, given);
+          if (_restBlock(doctor, date, open.code) == null) {
+            _assign(key, doctor.id, open);
+            return true;
+          }
+          other.doctorId = doctor.id;
+          worked[otherKey]![doctor.id] = given;
+          need[doctor.id] = (need[doctor.id] ?? 0) - 1;
+          _countPlacement(otherKey, doctor.id, given);
+        }
+        for (final taker in config.doctors) {
+          if (taker.id == doctor.id) continue;
+          if (worked[otherKey]!.containsKey(taker.id)) continue;
+          if (!_mayTake(taker, dates[j], given)) continue;
+          // The exchange, done with the same two primitives the rest of the
+          // engine uses, so the counters move with the placements.
+          other.doctorId = null;
+          worked[otherKey]!.remove(doctor.id);
+          need[doctor.id] = (need[doctor.id] ?? 0) + 1;
+          _uncountPlacement(otherKey, doctor.id, given);
+          _assign(otherKey, taker.id, other);
+          if (_restBlock(doctor, date, open.code) == null) {
+            _assign(key, doctor.id, open);
+            return true;
+          }
+          // Undo, in the same order.
+          other.doctorId = null;
+          worked[otherKey]!.remove(taker.id);
+          need[taker.id] = (need[taker.id] ?? 0) + 1;
+          _uncountPlacement(otherKey, taker.id, given);
+          other.doctorId = doctor.id;
+          worked[otherKey]![doctor.id] = given;
+          need[doctor.id] = (need[doctor.id] ?? 0) - 1;
+          _countPlacement(otherKey, doctor.id, given);
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Why a doctor with a shift still owed cannot take this post, by the rule
+  /// that refused him. Null when nothing refuses him - which, on a post the
+  /// audit calls open, would itself be the finding.
+  String? _blockReason(Doctor doctor, DateTime date, String code) {
+    final key = dateKey(date);
+    if (!doctor.allows(code)) return 'allowedCodes';
+    if (doctor.unavailableDates.contains(key)) return 'unavailableDates';
+    if (_away(doctor.id, key)) return 'leave';
+    if (_beforeStart(doctor.id, key)) return 'startDate';
+    if (!doctor.worksWeekends && config.weekendDays.contains(date.weekday)) {
+      return 'worksWeekends';
+    }
+    if (worked[key]?.containsKey(doctor.id) ?? false) return 'alreadyWorking';
+    final rest = _restBlock(doctor, date, code);
+    if (rest != null) return rest;
+    return null;
+  }
+
+  /// Reads the table it just built and says what is missing, by name: the day,
+  /// the code, and the doctors who could have taken it. It changes nothing.
+  void _audit() {
+    for (final date in dates) {
+      final key = dateKey(date);
+      final cover = _coverSlots[key] ?? const <Slot>{};
+      for (final slot in cover) {
+        if (slot.doctorId != null) continue;
+        final could = _candidates(date, slot.code);
+        // Rule 45 and 58: a number that does not close has to say what stopped
+        // it, and by which rule - not just that nobody was available. Every
+        // doctor who still owes a shift is asked here, and the first rule that
+        // refused him is recorded with his name.
+        final blocked = <String, String>{};
+        for (final doctor in config.doctors) {
+          if ((need[doctor.id] ?? 0) <= 0) continue;
+          final reason = _blockReason(doctor, date, slot.code);
+          if (reason != null) blocked[doctor.id] = reason;
+        }
+        auditOpen.add(OpenCoverPost(
+          date: key,
+          code: slot.code,
+          couldTake: could,
+          blocked: blocked,
+        ));
+      }
+    }
+    // The other half of the same truth: a doctor with capacity left, and the
+    // posts he could have taken and did not. Reported, never acted on.
+    for (final doctor in config.doctors) {
+      final left = need[doctor.id] ?? 0;
+      if (left <= 0) continue;
+      final could = <String>[];
+      for (final date in dates) {
+        final key = dateKey(date);
+        final cover = _coverSlots[key] ?? const <Slot>{};
+        if (worked[key]?.containsKey(doctor.id) ?? false) continue;
+        for (final slot in days[key]!) {
+          if (slot.doctorId != null) continue;
+          if (!cover.contains(slot) && !_coverWhole(key)) continue;
+          if (!_mayTake(doctor, date, slot.code)) continue;
+          could.add('$key|${slot.code}');
+        }
+      }
+      auditUnspent.add(UnspentCapacity(
+        doctorId: doctor.id,
+        left: left,
+        couldTake: could,
+      ));
+    }
   }
 
   /// Rules 43 and 44: the family switches in the month as it stands, counted
@@ -1664,6 +2254,26 @@ class _Attempt {
       if (!_restAllows(doctor, date, code)) continue;
       out.add(doctor.id);
     }
+    // Rule 45 puts fairness last in the hard set: the cover, the numbers, leave
+    // and allowed codes, rest and run limits, and only then fairness. So on a
+    // rest day a doctor already further ahead than the department's tolerance
+    // steps aside - but only while someone else can take the post, because a
+    // month is never left short for a spread (rule 45: a month that cannot
+    // satisfy the hard set is reported short, never relaxed).
+    //
+    // The tolerance is setting S41 `fairness_tolerance`, which the document
+    // makes a setting in AR16 and this code did not read at all: the engine
+    // scored the spread and the test asserted the number one.
+    if (_isRestDay(date) && out.length > 1) {
+      final tolerance = config.rules.fairnessTolerance;
+      final counts = {for (final id in out) id: restDays[id] ?? 0};
+      final lowest = counts.values.reduce(math.min);
+      final within = [
+        for (final id in out)
+          if ((counts[id] ?? 0) <= lowest + tolerance) id
+      ];
+      if (within.isNotEmpty && within.length < out.length) return within;
+    }
     return out;
   }
 
@@ -1681,15 +2291,23 @@ class _Attempt {
   /// (yesterday, today), so with a one-sided check the rule held only for the
   /// order the days happened to be filled in and a month could be built that
   /// validate refuses.
-  bool _restAllows(Doctor doctor, DateTime date, String code) {
+  bool _restAllows(Doctor doctor, DateTime date, String code) =>
+      _restBlock(doctor, date, code) == null;
+
+  /// Rule 51: an open post carries the reason it is open, and the reason names
+  /// the rule. This used to answer yes or no and the audit printed one label -
+  /// `restOrRun` - over four different rules (16, 38 twice, 41), so a head
+  /// reading a hole could not tell which of them refused the doctor. It answers
+  /// with the rule's name now, and [_restAllows] is the same question as before.
+  String? _restBlock(Doctor doctor, DateTime date, String code) {
     final shift = config.shiftByCode(code);
-    if (shift == null) return true;
+    if (shift == null) return null;
     final key = dateKey(date);
     final index = dateIndex[key] ?? -1;
-    if (index < 0) return true;
+    if (index < 0) return null;
     // Rule 16: the first day is read against the tail of the month before. It is
     // one more neighbour, not an answer - the days after it are checked below.
-    if (index == 0 && !_edgeAllows(doctor, shift)) return false;
+    if (index == 0 && !_edgeAllows(doctor, shift)) return 'rule16:monthBoundary';
 
     // Consecutive working days: back to the first day off, and forward to the
     // next one.
@@ -1709,7 +2327,9 @@ class _Attempt {
       after++;
       n++;
     }
-    if (run + 1 + after > config.rules.maxConsecutiveShifts) return false;
+    if (run + 1 + after > config.rules.maxConsecutiveShifts) {
+      return 'rule38:consecutiveRun';
+    }
 
     // Consecutive nights matter only when the new shift is a night, and the run
     // is counted on both sides for the same reason as the days.
@@ -1735,7 +2355,7 @@ class _Attempt {
         m++;
       }
       if (nights + 1 + nightsAfter > config.rules.maxConsecutiveNights) {
-        return false;
+        return 'rule38:nightRun';
       }
     }
 
@@ -1746,10 +2366,10 @@ class _Attempt {
       if (prevShift != null) {
         final prevEnd = prevShift.startMin + prevShift.durationMinutes;
         final rest = 1440 + shift.startMin - prevEnd;
-        if (rest < config.rules.minRestHours * 60) return false;
+        if (rest < config.rules.minRestHours * 60) return 'rule41:restGap';
         if (config.rules.noBackwardShiftWithoutDayOff &&
             shift.startMin < prevShift.startMin) {
-          return false;
+          return 'rule41:backwardShift';
         }
       }
     }
@@ -1767,14 +2387,14 @@ class _Attempt {
         final rest = 1440 +
             nextShift.startMin -
             (shift.startMin + shift.durationMinutes);
-        if (rest < config.rules.minRestHours * 60) return false;
+        if (rest < config.rules.minRestHours * 60) return 'rule41:restGap';
         if (config.rules.noBackwardShiftWithoutDayOff &&
             nextShift.startMin < shift.startMin) {
-          return false;
+          return 'rule41:backwardShift';
         }
       }
     }
-    return true;
+    return null;
   }
 
   /// Rule 16: the first day of the month is checked against the tail of the
@@ -1849,7 +2469,7 @@ class _Attempt {
       return true;
     }
 
-    if (depth >= 3) return false;
+    if (depth >= 6) return false;
 
     // Otherwise: a doctor already working takes the open post and hands over
     // theirs, and the walk continues from the post they gave up.
@@ -2814,7 +3434,13 @@ class _Attempt {
         final mine = familyOf(config, code);
         final theirs = familyOf(config, lastWorked);
         if (mine != null && theirs != null && mine != theirs) {
-          familyPart = -familyPenalty.toDouble();
+          // Rule 44: one stretch of each family, not an alternation. A doctor
+          // who has already turned once pays double to turn again, so the month
+          // turns where he has to and not wherever a post happens to fall. The
+          // weight stays below one shift of the load term, because rule 45 puts
+          // the numbers above gathering.
+          final turns = _turnsSoFar(doctorId, index);
+          familyPart = -(familyPenalty * (turns >= 1 ? 2 : 1)).toDouble();
           score += familyPart;
         }
       }
@@ -2922,6 +3548,25 @@ class _Attempt {
       }
     }
     return (terms: score, draw: jitterPart);
+  }
+
+  /// Rule 44: how many times this doctor's month has already turned between
+  /// families before [before], counted off the placements made so far. A month
+  /// is one stretch of one family and one of the other, so the first turn is
+  /// what he has to spend; a second one is the alternation the rule refuses.
+  int _turnsSoFar(String doctorId, int before) {
+    String? last;
+    var turns = 0;
+    final limit = before < 0 ? dates.length : before;
+    for (var i = 0; i < limit && i < dates.length; i++) {
+      final code = worked[dateKey(dates[i])]?[doctorId];
+      if (code == null) continue;
+      final family = familyOf(config, code);
+      if (family == null) continue;
+      if (last != null && last != family) turns++;
+      last = family;
+    }
+    return turns;
   }
 
   int _countOn(String doctorId, bool Function(DateTime) dayFilter,
@@ -3101,3 +3746,41 @@ class _Attempt {
   }
 }
 
+/// One open post the order walks: the day, its key and the post itself.
+class _Post {
+  final DateTime date;
+  final String key;
+  final Slot slot;
+  const _Post(this.date, this.key, this.slot);
+}
+
+/// A cover post nobody holds: the day, the code, and the doctors who could have
+/// taken it. Read by the report; nothing is repaired from it.
+class OpenCoverPost {
+  final String date;
+  final String code;
+  final List<String> couldTake;
+
+  /// Doctor id to the rule that refused him, for every doctor who still owed a
+  /// shift on this post.
+  final Map<String, String> blocked;
+  const OpenCoverPost({
+    required this.date,
+    required this.code,
+    required this.couldTake,
+    this.blocked = const {},
+  });
+}
+
+/// A doctor who ended the pass with capacity left: what is left of his number,
+/// and the open posts he could have taken and did not.
+class UnspentCapacity {
+  final String doctorId;
+  final int left;
+  final List<String> couldTake;
+  const UnspentCapacity({
+    required this.doctorId,
+    required this.left,
+    required this.couldTake,
+  });
+}

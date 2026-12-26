@@ -104,21 +104,21 @@ String _verdicts(Iterable<String> lines) {
 void main() {
   test('the gathering pass ran, and the trace names it', () {
     final trace = _month().report.familySwitchTrace;
-    expect(trace.containsKey('afterGather'), isTrue,
+    expect(trace.containsKey('afterSurplusFill'), isTrue,
         reason: 'the pass runs after _balanceTargets on every month, so the '
             'trace must carry a count for it; a missing key means the pass is '
             'not in run(), not that it gathered nothing');
-    expect(trace.containsKey('afterBalance'), isTrue,
+    expect(trace.containsKey('afterCover'), isTrue,
         reason: 'the count the pass is measured against is the one before it');
   });
 
   test('the pass never raises the month switch count', () {
     final trace = _month().report.familySwitchTrace;
-    expect(trace['afterGather']!, lessThanOrEqualTo(trace['afterBalance']!),
+    expect(trace['afterSurplusFill']!, lessThanOrEqualTo(trace['afterCover']!),
         reason: 'a pass that trades one doctor six for another five has done '
             'nothing, and one that raises the total has done worse than '
-            'nothing: before=${trace['afterBalance']}, '
-            'after=${trace['afterGather']}');
+            'nothing: before=${trace['afterCover']}, '
+            'after=${trace['afterSurplusFill']}');
   });
 
   test('the pass adds no breach the month did not already have', () {
@@ -270,3 +270,4 @@ void main() {
     }
   });
 }
+

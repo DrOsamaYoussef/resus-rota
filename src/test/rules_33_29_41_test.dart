@@ -27,8 +27,9 @@ import 'package:resus_rota/src/engine/month_engine.dart';
 import 'package:resus_rota/src/model/model.dart';
 import 'package:resus_rota/src/validation/validator.dart';
 
-/// February 2027: three Mondays at three posts, the rest at one. Twenty shifts
-/// each for two doctors is a capacity of 40 against a requirement of 36.
+/// February 2027: four Mondays at two posts, the rest at one - a requirement of
+/// 32. Twenty shifts each for two doctors is a capacity of 40, so the month
+/// carries eight surplus shifts.
 DepartmentConfig _department({List<SurplusRow> order = const []}) =>
     DepartmentConfig(
       id: 'dept-example',
@@ -37,7 +38,11 @@ DepartmentConfig _department({List<SurplusRow> order = const []}) =>
       headName: 'Dr Head',
       weekendDays: const [6, 7],
       coverage: const {
-        1: ['A', 'A', 'B*'],
+        // A Monday of three posts is not reachable with two doctors - one
+        // doctor holds one post a day - so the day could never be covered and
+        // no month could ever carry a surplus on it. Two posts, and the rule
+        // about where the surplus goes can be seen at all.
+        1: ['A', 'A'],
         2: ['A'],
         3: ['A'],
         4: ['A'],
@@ -65,7 +70,7 @@ Map<String, int> _posts(MonthSchedule s) =>
 
 /// The posts a day carries before any surplus: the department in this file
 /// covers Monday with three and every other day with one.
-int _basePosts(String key) => DateTime.parse(key).weekday == 1 ? 3 : 1;
+int _basePosts(String key) => DateTime.parse(key).weekday == 1 ? 2 : 1;
 
 void main() {
   group('rule 33 - the surplus goes to the rows the panel listed, in order', () {
@@ -76,13 +81,20 @@ void main() {
           .generate(2027, 2);
       final posts = _posts(schedule);
 
-      expect(schedule.report.surplus, 4);
+      // Capacity 40 against a cover of 32: eight surplus shifts. The list names
+      // one row - A on Monday - and the four Mondays take one each, so four are
+      // placed. The other four cannot go anywhere: every unlisted day holds one
+      // post, and one more would put it two ahead of the least, which the
+      // tolerance of one refuses (rule 33 item 5).
+      expect(schedule.report.surplus, 8);
       expect(schedule.report.surplusPlaced, 4);
+      expect(schedule.report.surplusUnplaced, 4);
       // Monday is the best-covered day by the fallback's arithmetic and the
       // first row by the list, so both point the same way here; the second test
       // is the one that separates them.
-      expect(posts['2027-02-01'], greaterThan(3),
-          reason: 'the listed row takes the surplus first');
+      expect(posts['2027-02-01'], 3,
+          reason: 'the listed row takes the surplus first: two cover posts and '
+              'the one surplus the row earned');
     });
 
     test('Tuesday listed first takes the surplus first, and item 5 caps what '
@@ -105,9 +117,10 @@ void main() {
         expect(posts[tuesday], 2,
             reason: 'the listed day carries its base post and one surplus');
       }
-      expect(posts['2027-02-01'], 3,
+      expect(posts['2027-02-01'], 2,
           reason: 'Monday is not listed, so the list must not have sent it '
-              'anything and the fallback must not have run');
+              'anything and the fallback must not have run: its two cover '
+              'posts and nothing above them');
       // Rule 33 item 5, and the reason this assertion was rewritten on 23
       // December: the spread of surplus shifts across days is at most one,
       // which forbids one listed day holding all four while the rest hold none.
@@ -327,3 +340,4 @@ void main() {
             'nothing, which is the shape we rejected.');
   });
 }
+

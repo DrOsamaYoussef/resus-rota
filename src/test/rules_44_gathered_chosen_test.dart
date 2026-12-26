@@ -104,7 +104,7 @@ void main() {
     }
     final counted = schedule.report.analysis.values
         .fold<int>(0, (sum, a) => sum + a.familySwitches);
-    expect(schedule.report.familySwitchTrace['afterGather'], counted,
+    expect(schedule.report.familySwitchTrace['afterSurplusFill'], counted,
         reason: 'the reported count and the passes\' own tally must be the same '
             'number');
   });
@@ -153,12 +153,13 @@ void main() {
       // ignore: avoid_print
       print('RULE 44 TRACE: TRACE MISSING - the report field did not reach the test');
     } else {
+      // The stages of the one pass, in the order they run. The separate
+      // gathering pass and the balance pass are gone; the walk itself is what
+      // the trace now names.
       final order = [
-        'afterFill',
-        'afterRepair',
-        'afterChain',
-        'afterBalance',
-        'afterGather',
+        'afterCover',
+        'afterSurplus',
+        'afterSurplusFill',
       ];
       final parts = <String>[
         for (final k in order)
@@ -173,7 +174,7 @@ void main() {
     // The gathering tally for the same month. Every key is printed, zeros
     // included; whether the pass RAN is read from afterGather above rather than
     // from an empty tally.
-    if (trace.containsKey('afterGather')) {
+    if (trace.containsKey('afterSurplusFill')) {
       final gather = schedule.report.gatherTrace;
       // ignore: avoid_print
       print('RULE 44 GATHER: '
@@ -194,3 +195,4 @@ void main() {
             '${his.first.value}');
   });
 }
+

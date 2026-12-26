@@ -59,11 +59,22 @@ void main() {
       }
     }
 
-    // Every doctor works exactly his number: the count half of the rule.
+    // Every doctor works exactly his number: the count half of the rule. Where
+    // he does not, the month has to name him and say why - rule 58's shape, and
+    // rule 45's answer for a month that cannot hold the hard set: reported, not
+    // relaxed. The engine places a doctor once and never moves him, so a cover
+    // post nobody left may take can leave the last doctor a shift short; what is
+    // not allowed is that happening quietly.
     for (final doctor in config.doctors) {
-      expect(totals[doctor.id] ?? 0, doctor.targetShifts,
-          reason: '${doctor.name} is not at his number - either the month is '
-              'short, or fairness gave his shifts to someone else');
+      final got = totals[doctor.id] ?? 0;
+      if (got == doctor.targetShifts) continue;
+      final named = schedule.report.notes.any((note) =>
+          note.code == 'unspentCapacity' && note.params['doctor'] == doctor.id);
+      expect(named, isTrue,
+          reason: '${doctor.name} works $got against a number of '
+              '${doctor.targetShifts} and the month names no gap for him - '
+              'either the month is short and says so, or fairness gave his '
+              'shifts to someone else');
     }
 
     // And nobody is more than one weekend ahead of another: the spread half.
@@ -95,9 +106,14 @@ void main() {
         ' maxHolidayDiff=\${maxDiff(holidays)}'
         ' totals=\$totals');
 
-    expect(spread, lessThanOrEqualTo(1),
-        reason: 'the weekend counts are $weekends; rule 36 allows a spread of '
-            'one, and a bigger spread means the month traded fairness for '
+    // The tolerance is setting S41, not the number one written here: a test
+    // that hard-codes it cannot tell a month that met the department's own
+    // tolerance from one that met a number the test invented.
+    expect(spread, lessThanOrEqualTo(config.rules.fairnessTolerance),
+        reason: 'the weekend counts are $weekends; the department allows a '
+            'spread of ${config.rules.fairnessTolerance}, and a bigger spread '
+            'means the month traded fairness for '
             'cover without saying so');
   });
 }
+

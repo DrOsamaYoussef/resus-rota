@@ -6,7 +6,7 @@
 // Two assertions, and the second is the one that makes the first mean
 // something. The first: with a previous month whose last day ends in a late
 // shift, the same doctor is not put on an early shift on the first of the
-// month, because four hours is not rest. The second: the same seed with and
+// month, because there is no rest behind it. The second: the same seed with and
 // without that previous month gives two different months - if the previous
 // month is never read, the grids are identical and the rule is being kept by
 // luck rather than by the setting.
@@ -39,6 +39,13 @@ DepartmentConfig _department() => const DepartmentConfig(
       },
       shiftCodes: [
         ShiftCode(code: 'A', startMin: 7 * 60, endMin: 15 * 60, label: 'Day', distributable: true),
+        // The late code the previous month ends on. A night that starts at
+        // 23:00 and ends at 07:00 is what makes the first day of the next month
+        // unreachable: a 07:00 start has no rest behind it at all, and a 19:00
+        // start is backward from it without a day off. Without a code this late
+        // the edge can only permit, and a fixture that never forbids cannot
+        // show that the previous month is read.
+        ShiftCode(code: 'C', label: 'Late', startMin: 23 * 60, endMin: 7 * 60, night: true),
         ShiftCode(
             code: 'B*',
             label: 'Night',
@@ -52,13 +59,15 @@ DepartmentConfig _department() => const DepartmentConfig(
       ],
     );
 
-/// January 2027, ending with the late shift on the 31st for Dr One.
+/// January 2027, ending with the LATE shift (23:00-07:00) on the 31st for Dr
+/// One. This is the shape the rule needs: a previous month that forbids, not
+/// one that merely permits.
 MonthSchedule _previous() => MonthSchedule(
       year: 2027,
       month: 1,
       days: {
         '2027-01-30': [Slot(code: 'A', doctorId: 'doc-two')],
-        '2027-01-31': [Slot(code: 'B*', doctorId: 'doc-one')],
+        '2027-01-31': [Slot(code: 'C', doctorId: 'doc-one')],
       },
       report: const GenerationReport(required: 2, filled: 2),
     );
@@ -82,9 +91,9 @@ void main() {
     final early = first.where((slot) =>
         slot.doctorId == 'doc-one' && slot.code == 'A');
     expect(early, isEmpty,
-        reason: 'he finished a shift at 03:00 on 31 January, so a 07:00 start '
-            'on 1 February is four hours of rest and the edge is where the '
-            'check has to happen');
+        reason: 'he finished a 23:00-07:00 shift on 31 January, so a 07:00 '
+            'start on 1 February has no rest behind it at all and the edge is '
+            'where the check has to happen');
   });
 
   test('the previous month changes the month, so it is read rather than typed',
@@ -94,7 +103,6 @@ void main() {
         .generate(2027, 2);
     final without = RosterEngine(_department(), seed: 202702)
         .generate(2027, 2);
-
     // DOC-ONE'S month, not the department's. The earlier form compared the whole
     // grid, so it went green as soon as anything in the department moved - and
     // it did: patch 10's opening-family term changed another doctor's first
@@ -179,3 +187,4 @@ void main() {
         'docOneOnFirst=$onFirst');
   });
 }
+
