@@ -22,6 +22,18 @@ import 'roster_store.dart';
 /// id, and a month is keyed by its department and its month, so two departments
 /// never overwrite each other. The account-backed store will implement the same
 /// [RosterStore] surface without the engine or the screens changing.
+/// True when a stored month key belongs to [departmentId].
+///
+/// The backup preview and the store both ask this question of the same map, and
+/// until now each carried its own copy of the rule (`startsWith('$id|')`). Two
+/// copies agree on the day they are written, which is exactly the condition
+/// under which one of them drifts: change the key format in one and the preview
+/// and the screen disagree about which months a department has, with nothing to
+/// make anyone look. One predicate, called by both - and not a method on the
+/// store, because [BackupPreview] is a snapshot and may be built without one.
+bool monthBelongsTo(String key, String departmentId) =>
+    key.startsWith('$departmentId|');
+
 /// What a backup file holds, read and checked but not applied.
 class BackupPreview {
   final List<String> problems;
@@ -49,7 +61,7 @@ class BackupPreview {
 
   List<MonthSchedule> monthsFor(String departmentId) => [
         for (final entry in months.entries)
-          if (entry.key.startsWith('$departmentId|')) entry.value,
+          if (monthBelongsTo(entry.key, departmentId)) entry.value,
       ];
 }
 
@@ -794,9 +806,14 @@ class AppStore extends ChangeNotifier implements RosterStore {
     // changes only the revision or the timestamp is not, or every save would
     // mint a version and the history would say nothing.
     final changed = before == null || _settingsDiffer(before, department);
+    // A save that changed nothing needs a department to compare against: the
+    // first line above makes `before == null` a change, so reaching the second
+    // branch means there is one. `?? 1` here was a fallback that could never
+    // fire, and a fallback that cannot fire hides the invariant it pretends to
+    // cover.
     final version = changed
         ? (before?.settingsVersion ?? 0) + 1
-        : (before?.settingsVersion ?? 1);
+        : before!.settingsVersion;
 
     final saved = department.copyWith(
       revision: department.revision + 1,
@@ -1345,7 +1362,7 @@ class AppStore extends ChangeNotifier implements RosterStore {
   @override
   List<MonthSchedule> monthsFor(String departmentId) {
     final list = _months.entries
-        .where((e) => e.key.startsWith('$departmentId|'))
+        .where((e) => monthBelongsTo(e.key, departmentId))
         .map((e) => e.value)
         .toList()
       ..sort((a, b) => a.year == b.year
