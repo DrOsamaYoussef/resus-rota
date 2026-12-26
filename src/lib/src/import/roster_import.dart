@@ -350,6 +350,7 @@ class RosterImport {
       days: byDay,
       report: const GenerationReport(required: 0, filled: 0),
       state: MonthState.draft,
+      imported: true,
       solverVersion: 'imported-sheet-1',
       terms: MonthTerms(
         numbers: monthNumbers,

@@ -42,12 +42,28 @@ class BackupPreview {
   final Map<String, YearLedger> ledgers;
   final List<dynamic> requests;
 
+  /// Rule 66: the settings versions the file carries, per department. A
+  /// preview that dropped them would make every restore lose the record of
+  /// what the settings were when each month was built - which is the one thing
+  /// rule 66 says a month cannot be read without.
+  final Map<String, List<Map<String, dynamic>>> settingsHistory;
+
+  /// The device's own settings as the file records them. Null when the file
+  /// does not name them, which is not the same as naming nothing.
+  final String? languageCode;
+  final String? themeId;
+  final String? activeId;
+
   const BackupPreview({
     this.problems = const [],
     this.departments = const [],
     this.months = const {},
     this.ledgers = const {},
     this.requests = const [],
+    this.settingsHistory = const {},
+    this.languageCode,
+    this.themeId,
+    this.activeId,
   });
 
   bool get isEmpty =>
@@ -308,12 +324,33 @@ class AppStore extends ChangeNotifier implements RosterStore {
     final requests = <dynamic>[
       ...(doc['requests'] as List? ?? const []),
     ];
+    // Rule 66: the settings versions travel with the file. The device backup
+    // writes them under `settings_history_v1`; a document without it simply
+    // has none to carry.
+    final settingsHistory = <String, List<Map<String, dynamic>>>{};
+    final rawHistory = doc['settings_history_v1'];
+    if (rawHistory is Map) {
+      rawHistory.forEach((k, v) {
+        if (v is List) {
+          settingsHistory[k.toString()] = [
+            for (final entry in v)
+              if (entry is Map) entry.cast<String, dynamic>(),
+          ];
+        }
+      });
+    }
+    final rawSettings = doc['settings'];
+    final settings = rawSettings is Map ? rawSettings : const {};
     return BackupPreview(
       problems: problems,
       departments: departments,
       months: months,
       ledgers: ledgers,
       requests: requests,
+      settingsHistory: settingsHistory,
+      languageCode: settings['language'] as String?,
+      themeId: settings['theme'] as String?,
+      activeId: settings['activeDepartment'] as String?,
     );
   }
 
@@ -346,6 +383,7 @@ class AppStore extends ChangeNotifier implements RosterStore {
       _months.clear();
       _ledgers.clear();
       _requests.clear();
+      _settingsHistory.clear();
     } else {
       final clashes = <String>[];
       final heldDepartments = {for (final d in _departments) d.id: d};
@@ -377,26 +415,143 @@ class AppStore extends ChangeNotifier implements RosterStore {
             'that does not carry them.');
       }
     }
-    final heldIds = {for (final d in _departments) d.id};
-    for (final d in preview.departments) {
-      if (heldIds.contains(d.id)) continue; // same content, already held
-      _departments.add(d);
-      heldIds.add(d.id);
+    await _applyRestore(
+      preview,
+      replace: replace,
+      settingsHistory: preview.settingsHistory,
+      activeId: preview.activeId,
+      languageCode: preview.languageCode,
+      themeId: preview.themeId,
+    );
+  }
+
+  /// The one writer of a restore. Every route into a restore ends here: the
+  /// device backup the screen uses and the older preview both hand their
+  /// contents to this method, so a field the file carries has exactly one place
+  /// it can be forgotten - and a test that restores a device fails when it is.
+  ///
+  /// [replace] makes the device's data become the file's. Without it the file
+  /// is added and nothing on the device is taken away: an entry the device
+  /// lacks is added, an entry it holds is kept as it stands. Rule 66: the
+  /// settings versions follow the same rule as everything else here, so a
+  /// restore that adds never erases a version the device already has.
+  Future<void> _applyRestore(
+    BackupPreview data, {
+    required bool replace,
+    Map<String, List<Map<String, dynamic>>> settingsHistory = const {},
+    String? activeId,
+    String? languageCode,
+    String? themeId,
+  }) async {
+    if (data.problems.isNotEmpty) {
+      throw StateError('cannot apply an invalid backup');
     }
-    for (final entry in preview.months.entries) {
-      _months.putIfAbsent(entry.key, () => entry.value);
+    // Every conversion happens before storage or the live store is touched.
+    final requests = <RosterRequest>[
+      if (!replace) ..._requests,
+      ...data.requests.cast<RosterRequest>(),
+    ];
+    final departments = <DepartmentConfig>[
+      if (!replace) ..._departments,
+      for (final d in data.departments)
+        if (replace || !_departments.any((h) => h.id == d.id)) d,
+    ];
+    final months = <String, MonthSchedule>{
+      if (!replace) ..._months,
+    };
+    for (final entry in data.months.entries) {
+      months.putIfAbsent(entry.key, () => entry.value);
     }
-    for (final entry in preview.ledgers.entries) {
-      _ledgers.putIfAbsent(entry.key, () => entry.value);
+    final ledgers = <String, YearLedger>{
+      if (!replace) ..._ledgers,
+    };
+    for (final entry in data.ledgers.entries) {
+      ledgers.putIfAbsent(entry.key, () => entry.value);
     }
-    for (final r in preview.requests) {
-      _requests.add(r);
+    final history = <String, List<Map<String, dynamic>>>{
+      if (!replace)
+        for (final entry in _settingsHistory.entries)
+          entry.key: List<Map<String, dynamic>>.of(entry.value),
+    };
+    for (final entry in settingsHistory.entries) {
+      final held = history.putIfAbsent(entry.key, () => []);
+      for (final version in entry.value) {
+        if (!held.any((e) => e['version'] == version['version'])) {
+          held.add(version);
+        }
+      }
     }
-    if (_activeId == null && _departments.isNotEmpty) {
-      _activeId = _departments.first.id;
+    final nextActive = activeId != null &&
+            departments.any((d) => d.id == activeId)
+        ? activeId
+        : (_activeId != null && departments.any((d) => d.id == _activeId)
+            ? _activeId
+            : (departments.isEmpty ? null : departments.first.id));
+    final nextLanguage = languageCode ?? this.languageCode;
+    final nextTheme = themeId ?? this.themeId;
+
+    final next = <String, String?>{
+      AppStore._kDepartments:
+          jsonEncode([for (final d in departments) d.toJson()]),
+      AppStore._kMonths:
+          jsonEncode(months.map((k, v) => MapEntry(k, v.toJson()))),
+      AppStore._kLedgers:
+          jsonEncode(ledgers.map((k, v) => MapEntry(k, v.toJson()))),
+      AppStore._kSettingsHistory: jsonEncode(history),
+      AppStore._kRequests:
+          jsonEncode([for (final r in requests) r.toJson()]),
+      AppStore._kActive: nextActive,
+      AppStore._kLocale: nextLanguage,
+      AppStore._kTheme: nextTheme,
+      // A restore that replaces the device leaves no legacy config behind.
+      if (replace) AppStore._kLegacyConfig: null,
+    };
+    final prefs = await SharedPreferences.getInstance();
+    final held = {for (final key in next.keys) key: prefs.getString(key)};
+    final touched = <String>[];
+    try {
+      for (final entry in next.entries) {
+        if (held[entry.key] == entry.value) continue;
+        // The plugin may change its cache before its platform write fails.
+        touched.add(entry.key);
+        if (!await _setBackupPreference(prefs, entry.key, entry.value)) {
+          throw StateError('backup write refused');
+        }
+      }
+    } on Object {
+      var rollbackFailed = false;
+      for (final key in touched.reversed) {
+        try {
+          if (!await _setBackupPreference(prefs, key, held[key])) {
+            rollbackFailed = true;
+          }
+        } on Object {
+          rollbackFailed = true;
+        }
+      }
+      if (rollbackFailed) throw const DeviceBackupRollbackFailed();
+      rethrow;
     }
-    await _persist();
-    notifyListeners();
+
+    _departments
+      ..clear()
+      ..addAll(departments);
+    _months
+      ..clear()
+      ..addAll(months);
+    _ledgers
+      ..clear()
+      ..addAll(ledgers);
+    _settingsHistory
+      ..clear()
+      ..addAll(history);
+    _requests
+      ..clear()
+      ..addAll(requests);
+    _activeId = nextActive;
+    this.languageCode = nextLanguage;
+    this.themeId = nextTheme;
+    clearPreview();
   }
 
   /// Two records with the same content are the same record, whatever order
@@ -496,6 +651,13 @@ class AppStore extends ChangeNotifier implements RosterStore {
         for (final entry in _ledgers.entries) entry.key: entry.value.toJson(),
       },
       'requests': [for (final r in _requests) r.toJson()],
+      // Rule 66: the settings versions are part of what this device holds, and
+      // a reset backup is the file a head relies on at the worst moment. The
+      // field is optional on the way in - files written before it existed are
+      // still read - so the version number does not move for it.
+      'settings_history_v1': {
+        for (final d in _departments) d.id: settingsHistoryFor(d.id),
+      },
     };
   }
 
@@ -1237,6 +1399,13 @@ class AppStore extends ChangeNotifier implements RosterStore {
   }) async {
     final department = activeDepartment;
     if (department == null) return 'no department';
+    // Rules 13 and 75: approval locks the month. Rule 13 says approve makes the
+    // month official and locks it; rule 75 narrows the exception to the
+    // department's primary account, and this build has no account identity to
+    // check that against - so the lock is the whole of it rather than a lock
+    // that opens for anyone who taps. The repair path has refused an approved
+    // month all along; the hand refuses it here too, and for the same reason.
+    if (schedule.isApproved) return 'that month is approved and locked';
 
     // Rules 27 and 57 freeze the engine on a day that has been worked; they do
     // not freeze the head's hand. His decision of 21 December 2026: «الرئيس
@@ -1654,75 +1823,17 @@ extension DeviceBackupStore on AppStore {
     required String languageCode,
     required String themeId,
   }) async {
-    if (data.problems.isNotEmpty) {
-      throw StateError('cannot apply an invalid backup');
-    }
-    // Do all conversions before storage or the live store is touched. The
-    // older preview type exposes dynamic requests, which can throw on cast.
-    final departments = List<DepartmentConfig>.of(data.departments);
-    final months = Map<String, MonthSchedule>.of(data.months);
-    final ledgers = Map<String, YearLedger>.of(data.ledgers);
-    final requests = List<RosterRequest>.of(data.requests.cast<RosterRequest>());
-    final next = <String, String?>{
-      AppStore._kDepartments: jsonEncode(departments.map((d) => d.toJson()).toList()),
-      AppStore._kMonths: jsonEncode(months.map((k, v) => MapEntry(k, v.toJson()))),
-      AppStore._kLedgers: jsonEncode(ledgers.map((k, v) => MapEntry(k, v.toJson()))),
-      AppStore._kSettingsHistory: jsonEncode(settingsHistory),
-      AppStore._kRequests: jsonEncode(requests.map((r) => r.toJson()).toList()),
-      AppStore._kActive: activeId,
-      AppStore._kLocale: languageCode,
-      AppStore._kTheme: themeId,
-      // Otherwise an empty full backup would still resurrect a legacy config.
-      AppStore._kLegacyConfig: null,
-    };
-    final prefs = await SharedPreferences.getInstance();
-    final held = {for (final key in next.keys) key: prefs.getString(key)};
-    final touched = <String>[];
-    try {
-      for (final entry in next.entries) {
-        if (held[entry.key] == entry.value) continue;
-        // The plugin may change its cache before its platform write fails.
-        touched.add(entry.key);
-        if (!await _setBackupPreference(prefs, entry.key, entry.value)) {
-          throw StateError('backup write refused');
-        }
-      }
-    } on Object {
-      var rollbackFailed = false;
-      for (final key in touched.reversed) {
-        try {
-          if (!await _setBackupPreference(prefs, key, held[key])) {
-            rollbackFailed = true;
-          }
-        } on Object {
-          rollbackFailed = true;
-        }
-      }
-      if (rollbackFailed) throw const DeviceBackupRollbackFailed();
-      rethrow;
-    }
-
-    _departments
-      ..clear()
-      ..addAll(departments);
-    _months
-      ..clear()
-      ..addAll(months);
-    _ledgers
-      ..clear()
-      ..addAll(ledgers);
-    _settingsHistory
-      ..clear()
-      ..addAll(settingsHistory);
-    _requests
-      ..clear()
-      ..addAll(requests);
-    _activeId = activeId;
-    this.languageCode = languageCode;
-    this.themeId = themeId;
-    // ChangeNotifier.notifyListeners is protected outside AppStore's body.
-    // The public method clears the preview and sends the single notification.
-    clearPreview();
+    // One writer: the same method the preview path uses. A field the file
+    // carries cannot be written by one route and dropped by the other, because
+    // there is only one route.
+    await _applyRestore(
+      data,
+      replace: true,
+      settingsHistory: settingsHistory,
+      activeId: activeId,
+      languageCode: languageCode,
+      themeId: themeId,
+    );
   }
 }
 

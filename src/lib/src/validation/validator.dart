@@ -633,10 +633,10 @@ class Validator {
         if (slots.isEmpty) continue;
         var dayHours = 0;
         for (final slot in slots) {
-          // A supervision code carries no hours: counting it would distort the
-          // caps it is exempt from.
+          // A supervision code carries no hours of its own (rule 28), so it
+          // adds nothing here without this loop asking about it.
           final shift = config.shiftByCode(slot.code);
-          if (shift != null && !shift.noHours) {
+          if (shift != null) {
             dayHours += shift.durationMinutes ~/ 60;
           }
         }
@@ -761,7 +761,7 @@ class Validator {
           if (slot.doctorId != doctor.id) continue;
           shifts++;
           final shift = config.shiftByCode(slot.code);
-          if (shift != null && !shift.noHours) {
+          if (shift != null) {
             monthHours += shift.durationMinutes ~/ 60;
           }
         }

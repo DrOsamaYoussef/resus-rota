@@ -1,0 +1,19 @@
+{
+  "note": "Rules that no test names, and why. Every rule number NOT listed here has a test that names it and that fails when the behaviour it measures is removed. Written 26 December 2026 at his direction: the coverage statement lives beside the rules text, never inside it - the shipped text has to stay byte-for-byte the document's text, and the stamp proves it.",
+  "none_by_design": {
+    "47": "none by design: what he sees is a visual judgement; the evidence is a render, not a test",
+    "65": "none by design: 'simple' is a design judgement, not a number a test can assert"
+  },
+  "superseded": {
+    "46": "superseded 21 December 2026 by rules 67 and 68 - kept as the record, not to be built. The rule's own text says so."
+  },
+  "not_built": {
+    "63": "not built, feature: a sheet may suggest the numbers, shown with the count it came from and applied only when accepted. There is no suggestion API in the build; the work is a feature of its own, not a repair.",
+    "73": "not built, owned by the doctor-side lane (todo-01MABW3TE6P6A0VZKKAGE00V85): the leave request, the head's decision and the automatic entry into every month the leave covers. The build carries LeaveRange and LeaveAnswer - a leave applied to a month - but no request and no decision."
+  },
+  "partial": {
+    "50": "partly built: the workbook and its one sheet per month are tested; the year in one file (a second month joining the first) and the list of assumptions the month was built on are not built, so no test can name them",
+    "64": "UI only: the guided path is widget state in ui/setup.dart and the suite carries no widget test at all, so nothing here is a test that fails when the behaviour is removed",
+    "75": "split: the approval lock is built and tested - an approved month refuses a direct change from the hand exactly as it refuses a repair. The rule's 'primary account alone' half waits on the account model, which the build does not carry; it is owned by the doctor-side lane (todo-01MABW3TE6P6A0VZKKAGE00V85), not missing by oversight."
+  }
+}

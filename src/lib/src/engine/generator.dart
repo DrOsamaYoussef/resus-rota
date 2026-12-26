@@ -773,7 +773,7 @@ class RosterEngine {
         if (code == null) continue;
         worked++;
         final shift = config.shiftByCode(code);
-        if (shift != null && !shift.noHours) minutes += shift.durationMinutes;
+        if (shift != null) minutes += shift.durationMinutes;
       }
       // Rule 67 item 2: what he still owed becomes uncovered shifts. His debt
       // is his number minus what he worked before he went, and it shows as the

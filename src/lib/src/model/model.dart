@@ -139,8 +139,14 @@ class ShiftCode {
   /// Rule 20: only a clinical shift covers a day.
   bool get isClinical => kind.isEmpty || kind == 'clinical';
 
-  int get durationMinutes =>
-      endMin > startMin ? endMin - startMin : endMin + 1440 - startMin;
+  /// Rule 28: a code with no hours has no length. The field says so itself
+  /// rather than leaving every caller to remember it: a supervision code fills
+  /// a post, enters the counts, and gives no hours.
+  int get durationMinutes => noHours
+      ? 0
+      : endMin > startMin
+          ? endMin - startMin
+          : endMin + 1440 - startMin;
 
   String get timeRange => '${hhmm(startMin)}-${hhmm(endMin)}';
 
@@ -1599,6 +1605,12 @@ class MonthSchedule {
   /// regenerating it later on another version is a convenience, not a promise.
   final String solverVersion;
 
+  /// Rule 54: a month read in from a workbook is marked as imported, never as
+  /// one closed here. The mark is what tells the next reader that its last days,
+  /// its shift types and each doctor's balance came from a sheet rather than
+  /// from this app's own build.
+  final bool imported;
+
   /// True when the month came from the offline greedy fallback rather than the
   /// real engine. A provisional month is labelled as such wherever it is shown
   /// and wherever it is stored: it is a stopgap, not the department's record.
@@ -1645,6 +1657,7 @@ class MonthSchedule {
     this.updatedAt,
     this.seed = 0,
     this.provisional = false,
+    this.imported = false,
     this.solverVersion = 'local-greedy-1',
     this.audit = const [],
     this.overrides = const [],
@@ -1696,6 +1709,7 @@ class MonthSchedule {
     String? updatedAt,
     int? seed,
     bool? provisional,
+    bool? imported,
     String? solverVersion,
     List<AuditEntry>? audit,
     List<OverrideRecord>? overrides,
@@ -1718,6 +1732,7 @@ class MonthSchedule {
         updatedAt: updatedAt ?? this.updatedAt,
         seed: seed ?? this.seed,
         provisional: provisional ?? this.provisional,
+        imported: imported ?? this.imported,
         solverVersion: solverVersion ?? this.solverVersion,
         audit: audit ?? this.audit,
         departedNames: departedNames ?? this.departedNames,
@@ -1759,6 +1774,7 @@ class MonthSchedule {
         'updatedAt': updatedAt,
         'seed': seed,
         if (provisional) 'provisional': true,
+        if (imported) 'imported': true,
         'solverVersion': solverVersion,
         'audit': audit.map((a) => a.toJson()).toList(),
         if (overrides.isNotEmpty)
@@ -1811,6 +1827,7 @@ class MonthSchedule {
         updatedAt: j['updatedAt'] as String?,
         seed: (j['seed'] as num?)?.toInt() ?? 0,
         provisional: (j['provisional'] as bool?) ?? false,
+        imported: (j['imported'] as bool?) ?? false,
         solverVersion: (j['solverVersion'] as String?) ?? 'local-greedy-1',
         audit: ((j['audit'] as List?) ?? const [])
             .map((e) => AuditEntry.fromJson((e as Map).cast<String, dynamic>()))
