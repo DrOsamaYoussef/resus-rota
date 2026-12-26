@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
@@ -245,7 +246,15 @@ class _MonthTableState extends State<MonthTable> {
     // many day columns a screen holds. Measured here rather than read from
     // MediaQuery: the table is one card on a page, not the whole screen, and
     // the fold changes the width without changing the device.
-    return LayoutBuilder(builder: (context, constraints) {
+    // The mouse drags the grid too. Flutter's default behaviour leaves the
+    // mouse out of its drag devices on the web and on desktop, so the table
+    // answered a finger and ignored a pointer: on the served build a month cut
+    // off at the seventh day read as a month of seven days. Scoped to this
+    // table rather than the whole app, where a mouse that scrolls every list
+    // by dragging also fights with selecting text.
+    return ScrollConfiguration(
+        behavior: const _GridDragBehavior(),
+        child: LayoutBuilder(builder: (context, constraints) {
       _measure(constraints.maxWidth);
       final bodyHeight = (doctors.length * _rowH).clamp(_rowH, cap);
       return Column(
@@ -390,7 +399,7 @@ class _MonthTableState extends State<MonthTable> {
         ),
       ],
       );
-    });
+    }));
   }
 
   Widget _dayHeader(
@@ -884,4 +893,20 @@ class WeekSummaryCard extends StatelessWidget {
   }
 }
 
+/// Touch, mouse, trackpad and pen all drag the grid.
+///
+/// The month is wider than the phone on purpose - seven whole days at the
+/// folded width, the rest a drag away - so the drag is the only way to read
+/// the second half of it, and it cannot be the only pointer that is left out.
+class _GridDragBehavior extends MaterialScrollBehavior {
+  const _GridDragBehavior();
 
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+        PointerDeviceKind.invertedStylus,
+      };
+}
