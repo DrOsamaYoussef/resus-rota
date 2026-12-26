@@ -1224,9 +1224,9 @@ class _MonthHeader extends StatelessWidget {
                         l
                             .t('surplusLine')
                             .replaceAll('{posts}',
-                                '${schedule.report.baseRequirement}')
+                                l.digits('${schedule.report.baseRequirement}'))
                             .replaceAll('{surplus}',
-                                '${schedule.report.surplusPlaced}'),
+                                l.digits('${schedule.report.surplusPlaced}')),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
@@ -1814,7 +1814,7 @@ String absenceLine(L10n l, DepartmentConfig config, MonthAbsence absence) {
 String rule44Line(L10n l, Rule44Finding finding) => l
     .t('rule44Line')
     .replaceAll('{doctor}', finding.doctorName)
-    .replaceAll('{count}', '${finding.switches}');
+    .replaceAll('{count}', l.digits('${finding.switches}'));
 
 /// Item 7: one post nobody holds and the smallest single change that would fill
 /// it. The engine hands over the kind and the numbers; the sentence is here.
