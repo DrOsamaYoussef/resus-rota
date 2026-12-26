@@ -481,6 +481,7 @@ class _MonthTableState extends State<MonthTable> {
 
   Widget _nameCell(BuildContext context, Doctor doctor) {
     final p = paletteOf(context);
+    final l = L10n.of(context);
     // Rule 72: a doctor whose contract ended says so, in words, beside his
     // name. Without it the row reads as a doctor with nothing on those days,
     // which is the failure the rule exists to prevent - a month that looks
