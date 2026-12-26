@@ -1001,6 +1001,58 @@ const Map<String, String> _en = {
   'monthReady': 'Approved and ready to export',
   'guidedBlocked': 'Finish the guided path first: a month is built from your department, not from a default.',
   'guidedPath': 'The guided path',
+  // Item 74: the department list, a second department and a test one.
+  'departments': 'Departments',
+  'departmentsDoorHint': 'Your departments, and a new one',
+  'departmentsHint':
+      'Each department keeps its own codes, cover, doctors and months. Nothing is shared between them.',
+  'departmentsEmpty': 'No department yet.',
+  'newDepartment': 'New department',
+  'newDepartmentTitle': 'A new department',
+  'departmentName': 'Department name',
+  'departmentNameHint': 'e.g. Emergency Department',
+  'testDepartment': 'This is a test department',
+  'testDepartmentHint':
+      'A department to try things in. It starts empty like any new one, and its months never touch another department\u2019s.',
+  'testBadge': 'Test',
+  'create': 'Create',
+  'untitledDepartment': 'Untitled department',
+  'deleteDepartment': 'Delete the department',
+  'deleteDepartmentBody':
+      'Delete {name}? Its months, its doctors and its settings go with it. This cannot be undone.',
+  'cannotDeleteLastDepartment':
+      'The app keeps one department. To clear everything, use the factory reset in the app settings.',
+  // Item 52: the month wizard.
+  'monthWizard': 'The month, step by step',
+  'wizardStepMonth': 'The month to build',
+  'wizardStepDepartment': 'The department',
+  'wizardStepSize': 'The size of the month',
+  'wizardStepBuild': 'Build it',
+  'wizardOpen': 'Build it step by step',
+  'wizardPickMonth': 'Pick the month this build is for.',
+  'wizardMonthExists':
+      'This month already exists. Building it again replaces the draft.',
+  'wizardMonthApproved':
+      'This month is approved. Building it again does not touch an approved month.',
+  'wizardDepartmentReady':
+      'The department has answered its five questions: the hospital, the codes, the cover, the limits and the doctors.',
+  'wizardDepartmentMissing': 'The department has not answered these yet:',
+  'wizardOpenGuidedPath': 'Open the guided path',
+  'wizardSizeLine':
+      'This month asks for {asked} shifts. Your doctors are owed {owed}.',
+  'wizardShortLine':
+      'That is {gap} more than the numbers hold: overtime, or more doctors.',
+  'wizardSurplusLine':
+      'The numbers hold {extra} more than the cover asks; the surplus goes to the thinnest days.',
+  'wizardSizeNote':
+      'Nothing is changed on this screen: the build uses the numbers the department holds.',
+  'wizardBuild': 'Build the month',
+  'wizardBuilt': 'Built: {filled} of {required} shifts.',
+  'wizardBreaches': '{n} rule breaches are named in the check.',
+  'wizardNoBreaches': 'No rule breach is named in the check.',
+  'wizardDoneLine':
+      'The month is saved as a draft. Review it and approve it on the Month screen.',
+  'wizardOpenMonth': 'Open the month',
   'back': 'Back',
   'next': 'Next',
   'stepOf': 'Step',
@@ -1791,6 +1843,58 @@ const Map<String, String> _ar = {
   'monthReady': 'معتمد وجاهز للتصدير',
   'guidedBlocked': 'أكمل المسار أولًا: الشهر يُبنى من قسمك، لا من قيمة افتراضية.',
   'guidedPath': 'المسار الموجَّه',
+  // Item 74: the department list, a second department and a test one.
+  'departments': 'الأقسام',
+  'departmentsDoorHint': 'أقسامك، وواحد جديد',
+  'departmentsHint':
+      'كل قسم لوحده: رموزه وتغطيته وأطباؤه وشهوره. مفيش حاجة مشتركة بينهم.',
+  'departmentsEmpty': 'مفيش قسم لسه.',
+  'newDepartment': 'قسم جديد',
+  'newDepartmentTitle': 'قسم جديد',
+  'departmentName': 'اسم القسم',
+  'departmentNameHint': 'مثال: قسم الطوارئ',
+  'testDepartment': 'ده قسم تجريبي',
+  'testDepartmentHint':
+      'قسم للتجربة. بيبدأ فاضي زي أي قسم جديد، وشهوره ما تلمسش شهور قسم تاني.',
+  'testBadge': 'تجريبي',
+  'create': 'إنشاء',
+  'untitledDepartment': 'قسم بلا اسم',
+  'deleteDepartment': 'احذف القسم',
+  'deleteDepartmentBody':
+      'تحذف {name}؟ شهوره وأطباؤه وإعداداته هيتمسحوا معاه. ده مايترجعش.',
+  'cannotDeleteLastDepartment':
+      'التطبيق لازم يفضل فيه قسم واحد على الأقل. لمسح كل حاجة، استخدم إعادة ضبط المصنع في إعدادات التطبيق.',
+  // Item 52: the month wizard.
+  'monthWizard': 'الشهر خطوة بخطوة',
+  'wizardStepMonth': 'الشهر اللي هيتبني',
+  'wizardStepDepartment': 'القسم',
+  'wizardStepSize': 'حجم الشهر',
+  'wizardStepBuild': 'ابنِه',
+  'wizardOpen': 'ابنِه خطوة بخطوة',
+  'wizardPickMonth': 'اختار الشهر اللي البناء ليه.',
+  'wizardMonthExists':
+      'الشهر ده موجود بالفعل. البناء تاني بيستبدل المسودة.',
+  'wizardMonthApproved':
+      'الشهر ده معتمد. البناء تاني مايلمسش شهر معتمد.',
+  'wizardDepartmentReady':
+      'القسم جاوب أسئلته الخمسة: المستشفى، الرموز، التغطية، الحدود، والأطباء.',
+  'wizardDepartmentMissing': 'القسم لسه ماجاوبش دول:',
+  'wizardOpenGuidedPath': 'افتح المسار الموجَّه',
+  'wizardSizeLine':
+      'الشهر ده بيطلب {asked} شيفت. أطباؤك لهم {owed}.',
+  'wizardShortLine':
+      'ده أكتر من الأعداد بـ{gap}: أوفرتايم، أو أطباء أكتر.',
+  'wizardSurplusLine':
+      'الأعداد أكتر من التغطية بـ{extra}؛ الزيادة بتروح للأيام الأقل.',
+  'wizardSizeNote':
+      'الشاشة دي مابتغيّرش حاجة: البناء بيستخدم أرقام القسم زي ما هي.',
+  'wizardBuild': 'ابني الشهر',
+  'wizardBuilt': 'اتبني: {filled} من {required} شيفت.',
+  'wizardBreaches': '{n} مخالفة قواعد مسمّاة في الفحص.',
+  'wizardNoBreaches': 'مفيش مخالفة قواعد في الفحص.',
+  'wizardDoneLine':
+      'الشهر اتحفظ كمسودة. راجعه واعتمده من شاشة الشهر.',
+  'wizardOpenMonth': 'افتح الشهر',
   'back': 'السابق',
   'next': 'التالي',
   'stepOf': 'الخطوة',

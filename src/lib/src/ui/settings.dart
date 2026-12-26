@@ -7,6 +7,7 @@ import '../theme/theme.dart';
 import 'accounts_demo.dart';
 import 'backup_restore.dart';
 import 'setup.dart';
+import 'departments.dart';
 import 'widgets.dart';
 
 /// The gear's two pages: the app's own settings, and the department's room.
@@ -44,6 +45,15 @@ class SettingsPage extends StatelessWidget {
     final doors = ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
       children: [
+        _SettingsDoor(
+          icon: Icons.business_outlined,
+          title: l.t('departments'),
+          subtitle: l.t('departmentsDoorHint'),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const DepartmentsPage(),
+          )),
+        ),
+        const SizedBox(height: 12),
         _SettingsDoor(
           icon: Icons.tune,
           title: l.t('department'),

@@ -7,6 +7,7 @@ import '../validation/validator.dart';
 import 'import_month.dart';
 import 'backup_restore.dart';
 import 'month.dart';
+import 'month_wizard.dart';
 import 'setup.dart';
 import 'settings.dart';
 import 'today.dart';
@@ -180,6 +181,19 @@ class _HomeShellState extends State<HomeShell> {
     await importRosterFlow(context, store, year, month);
   }
 
+  /// The month wizard (item 52): the month, the department, the size, the
+  /// build. It runs on the month under the bar, and its last step hands the
+  /// head to this same month tab, where it is reviewed and approved.
+  Future<void> _openWizard() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => MonthWizardPage(
+        year: year,
+        month: month,
+        onOpenMonth: () => setState(() => _tab = 3),
+      ),
+    ));
+  }
+
   void _say(String text) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(text)));
 
@@ -312,6 +326,7 @@ class _HomeShellState extends State<HomeShell> {
                 onGenerate: _generate,
                 generating: _generating,
                 onImport: _import,
+                onOpenWizard: _openWizard,
                 // The department's own room: the blocked sentence names what
                 // the department has not answered, so the door beside it goes
                 // there and not to the app's settings.
@@ -329,10 +344,19 @@ class _HomeShellState extends State<HomeShell> {
             // wizard writes a second department and makes it active, so the
             // month afterwards can come from either one with nothing on screen
             // saying which.
+            // The key is the department's id: switching departments must build
+            // a new page, not keep the state of the one before it. Without it a
+            // head who switched to his second department would be looking at the
+            // first one's fields until he left the tab.
             canBuild(config, year: year, month: month)
-                ? SetupPage(embedded: true, month: DateTime(year, month))
+                ? SetupPage(
+                    key: ValueKey(config?.id),
+                    embedded: true,
+                    month: DateTime(year, month))
                 : GuidedSetupPage(
-                    embedded: true, month: DateTime(year, month)),
+                    key: ValueKey(config?.id),
+                    embedded: true,
+                    month: DateTime(year, month)),
           ],
         ),
       ),
@@ -590,9 +614,15 @@ class _MonthTab extends StatelessWidget {
   final VoidCallback? onOpenSettings;
   final VoidCallback? onImport;
 
+  /// The month wizard's door, on both states of this tab: a department building
+  /// its first month needs the path more than the button, and a head rebuilding
+  /// one may want the four questions rather than the one button.
+  final VoidCallback? onOpenWizard;
+
   const _MonthTab({required this.config, required this.schedule,
       required this.label, required this.onShiftMonth, this.blocker,
       this.onGenerate, this.onOpenSettings, this.onImport,
+      this.onOpenWizard,
       this.generating = false, this.focusDay});
 
   @override
@@ -607,6 +637,7 @@ class _MonthTab extends StatelessWidget {
           blocker: blocker,
           onGenerate: onGenerate,
           onOpenSettings: onOpenSettings,
+          onOpenWizard: onOpenWizard,
           generating: generating,
         ),
       ]);
@@ -650,6 +681,20 @@ class _MonthTab extends StatelessWidget {
           generating: generating,
         ),
       ),
+      // The month wizard (item 52). The month screen owns Approve, Generate and
+      // Import - his decision of 25 December, one screen for the month - so the
+      // wizard is not a second set of buttons above it: it is one quiet line
+      // under the page, and the same door the empty month carries.
+      if (onOpenWizard != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
+          child: TextButton.icon(
+            key: const Key('month-wizard'),
+            onPressed: generating ? null : () => onOpenWizard!(),
+            icon: const Icon(Icons.alt_route, size: 18),
+            label: Text(l.t('wizardOpen')),
+          ),
+        ),
     ]);
   }
 }
@@ -668,10 +713,11 @@ class _MonthEmpty extends StatelessWidget {
   final String? blocker;
   final Future<void> Function()? onGenerate;
   final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenWizard;
   final bool generating;
 
   const _MonthEmpty({required this.label, this.blocker, this.onGenerate,
-      this.onOpenSettings, this.generating = false});
+      this.onOpenSettings, this.onOpenWizard, this.generating = false});
 
   @override
   Widget build(BuildContext context) {
@@ -742,6 +788,18 @@ class _MonthEmpty extends StatelessWidget {
                   ],
                 ),
               ),
+            // The month wizard, on the empty month too. A department building
+            // its first month is exactly who the four questions are for, and
+            // this is the screen he lands on: without this door the path would
+            // only exist after the month already existed.
+            if (onOpenWizard != null) ...[
+              const SizedBox(height: 10),
+              TextButton(
+                key: const Key('month-wizard'),
+                onPressed: generating ? null : () => onOpenWizard!(),
+                child: Text(l.t('wizardOpen')),
+              ),
+            ],
           ],
         ),
       ),

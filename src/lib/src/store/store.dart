@@ -907,6 +907,64 @@ class AppStore extends ChangeNotifier implements RosterStore {
     }
   }
 
+  /// Rule 76: one account carries more than one department, and a department
+  /// made inside an existing account starts empty and is asked its own
+  /// questions - it inherits nothing from the department beside it.
+  ///
+  /// So this copies nothing: not a code, not a cover, not a doctor, not a
+  /// month. It writes the app's own starter - the same one a first run starts
+  /// from, whose codes and cover are marked as defaults - under an id of its
+  /// own, and makes it the active department so the guided path opens on it.
+  ///
+  /// The months, ledgers and settings versions of every other department are
+  /// untouched: they are keyed by the department id, so a new one cannot
+  /// overwrite an old one's work.
+  Future<DepartmentConfig> createDepartment(
+      {String name = '', bool test = false}) async {
+    final config = DepartmentConfig.starter(
+        id: _unusedDepartmentId(), name: name, test: test);
+    await saveDepartment(config);
+    return activeDepartment ?? config;
+  }
+
+  /// An id no department on this device holds. A constant would make two
+  /// departments share an id, and an account keys its departments by it.
+  String _unusedDepartmentId() {
+    final base = DateTime.now().microsecondsSinceEpoch;
+    var id = 'dept-$base';
+    var n = 1;
+    while (_departments.any((d) => d.id == id)) {
+      id = 'dept-$base-${n++}';
+    }
+    return id;
+  }
+
+  /// Deleting a department takes its months, its year ledgers and its settings
+  /// versions with it, because those are its own and are keyed by its id.
+  ///
+  /// It never leaves the app with none: the last department is refused, and the
+  /// screen says so. The head's inbox is not touched - a request is a doctor's
+  /// message and is not keyed by a department, so deleting one cannot quietly
+  /// throw it away.
+  Future<bool> deleteDepartment(String id) async {
+    if (_departments.length <= 1) return false;
+    final index = _departments.indexWhere((d) => d.id == id);
+    if (index < 0) return false;
+    _departments.removeAt(index);
+    _months.removeWhere((key, _) => key.startsWith('$id|'));
+    _ledgers.removeWhere((key, _) => key.startsWith('$id|'));
+    _settingsHistory.remove(id);
+    if (_activeId == id) {
+      _activeId = _departments.first.id;
+      // A preview belongs to the department it was built for; the month it was
+      // built for is gone with it.
+      preview = null;
+    }
+    notifyListeners();
+    await _persist();
+    return true;
+  }
+
   MonthSchedule? previewForDepartment(String departmentId, int year, int month) {
     final p = preview;
     if (p == null || p.year != year || p.month != month) return null;

@@ -755,6 +755,12 @@ class DepartmentConfig {
   /// offers a new user. The screens say so and the head can clear them.
   final bool isStarter;
 
+  /// A department made to try things in (item 74). It is a department like any
+  /// other - its own id, its own doctors, its own months - and this flag only
+  /// lets the screens say which one it is, so a head never mistakes a test
+  /// month for his department's record. It changes no rule and no build.
+  final bool isTest;
+
   final String paperSize;
 
   /// Rule 66: the settings have a version, bumped every time a save changes
@@ -799,6 +805,7 @@ class DepartmentConfig {
     this.logoDataUri,
     this.logoPosition = 'center',
     this.isStarter = false,
+    this.isTest = false,
     this.paperSize = 'A4',
     this.settingsVersion = 1,
     this.reviewHours = 72,
@@ -806,6 +813,40 @@ class DepartmentConfig {
     this.leaveTypes = const [],
     this.prorateTarget = true,
   });
+
+  /// A department that has answered nothing yet, which is what a first run and
+  /// every new department start from (rule 76: a new department inside an
+  /// existing account starts empty and is asked its own questions).
+  ///
+  /// It is the app's own starter and not a copy of a department beside it: the
+  /// codes and the cover are marked [isStarter], so the panel shows them as
+  /// defaults the head replaces, and no doctor, no hospital, no logo and no
+  /// month of anyone else's comes across. A department made this way is
+  /// therefore the same start a new user gets, with an id of its own.
+  factory DepartmentConfig.starter(
+          {required String id, String name = '', bool test = false}) =>
+      DepartmentConfig(
+        id: id,
+        name: name,
+        hospital: '',
+        isStarter: true,
+        isTest: test,
+        coverage: const {
+          1: ['A', 'B', 'C'],
+          2: ['A', 'B', 'C'],
+          3: ['A', 'B', 'C'],
+          4: ['A', 'B', 'C'],
+          5: ['A', 'B', 'C'],
+          6: ['A', 'B', 'C'],
+          7: ['A', 'B', 'C'],
+        },
+        shiftCodes: const [
+          ShiftCode(code: 'A', label: 'Morning', startMin: 7 * 60, endMin: 15 * 60),
+          ShiftCode(code: 'B', label: 'Evening', startMin: 15 * 60, endMin: 23 * 60),
+          ShiftCode(code: 'C', label: 'Night', startMin: 23 * 60, endMin: 7 * 60),
+        ],
+        doctors: const [],
+      );
 
   /// Whether this shift is a night in *this* department's window.
   /// How the head signs an approved month: his name, and his title when he has
@@ -945,6 +986,7 @@ class DepartmentConfig {
     String? logoDataUri,
     String? logoPosition,
     bool? isStarter,
+    bool? isTest,
     String? paperSize,
     List<String>? holidays,
     int? settingsVersion,
@@ -973,6 +1015,7 @@ class DepartmentConfig {
         logoDataUri: logoDataUri ?? this.logoDataUri,
         logoPosition: logoPosition ?? this.logoPosition,
         isStarter: isStarter ?? this.isStarter,
+        isTest: isTest ?? this.isTest,
         paperSize: paperSize ?? this.paperSize,
         holidays: holidays ?? this.holidays,
         settingsVersion: settingsVersion ?? this.settingsVersion,
@@ -1002,6 +1045,7 @@ class DepartmentConfig {
         'logoDataUri': logoDataUri,
         'logoPosition': logoPosition,
         'isStarter': isStarter,
+        'test': isTest,
         'paperSize': paperSize,
         'prorateTarget': prorateTarget,
         'holidays': holidays,
@@ -1043,6 +1087,7 @@ class DepartmentConfig {
             (j['directorSignature'] as String?) ?? 'Director, Medical Administration',
         directorName: (j['directorName'] as String?) ?? '',
         isStarter: (j['isStarter'] as bool?) ?? false,
+        isTest: (j['test'] as bool?) ?? false,
         paperSize: (j['paperSize'] as String?) ?? 'A4',
         prorateTarget: (j['prorateTarget'] as bool?) ?? true,
         holidays: ((j['holidays'] as List?) ?? const []).cast<String>().toList(),

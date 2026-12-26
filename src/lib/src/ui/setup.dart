@@ -10,6 +10,7 @@ import '../model/invitation.dart';
 import '../model/model.dart';
 import '../store/store.dart';
 import 'import_month.dart';
+import 'departments.dart';
 import 'widgets.dart';
 
 /// The department setup: shifts, coverage, rules, doctors. Everything a
@@ -50,6 +51,14 @@ class _SetupPageState extends State<SetupPage> {
       _seenRevision = _draft!.revision;
       return;
     }
+    // Another department is now the active one (item 74: the head switched, or
+    // made a new one). This page is the department's room, so it shows the room
+    // it is in rather than the one it was opened on.
+    if (stored != null && stored.id != _draft!.id) {
+      _draft = stored;
+      _seenRevision = stored.revision;
+      return;
+    }
     if (stored != null &&
         stored.id == _draft!.id &&
         stored.revision != _seenRevision) {
@@ -76,31 +85,10 @@ class _SetupPageState extends State<SetupPage> {
     await importRosterFlow(context, store, month.year, month.month);
   }
 
-  static DepartmentConfig _starterConfig() => DepartmentConfig(
+  static DepartmentConfig _starterConfig() => DepartmentConfig.starter(
         // Unique per department, not a constant: two departments must never
         // share an id, because an account keys its departments by it.
         id: 'dept-${DateTime.now().microsecondsSinceEpoch}',
-        // Empty until the head names them: a department with no name and no
-        // hospital is not a department the sheet can be headed with.
-        name: '',
-        hospital: '',
-        // The starter values are marked as such until the head replaces them.
-        isStarter: true,
-        coverage: const {
-          1: ['A', 'B', 'C'],
-          2: ['A', 'B', 'C'],
-          3: ['A', 'B', 'C'],
-          4: ['A', 'B', 'C'],
-          5: ['A', 'B', 'C'],
-          6: ['A', 'B', 'C'],
-          7: ['A', 'B', 'C'],
-        },
-        shiftCodes: const [
-          ShiftCode(code: 'A', label: 'Morning', startMin: 7 * 60, endMin: 15 * 60),
-          ShiftCode(code: 'B', label: 'Evening', startMin: 15 * 60, endMin: 23 * 60),
-          ShiftCode(code: 'C', label: 'Night', startMin: 23 * 60, endMin: 7 * 60),
-        ],
-        doctors: const [],
       );
 
   @override
@@ -160,6 +148,18 @@ class _SetupPageState extends State<SetupPage> {
               child: Row(
                 children: [
                   Expanded(child: strip),
+                  // The department list (item 74): the room he is in is one of
+                  // his departments, and the way to another one is here, beside
+                  // the import door, because this is where a head stands when he
+                  // is thinking about departments at all.
+                  IconButton(
+                    key: const Key('departments-switcher'),
+                    tooltip: l.t('departments'),
+                    icon: const Icon(Icons.business_outlined, size: 20),
+                    onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                            builder: (_) => const DepartmentsPage())),
+                  ),
                   // The import door travels with the department's room: the
                   // shell owns the app bar here, so the strip carries it.
                   IconButton(
@@ -191,8 +191,12 @@ class _SetupPageState extends State<SetupPage> {
           // 26 Dec 2026: two text buttons and a two-line title do not fit a
           // phone's app bar. At 400 px the row overflowed by 85 px, and the
           // screen that holds the doctors, the shifts and the rules was the one
-          // overflowing. On a narrow window the two doors move into one menu:
-          // the same two doors, reachable, and nothing runs off the edge.
+          // overflowing. On a narrow window the doors move into one menu: the
+          // same doors, reachable, and nothing runs off the edge.
+          //
+          // Item 74 adds the third door - the department list - and it follows
+          // the same rule: in the menu on a phone, an icon on a wide window, so
+          // the row still fits.
           actions: MediaQuery.of(context).size.width < 480
               ? [
                   PopupMenuButton<String>(
@@ -205,8 +209,15 @@ class _SetupPageState extends State<SetupPage> {
                             builder: (_) =>
                                 GuidedSetupPage(month: widget.month)));
                       }
+                      if (choice == 'departments') {
+                        Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => const DepartmentsPage()));
+                      }
                     },
                     itemBuilder: (context) => [
+                      PopupMenuItem(
+                          value: 'departments',
+                          child: Text(l.t('departments'))),
                       PopupMenuItem(
                           value: 'import', child: Text(l.t('importRoster'))),
                       PopupMenuItem(
@@ -215,6 +226,14 @@ class _SetupPageState extends State<SetupPage> {
                   ),
                 ]
               : [
+                  IconButton(
+                    key: const Key('departments-switcher'),
+                    tooltip: l.t('departments'),
+                    icon: const Icon(Icons.business_outlined),
+                    onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                            builder: (_) => const DepartmentsPage())),
+                  ),
                   TextButton(
                     key: const Key('import-roster-setup'),
                     onPressed: _import,
@@ -2626,6 +2645,15 @@ class _GuidedSetupPageState extends State<GuidedSetupPage> {
     if (_draft == null) {
       _draft = stored ?? _SetupPageState._starterConfig();
       _seenRevision = _draft!.revision;
+      return;
+    }
+    // The active department changed under this page (item 74: a new department
+    // was made, or the head switched). The path is this department's questions,
+    // so it goes back to step one and asks them of the department it is in.
+    if (stored != null && stored.id != _draft!.id) {
+      _draft = stored;
+      _seenRevision = stored.revision;
+      _step = 0;
       return;
     }
     if (stored != null &&
