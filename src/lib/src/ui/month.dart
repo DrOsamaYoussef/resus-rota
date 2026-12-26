@@ -284,8 +284,13 @@ class _MonthPageState extends State<MonthPage> {
                   focusDay: widget.focusDay,
                   // The month is edited by hand from the grid itself: a tap on
                   // a cell that holds a shift opens the app's own editor.
-                  onEditCell: (doctorId, key) =>
-                      _editCell(context, schedule, config, key, doctorId),
+                  // A device with no department has nothing to edit against:
+                  // the grid stays a reading grid rather than opening an
+                  // editor with no department behind it.
+                  onEditCell: config == null
+                      ? null
+                      : (doctorId, key) =>
+                          _editCell(context, schedule, config, key, doctorId),
                 ),
                 // v1.12 (main, 22 Dec 21:38): the card sits ON the grid, not ten
                 // pixels under it. The two read as one object - the month and the

@@ -2027,6 +2027,10 @@ const List<String> inlineProse = [
   // written where a list is joined, not read from a sentence.
   'src/ui/today.dart',
   'src/ui/setup.dart',
+  // The head's own words, quoted beside the rule they decided ("the head
+  // edits by hand and takes a warning"). A record of a decision, kept where
+  // the decision is enforced; nothing here is a sentence the app shows.
+  'src/store/store.dart',
   // The import vocabularies: the words a department's own workbook uses for a
   // month, a leave, a name column or a notes sheet. They are matched, never
   // shown, and they belong to the reader's file rather than to the app.

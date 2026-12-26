@@ -78,6 +78,10 @@ void main() {
               dates: [
                 for (final key in month().orderedDates) parseDateKey(key),
               ],
+              // Open on the day the shift is on. Without it the table opens on
+              // today, which in this month is the twenty-sixth, and the first
+              // of December is scrolled off the left edge.
+              focusDay: DateTime(2026, 12, 1),
               onEditCell: onEditCell,
             ),
           ),
@@ -96,9 +100,13 @@ void main() {
     }));
     await tester.pump();
 
-    // One code in the whole month, so one tap target and one answer.
-    expect(find.text('A'), findsOneWidget);
-    await tester.tap(find.text('A'));
+    // One shift in the whole month, so one answer. The 'A' the tap lands on is
+    // the body cell, not the first 'A' on the sheet: the CORE row names the
+    // other thirty days as missing A posts, and those are text too.
+    final cell = find
+        .descendant(of: find.byType(MonthTable), matching: find.text('A'))
+        .first;
+    await tester.tap(cell);
     await tester.pump();
 
     expect(doctor, 'doc-one',
@@ -112,8 +120,10 @@ void main() {
     await tester.pumpWidget(host(store));
     await tester.pump();
 
-    expect(find.text('A'), findsOneWidget);
-    await tester.tap(find.text('A'));
+    final cell = find
+        .descendant(of: find.byType(MonthTable), matching: find.text('A'))
+        .first;
+    await tester.tap(cell);
     await tester.pump();
 
     expect(tester.takeException(), isNull,
