@@ -76,6 +76,11 @@ class _MonthTableState extends State<MonthTable> {
   static const double cellOpen = 34;
   static const double cellFolded = 27;
   static const double nameMax = 104;
+
+  /// The name column when the table has room for it. At 673 the folded width
+  /// wrapped "Dr Layla Haddad" onto two lines while 380 pixels sat empty beside
+  /// it; the wide table gives the name the width the wide table has.
+  static const double nameOpen = 208;
   static const double nameMin = 72;
   static const double totalOpen = 56;
   static const double totalFolded = 54;
@@ -102,13 +107,13 @@ class _MonthTableState extends State<MonthTable> {
   void _measure(double available) {
     if (!available.isFinite) {
       cell = cellOpen;
-      nameWidth = nameMax;
+      nameWidth = nameOpen;
       totalWidth = totalOpen;
       return;
     }
-    if (available >= 7 * cellOpen + nameMax + totalOpen) {
+    if (available >= 7 * cellOpen + nameOpen + totalOpen) {
       cell = cellOpen;
-      nameWidth = nameMax;
+      nameWidth = nameOpen;
       totalWidth = totalOpen;
       return;
     }
@@ -500,6 +505,19 @@ class _MonthTableState extends State<MonthTable> {
     );
   }
 
+  /// "Dr Layla Haddad" -> "Layla Haddad". The title is dropped only where the
+  /// column is too narrow to carry it beside a whole name.
+  static String _withoutTitle(String name) {
+    const titles = ['Dr.', 'Dr', 'Prof.', 'Prof', 'د.', 'د'];
+    for (final t in titles) {
+      if (name.toLowerCase().startsWith(t.toLowerCase())) {
+        final rest = name.substring(t.length).trim();
+        if (rest.isNotEmpty) return rest;
+      }
+    }
+    return name;
+  }
+
   Widget _nameCell(BuildContext context, Doctor doctor) {
     final p = paletteOf(context);
     final l = L10n.of(context);
@@ -524,16 +542,32 @@ class _MonthTableState extends State<MonthTable> {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // A name that runs out of room wraps to a second line instead of
+          // being cut: two doctors whose names start alike were one row apart
+          // and the row showed "Dr Layla Haddad..." and "Dr Layla Haddou...",
+          // which is a name nobody can tell from another. The row is as tall as
+          // a day cell, and two short lines fit inside it.
           Text(
-              monthNumber == null
-                  ? displayName(doctor.name)
-                  : '${displayName(doctor.name)} \u00b7 ${l.digits('$monthNumber')}',
-              maxLines: 1,
+              () {
+                // At the folded width the name column is 104 and a cell is 27:
+                // two lines do not fit, and letting some rows wrap and others
+                // not left the table with tall and short rows alternating, so
+                // the eye could not follow a line across. One line for every
+                // row, and the title goes at this width to buy the characters
+                // that keep the name itself whole.
+                final full = displayName(doctor.name);
+                final shown = nameWidth <= nameMax ? _withoutTitle(full) : full;
+                return monthNumber == null
+                    ? shown
+                    : '$shown \u00b7 ${l.digits('$monthNumber')}';
+              }(),
+              maxLines: (left == null || left.isEmpty) && nameWidth > nameMax ? 2 : 1,
+              softWrap: true,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context)
                   .textTheme
                   .bodyMedium
-                  ?.copyWith(fontSize: 12.5)),
+                  ?.copyWith(fontSize: 11.5, height: 1.12)),
           if (left != null && left.isNotEmpty)
             Text(l.t('leftOn').replaceAll('{date}', l.dateKeyLabel(left)),
                 maxLines: 1,

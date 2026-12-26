@@ -21,6 +21,10 @@ void main(List<String> args) {
   final schedule =
       RosterEngine(config, seed: year * 100 + month).generate(year, month);
   final f = schedule.report.fairness;
+  if (f == null) {
+    print('family switches    not reported for this month');
+    return;
+  }
   final devs = [
     for (final e in schedule.report.perDoctor.entries)
       (e.value - (schedule.report.targets[e.key] ?? 0)).abs(),

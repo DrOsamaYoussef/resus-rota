@@ -27,8 +27,9 @@ Future<void> main(List<String> args) async {
     for (final slot in slots) {
       if (slot.doctorId == null) continue;
       final shift = config.shiftCodes.firstWhere((s) => s.code == slot.code);
-      final night = shift.startMin >= config.rules.nightStartMin ||
-          shift.startMin < config.rules.nightEndMin;
+      // The app's own answer to "is this a night shift", so the tool cannot
+      // drift from the rule the app applies.
+      final night = config.isNightShift(shift.code);
       if (night) nights[slot.doctorId!] = (nights[slot.doctorId!] ?? 0) + 1;
     }
   }
