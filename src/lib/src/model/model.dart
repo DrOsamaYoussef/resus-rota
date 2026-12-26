@@ -794,6 +794,17 @@ class DepartmentConfig {
   /// frame.
   final String? logoDataUri;
 
+  /// The department's own workbook, the one its signed paper comes from: its
+  /// file name, and the workbook itself as base64, kept on the device with the
+  /// rest of the config exactly as the logo is. Empty means the department has
+  /// not given one, and the app's own sheet is what it exports.
+  ///
+  /// The plan's approved feature 5 stores a template file per department, and
+  /// keeping it here rather than in a folder beside the data is what makes it
+  /// travel with the department in a backup and into another device.
+  final String templateName;
+  final String templateData;
+
   /// Official holidays, as dates. They are counted in fairness like a weekend
   /// day (rule 25); they do not remove a day's cover.
   final List<String> holidays;
@@ -851,6 +862,8 @@ class DepartmentConfig {
     this.weekendDays = const [],
     this.logoDataUri,
     this.logoPosition = 'center',
+    this.templateName = '',
+    this.templateData = '',
     this.isStarter = false,
     this.paperSize = 'A4',
     this.settingsVersion = 1,
@@ -997,6 +1010,8 @@ class DepartmentConfig {
     List<int>? weekendDays,
     String? logoDataUri,
     String? logoPosition,
+    String? templateName,
+    String? templateData,
     bool? isStarter,
     String? paperSize,
     List<String>? holidays,
@@ -1025,6 +1040,8 @@ class DepartmentConfig {
         weekendDays: weekendDays ?? this.weekendDays,
         logoDataUri: logoDataUri ?? this.logoDataUri,
         logoPosition: logoPosition ?? this.logoPosition,
+        templateName: templateName ?? this.templateName,
+        templateData: templateData ?? this.templateData,
         isStarter: isStarter ?? this.isStarter,
         paperSize: paperSize ?? this.paperSize,
         holidays: holidays ?? this.holidays,
@@ -1054,6 +1071,8 @@ class DepartmentConfig {
         'weekendDays': weekendDays,
         'logoDataUri': logoDataUri,
         'logoPosition': logoPosition,
+        'templateName': templateName,
+        'templateData': templateData,
         'isStarter': isStarter,
         'paperSize': paperSize,
         'prorateTarget': prorateTarget,
@@ -1088,6 +1107,8 @@ class DepartmentConfig {
             .toList(),
         logoDataUri: j['logoDataUri'] as String?,
         logoPosition: (j['logoPosition'] as String?) ?? 'left',
+        templateName: (j['templateName'] as String?) ?? '',
+        templateData: (j['templateData'] as String?) ?? '',
         headName: (j['headName'] as String?) ?? '',
         headTitle: (j['headTitle'] as String?) ?? '',
         chiefSignature:

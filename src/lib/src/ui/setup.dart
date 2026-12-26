@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../model/invitation.dart';
 import '../model/model.dart';
 import '../store/store.dart';
+import 'hospital_template_page.dart';
 import 'import_month.dart';
 import 'widgets.dart';
 
@@ -2003,6 +2004,21 @@ class _LogoCard extends StatelessWidget {
               icon: const Icon(Icons.image_outlined, size: 18),
               label: Text(l.t('chooseImage')),
               onPressed: () => _pick(context),
+            ),
+            // The hospital's own workbook lives beside its logo: both are the
+            // department's documents, not one month's. Choosing it is not an
+            // export, so nothing here waits for an approved month (rule 13
+            // gates the fill, in the month, not the file).
+            ListTile(
+              key: const Key('hospital-template-entry'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.table_chart_outlined, size: 18),
+              title: Text(l.t('hospitalTemplateTitle')),
+              subtitle: Text(config.templateName.isEmpty
+                  ? l.t('hospitalTemplateChoose')
+                  : config.templateName),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const HospitalTemplatePage())),
             ),
             const SizedBox(height: 12),
             Text(l.t('paperSize'),

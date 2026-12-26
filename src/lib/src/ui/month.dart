@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../export/exporter.dart';
+import '../export/hospital_template.dart';
 import '../export/native_print.dart';
 import '../export/sheet_launcher.dart';
 import '../engine/fairness_stages.dart';
@@ -257,6 +261,63 @@ class _MonthPageState extends State<MonthPage> {
     }
   }
 
+  /// The month written into the department's own workbook.
+  ///
+  /// Rule 13 is not re-decided here: the menu refuses a draft before it reaches
+  /// this method, and the template refuses it again on its own, so a caller that
+  /// forgot the guard still cannot export a draft.
+  Future<void> _exportTemplate(BuildContext context, AppStore store, L10n l,
+      MonthSchedule month) async {
+    final config = store.config;
+    if (config == null) return;
+    final stem = Exporter.fileStem(config, month);
+    try {
+      final template = HospitalTemplate.read(
+        config.templateName,
+        Uint8List.fromList(base64Decode(config.templateData)),
+      );
+      final filled = template.fill(config, month,
+          labels: exportLabelsFor(l, config));
+      final path = await deliverWorkbook('$stem.xlsx', filled);
+      await store.markExportedActive(month);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${l.t('downloaded')}: ${path ?? '$stem.xlsx'}')));
+    } on TemplateFillError catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_templateProblem(l, error.problem)),
+          duration: const Duration(seconds: 8)));
+    } catch (error, stack) {
+      // ignore: avoid_print
+      print('template export failed: $error\n$stack');
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${l.t('exportFailed')}: $error'),
+          duration: const Duration(seconds: 8)));
+    }
+  }
+
+  /// A template problem in the reader's language, with the placeholder and the
+  /// cell left exactly as the department wrote them.
+  String _templateProblem(L10n l, TemplateProblem problem) {
+    final where = problem.cell == null ? '' : '  ${problem.cell}';
+    switch (problem.kind) {
+      case TemplateProblemKind.notAWorkbook:
+        return l.t('hospitalTemplateNotWorkbook');
+      case TemplateProblemKind.noSheet:
+        return l.t('hospitalTemplateNoSheet');
+      case TemplateProblemKind.noPlaceholders:
+        return l.t('hospitalTemplateNoPlaceholders');
+      case TemplateProblemKind.notApproved:
+        return l.t('exportNeedsApproval');
+      case TemplateProblemKind.unknownKey:
+        return '${l.t('hospitalTemplateUnknownKey')} {{${problem.key}}}$where';
+      case TemplateProblemKind.duplicateKey:
+        return '${l.t('hospitalTemplateDuplicateKey')} {{${problem.key}}}$where';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
@@ -302,12 +363,20 @@ class _MonthPageState extends State<MonthPage> {
                   _export(context, store, true, summary: true);
                 case 'print':
                   _print(context, store, l, month);
+                case 'template':
+                  _exportTemplate(context, store, l, month);
               }
             },
             itemBuilder: (context) => [
               PopupMenuItem(value: 'csv', child: Text(l.t('exportCsv'))),
               PopupMenuItem(value: 'totals', child: Text(l.t('totalsCsv'))),
               PopupMenuItem(value: 'print', child: Text(l.t('exportHtml'))),
+              // The department's own workbook, when it has one. The menu item is
+              // the export, so it sits with the other exports and is refused by
+              // the same rule 13 guard above: a draft does not export.
+              if ((store.config?.templateName ?? '').isNotEmpty)
+                PopupMenuItem(
+                    value: 'template', child: Text(l.t('exportWithTemplate'))),
             ],
           ),
         ]),

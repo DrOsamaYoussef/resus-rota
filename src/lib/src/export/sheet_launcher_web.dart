@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:html' as html;
+import 'dart:typed_data';
 
 /// Delivers a sheet on the web.
 ///
@@ -61,6 +62,24 @@ Future<String?> deliverBackup(String filename, String contents) async {
   final bytes = utf8.encode(contents);
   final url = html.Url.createObjectUrlFromBlob(
       html.Blob([bytes], 'application/json;charset=utf-8'));
+  final anchor = html.AnchorElement(href: url)
+    ..download = filename
+    ..style.display = 'none';
+  html.document.body?.children.add(anchor);
+  anchor.click();
+  anchor.remove();
+  Timer(const Duration(seconds: 30), () => html.Url.revokeObjectUrl(url));
+  return filename;
+}
+
+/// Delivers a workbook the app built. It goes out as bytes, not as text: an
+/// .xlsx is a zip, and a workbook written through a string would be a file that
+/// opens as damage. The name keeps its extension so a reader opens it with the
+/// spreadsheet app rather than a browser tab.
+Future<String?> deliverWorkbook(String filename, Uint8List bytes) async {
+  final url = html.Url.createObjectUrlFromBlob(html.Blob(
+      [bytes],
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
   final anchor = html.AnchorElement(href: url)
     ..download = filename
     ..style.display = 'none';
