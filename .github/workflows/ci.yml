@@ -485,7 +485,13 @@ jobs:
         # leave an installable file anywhere, and branch `artifacts` is a place a
         # phone can fetch from. A red run's APK sat there until it was deleted by
         # hand (apk-20261224T0510Z, run 120). success() is written out on purpose.
-        if: success()
+        #
+        # main-only, 26 Dec: the APK is the one artefact that reaches his hand,
+        # and a verify/ run published one on 26 Dec (apk-20261226T1015Z, run
+        # 51930920807) into the same place an APK from main lands. He would have
+        # installed a branch build without knowing it. The tests still run on
+        # every branch; the installable file does not.
+        if: success() && github.ref == 'refs/heads/main'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ENGINE_URL_INPUT: ${{ inputs.engine_url }}
@@ -546,7 +552,11 @@ jobs:
         # tests and still produced one, and it had to be deleted by hand. success()
         # is written out on purpose - always() was here before, and this line is the
         # one that changed.
-        if: success()
+        #
+        # main-only for the same reason as the branch above: a release asset is an
+        # installable APK on the Releases page, and a branch build has no business
+        # there.
+        if: success() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ENGINE_URL_INPUT: ${{ inputs.engine_url }}
