@@ -233,6 +233,18 @@ class DeptRules {
   final int? maxHoursPerMonth;
   final int? minHoursPerMonth;
 
+  /// Setting S39, `empty_post_priority`: the order in which posts are left
+  /// empty when the shortfall survives the ladder (rule 74 item 4) - a ranked
+  /// list of codes, not a number. An empty list means the engine derives the
+  /// order from the night definition rather than writing one department's codes
+  /// into the code.
+  final List<String> emptyPostPriority;
+
+  /// Setting S40, `search_budget`: the ceiling on the shortfall search - two
+  /// minutes or 200 attempts, whichever comes first (rule 74 item 3).
+  final int searchBudgetMinutes;
+  final int searchBudgetAttempts;
+
   /// Setting S41, `fairness_tolerance`: how far apart two doctors may be on
   /// weekend and holiday days (rule 36), and how far apart two days may be in
   /// surplus shifts (rule 33 item 5). The rules document makes it a setting -
@@ -301,6 +313,9 @@ class DeptRules {
     this.minHoursPerMonth,
     this.reviewDeadlineHours = 72,
     this.fairnessTolerance = 1,
+    this.emptyPostPriority = const [],
+    this.searchBudgetMinutes = 2,
+    this.searchBudgetAttempts = 200,
     this.fairnessWindow = 1,
     this.overtimeDays = const [],
     this.overtimeAcceptPercent,
@@ -331,6 +346,9 @@ class DeptRules {
     int? minHoursPerMonth,
     int? reviewDeadlineHours,
     int? fairnessTolerance,
+    List<String>? emptyPostPriority,
+    int? searchBudgetMinutes,
+    int? searchBudgetAttempts,
     int? fairnessWindow,
     List<SurplusRow>? surplusOrder,
     int? weekStart,
@@ -361,6 +379,9 @@ class DeptRules {
         minHoursPerMonth: minHoursPerMonth ?? this.minHoursPerMonth,
         reviewDeadlineHours: reviewDeadlineHours ?? this.reviewDeadlineHours,
         fairnessTolerance: fairnessTolerance ?? this.fairnessTolerance,
+        emptyPostPriority: emptyPostPriority ?? this.emptyPostPriority,
+        searchBudgetMinutes: searchBudgetMinutes ?? this.searchBudgetMinutes,
+        searchBudgetAttempts: searchBudgetAttempts ?? this.searchBudgetAttempts,
         fairnessWindow: fairnessWindow ?? this.fairnessWindow,
         surplusOrder: surplusOrder ?? this.surplusOrder,
         weekStart: weekStart ?? this.weekStart,
@@ -393,6 +414,9 @@ class DeptRules {
         'minHoursPerMonth': minHoursPerMonth,
         'reviewDeadlineHours': reviewDeadlineHours,
         'fairnessTolerance': fairnessTolerance,
+        'emptyPostPriority': emptyPostPriority,
+        'searchBudgetMinutes': searchBudgetMinutes,
+        'searchBudgetAttempts': searchBudgetAttempts,
         'fairnessWindow': fairnessWindow,
         'overtimeDays': overtimeDays,
         'overtimeAcceptPercent': overtimeAcceptPercent,
@@ -432,6 +456,11 @@ class DeptRules {
       minHoursPerMonth: intOf('minHoursPerMonth'),
       reviewDeadlineHours: intOf('reviewDeadlineHours') ?? 72,
       fairnessTolerance: intOf('fairnessTolerance') ?? 1,
+      emptyPostPriority: ((j['emptyPostPriority'] as List?) ?? const [])
+          .cast<String>()
+          .toList(),
+      searchBudgetMinutes: intOf('searchBudgetMinutes') ?? 2,
+      searchBudgetAttempts: intOf('searchBudgetAttempts') ?? 200,
       fairnessWindow: intOf('fairnessWindow') ?? 1,
       overtimeDays: ((j['overtimeDays'] as List?) ?? const [])
           .cast<String>()
