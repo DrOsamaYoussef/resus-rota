@@ -36,6 +36,12 @@ class MonthTable extends StatefulWidget {
   /// on any day but this one.
   final DateTime? now;
 
+  /// A tap on a cell that holds a shift, handing back the doctor and the day so
+  /// the month can be changed by hand. His decision of 21 December 2026, on the
+  /// record: «الرئيس يعدّل بإيده وياخذ تحذير». Null on a screen that only reads
+  /// the month, and an empty cell is never a door: it holds no shift to change.
+  final void Function(String doctorId, String dateKey)? onEditCell;
+
   const MonthTable({
     super.key,
     required this.schedule,
@@ -44,6 +50,7 @@ class MonthTable extends StatefulWidget {
     this.maxBodyHeight,
     this.focusDay,
     this.now,
+    this.onEditCell,
   });
 
   @override
@@ -554,7 +561,7 @@ class _MonthTableState extends State<MonthTable> {
     // carries both a leave and a code keeps the code on top of the tint, so the
     // assignment is not hidden - rule 25 names it on the check.
     final onLeave = doctor.unavailableDates.contains(dateKey(date));
-    return Container(
+    final box = Container(
       width: cell,
       height: _rowH,
       alignment: Alignment.center,
@@ -576,6 +583,15 @@ class _MonthTableState extends State<MonthTable> {
           : onLeave
               ? Icon(Icons.beach_access, size: 12, color: p.muted)
               : const SizedBox.shrink(),
+    );
+    // The cell that holds a shift is the door to the app's own editor. A cell
+    // with no shift stays inert: adding one is another operation, not this one.
+    final edit = widget.onEditCell;
+    if (edit == null || code == null) return box;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => edit(doctor.id, dateKey(date)),
+      child: box,
     );
   }
 

@@ -6,14 +6,13 @@ import '../store/store.dart';
 import '../theme/theme.dart';
 import 'widgets.dart';
 
-/// Rule 57 with rule 75's answer for an approved month.
+/// Rule 57 with his answer of 21 December 2026.
 ///
-/// On a draft the hand changes the cell and the check judges: the change is
-/// applied, the hard rules re-run, and the result is shown either way. On an
-/// approved month the department's primary account alone edits, and anyone
-/// else's change is a request the head answers before anything moves - so this
-/// refuses here and says which of the two it is, rather than leaving a button
-/// that looks live and writes nothing.
+/// The hand changes the cell and the check judges: the change is applied, the
+/// hard rules re-run, and the result is shown either way. An approved month
+/// takes the edit too and stays approved - the sheet with a break in it prints,
+/// exports and is archived like any other - and there is no second gate between
+/// the tap and the save. What is refused here is only silence about the cost.
 Future<void> editSlotOn(
   BuildContext context, {
   required MonthSchedule schedule,
@@ -23,11 +22,6 @@ Future<void> editSlotOn(
 }) async {
   final store = AppScope.of(context);
   final l = L10n.of(context);
-  if (schedule.isApproved) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(l.t('lockedMonth'))));
-    return;
-  }
   final live = store.monthFor(schedule.year, schedule.month) ?? schedule;
   final slots = live.days[dateKey(date)] ?? const <Slot>[];
   if (index >= slots.length) return;
@@ -53,7 +47,8 @@ Future<void> editSlotOn(
     by: config.doctors.isNotEmpty ? config.doctors.first.name : 'Department head',
   );
   if (!context.mounted) return;
-  Navigator.pop(context);
+  // The sheet closed itself when it handed the edit back. Popping here as well
+  // took the screen down with it, so this is the whole of that defect.
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
     content: Text(
         breach == null ? l.t('saved') : '${l.t('editSavedRecorded')}$breach'),

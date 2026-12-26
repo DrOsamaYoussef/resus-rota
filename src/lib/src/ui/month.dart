@@ -17,6 +17,23 @@ import 'widgets.dart';
 
 /// Every word the exported sheet prints, taken from the app's own language.
 ///
+/// A tap on a cell that holds a shift.
+///
+/// The grid knows the doctor and the day; the store edits a slot by its place in
+/// that day, so the two are joined here. A cell the grid drew with no shift in it
+/// never reaches this: the table does not offer it.
+Future<void> _editCell(BuildContext context, MonthSchedule schedule,
+    DepartmentConfig config, String key, String doctorId) async {
+  final slots = schedule.days[key] ?? const <Slot>[];
+  final index = slots.indexWhere((slot) => slot.doctorId == doctorId);
+  if (index < 0) return;
+  await editSlotOn(context,
+      schedule: schedule,
+      config: config,
+      date: parseDateKey(key),
+      index: index);
+}
+
 /// His rule, 23 December 2026: "الطباعه حسب اللغة المختارة من التطبيق" - the print
 /// follows the language chosen in the app. Until then the sheet took eight
 /// labels from the string table and printed the rest as English constants, so
@@ -265,6 +282,10 @@ class _MonthPageState extends State<MonthPage> {
                   config: config,
                   dates: [for (final key in dates) parseDateKey(key)],
                   focusDay: widget.focusDay,
+                  // The month is edited by hand from the grid itself: a tap on
+                  // a cell that holds a shift opens the app's own editor.
+                  onEditCell: (doctorId, key) =>
+                      _editCell(context, schedule, config, key, doctorId),
                 ),
                 // v1.12 (main, 22 Dec 21:38): the card sits ON the grid, not ten
                 // pixels under it. The two read as one object - the month and the
