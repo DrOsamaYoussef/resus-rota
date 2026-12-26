@@ -57,6 +57,9 @@ const Set<String> inventedHospitals = {
   'Alder Hospital',
   'Northwind Hospital',
   'Example Hospital',
+  // The two departments the second-department test builds from scratch.
+  'Alpha Hospital',
+  'Beta Hospital',
   'Example Regional Hospital',
   'A Hospital',
   'Some Other Hospital',
