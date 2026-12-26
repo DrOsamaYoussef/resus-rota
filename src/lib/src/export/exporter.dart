@@ -27,11 +27,10 @@ class ExportLabels {
   final String chiefSign;
   final String directorSign;
 
-  /// The row under the grid that carries how many shifts the month actually
-  /// covers. One label and two numbers, and nothing else: the sheet he signs
-  /// carries no sentences, so what the number means is the legend's job and not
-  /// this row's.
-  final String covered;
+  /// The row under the grid that carries how many doctors are on a shift each
+  /// day. One label and a count per day, and nothing else: the sheet he signs
+  /// carries no sentences.
+  final String onDuty;
 
   /// Rule 60: the name printed above each signature line, in the department's
   /// own words. An empty name prints nothing rather than an empty line.
@@ -72,7 +71,7 @@ class ExportLabels {
     this.to = 'To',
     this.type = 'Type',
     this.chiefSign = 'Chief, A & E Dept',
-    this.covered = 'Covered',
+    this.onDuty = 'On duty',
     this.directorSign = 'Director, Medical Administration',
     this.chiefSignName = '',
     this.directorSignName = '',
@@ -281,6 +280,23 @@ class Exporter {
   /// than by hand.
   static String inkOn(String hex) => greyOf(hex) >= 128 ? '#000000' : '#FFFFFF';
 
+  /// The ink a code's letter prints in, in the same spirit as [codeFills]: the
+  /// paper's own fixed colours, so a sheet prints the same whatever palette the
+  /// app is wearing and a black-and-white copy still reads by the letter. The
+  /// rule is the app's own codeColour, in the same order: no hours, then night,
+  /// then a morning start.
+  static const String inkMorning = '#B45309';
+  static const String inkEvening = '#0E8A8A';
+  static const String inkNight = '#123A5E';
+  static const String inkNoHours = '#5A6774';
+
+  static String codeInk(DepartmentConfig config, ShiftCode shift) {
+    if (shift.noHours) return inkNoHours;
+    if (config.isNightShift(shift.code)) return inkNight;
+    if (shift.startMin < 12 * 60) return inkMorning;
+    return inkEvening;
+  }
+
   static String html(DepartmentConfig config, MonthSchedule schedule,
       {String title = 'Resus-Rota',
       String paperSize = 'A4',
@@ -316,12 +332,17 @@ class Exporter {
     b.writeln('.grid th.wd { font-size: $weekdaySize; font-weight: 400; }');
     b.writeln('.grid th.dt { font-size: $dateSize; font-weight: 400; }');
     b.writeln('.grid td.code { font-size: $codeSize; font-weight: 700; }');
-    for (var i = 0; i < codeFills.length; i++) {
-      b.writeln('.f$i { background: ${codeFills[i]}; '
-          'color: ${inkOn(codeFills[i])}; }');
-    }
-    b.writeln('.sw { display: inline-block; width: 3mm; height: 3mm; '
-        'border: 1px solid #000; vertical-align: middle; margin-right: 1.5mm; }');
+    // A leave range prints as one merged cell and stays white even where a
+    // weekend column runs under it.
+    b.writeln('.grid td.lv { background: #fff; }');
+    // The on-duty row closes each page's grid with the same heavy rule the
+    // table uses between its own blocks.
+    b.writeln('.grid tr.od td { font-size: $codeSize; font-weight: 700; '
+        'border-top: 2px solid #000; }');
+    b.writeln('.grid tr.od td.lbl { font-size: $weekdaySize; '
+        'font-weight: 700; text-align: center; }');
+    // The legend's code letter carries the code's own colour.
+    b.writeln('.blocks .ink { font-weight: 700; font-size: $codeSize; }');
     b.writeln('.grid td.no { font-size: $codeSize; }');
     b.writeln('.grid td.name { font-size: $nameSize; font-weight: 700; '
         'text-align: start; white-space: nowrap; }');
@@ -338,11 +359,6 @@ class Exporter {
     b.writeln('.grid th.wk { border-top: 2px solid #000; }');
     b.writeln('.grid th.tot, .grid td.tot { font-size: $codeSize; '
         'font-weight: 700; border-left: 2px solid #000; }');
-    // The covered row closes the grid: bold and centred across the day columns,
-    // with the same top rule the grid uses between its own blocks.
-    b.writeln('.grid tfoot td { font-size: $codeSize; font-weight: 700; '
-        'border-top: 2px solid #000; }');
-    b.writeln('.grid tfoot td.cover { text-align: center; }');
     b.writeln('tr { page-break-inside: avoid; }');
     b.writeln('.blocks { margin-top: 3mm; font-size: $titleSize; '
         'display: flex; gap: 6mm; align-items: flex-start; }');
@@ -354,6 +370,9 @@ class Exporter {
         'text-align: start; }');
     b.writeln('.contact-cols { display: flex; gap: 4mm; align-items: '
         'flex-start; }');
+    // The contact block takes the room between the legend and the leave table,
+    // so the leave table prints at the far end of the sheet.
+    b.writeln('.blocks .contact-block { flex: 1; }');
     // A signature block that splits across a fold prints a name on one page and
     // its title on the next, which is worse than a second page.
     b.writeln('.sign { margin-top: 6mm; display: flex; justify-content: '
@@ -406,61 +425,68 @@ class Exporter {
         final doctor = config.doctors[i];
         b.write('<tr><td class="no">${i + 1}</td>'
             '<td class="name">${_esc(doctor.name)}</td>');
-        for (final key in dates) {
+        // A leave range prints as one merged cell over the days it covers, so
+        // the row reads as a block instead of a run of empty cells. A weekend
+        // day inside the range is part of the block and keeps no tint.
+        var d = 0;
+        while (d < dates.length) {
+          final key = dates[d];
+          if (_onLeave(doctor, key)) {
+            var span = 1;
+            while (d + span < dates.length &&
+                _onLeave(doctor, dates[d + span])) {
+              span++;
+            }
+            b.write('<td class="code lv" colspan="$span"></td>');
+            d += span;
+            continue;
+          }
+          final date = parseDateKey(key);
+          final wk = config.weekendDays.contains(date.weekday) ? ' wk' : '';
           final code = _codeOn(schedule, key, doctor.id);
-          // The cell is filled by the code it holds, so a reader sees the shift
-          // before reading the letter. An empty cell stays white.
-          final first = code.isEmpty ? '' : code.split(' ').first;
-          final at = config.shiftCodes.indexWhere((c) => c.code == first);
-          final fill = at >= 0 && at < codeFills.length ? ' f$at' : '';
-          b.write('<td class="code$fill">${_esc(code)}</td>');
+          // The letter carries the shift's colour and the cell stays white, so
+          // the sheet prints on a plain printer and photocopies without losing
+          // the code. The weekend tint is the only fill left on the grid.
+          final ink = _inkFor(config, code);
+          final style = ink == null ? '' : ' style="color:$ink"';
+          b.write('<td class="code$wk"$style>${_esc(code)}</td>');
+          d++;
         }
         b.write('<td class="tot">${counts[doctor.id] ?? 0}</td></tr>');
         b.writeln();
       }
-      // The covered row: how many shifts the month fills, against how many it
-      // needs, as the same two numbers the month screen shows. It sits inside
-      // the table so it cannot drift away from the grid it describes, and it
-      // carries no words beyond its own label.
+      // The on-duty row closes every page's grid: how many doctors are on a
+      // shift each day, every code together. It is written after the last
+      // doctor of the page, so a month that runs to a second page carries the
+      // count of that page's own days and not the whole month's.
+      b.write('<tr class="od"><td class="lbl" colspan="2">'
+          '${_esc(labels.onDuty)}</td>');
+      for (final key in dates) {
+        final date = parseDateKey(key);
+        final cls =
+            config.weekendDays.contains(date.weekday) ? ' class="wk"' : '';
+        b.write('<td$cls>${_onDutyCount(config, schedule, key)}</td>');
+      }
+      b.writeln('<td></td></tr>');
       b.writeln('</tbody>');
-      b.writeln('<tfoot><tr class="cover">'
-          '<td class="no"></td>'
-          '<td class="name">${_esc(labels.covered)}</td>'
-          '<td class="cover" colspan="${dates.length}">'
-          '${schedule.report.filled} / ${schedule.report.required}</td>'
-          '<td class="tot"></td></tr></tfoot>');
       b.writeln('</table>');
 
       // The blocks below the grid are part of the official document, so they
       // close the sheet on its last page.
       if (p == pages.length - 1) {
+        // The sheet's blocks, in the order he set: the legend first, then the
+        // contact numbers, then the doctors on leave at the far end.
         b.writeln('<div class="blocks">');
         b.writeln('<div><h3>${labels.legend}</h3>');
-        for (var i = 0; i < config.shiftCodes.length; i++) {
-          final shift = config.shiftCodes[i];
-          // The legend carries the same fill as the grid, so code maps to colour
-          // without reading a letter.
-          final sw = i < codeFills.length
-              ? '<span class="sw f$i"></span>'
-              : '';
-          b.writeln('<div>$sw${_esc(shift.code)}:'
+        for (final shift in config.shiftCodes) {
+          // The code's own letter carries its colour on the same white ground
+          // as the grid, so the legend maps a code to a colour without a swatch.
+          b.writeln('<div><span class="ink" style="color:'
+              '${codeInk(config, shift)}">${_esc(shift.code)}</span>:'
               '${shift.timeRange.replaceAll('-', 'H-')}H'
               '${shift.label.isEmpty ? '' : ' ${_esc(shift.label)}'}</div>');
         }
         b.writeln('</div>');
-        // A block with nothing in it is left off the sheet entirely: a sheet
-        // the chief signs must not carry a heading over an empty table.
-        final leave = _leaveRanges(config, schedule);
-        if (leave.isNotEmpty) {
-          b.writeln('<div><h3>${labels.onLeave}</h3>');
-          b.writeln('<table><tr><th>${labels.doctor}</th><th>${labels.from}</th>'
-              '<th>${labels.to}</th><th>${labels.type}</th></tr>');
-          for (final row in leave) {
-            b.writeln('<tr><td>${_esc(row.$1)}</td><td>${row.$2}</td>'
-                '<td>${row.$3}</td><td>${_esc(row.$4)}</td></tr>');
-          }
-          b.writeln('</table></div>');
-        }
         final contacts = [
           for (final doctor in config.doctors)
             if (doctor.phone.isNotEmpty) doctor,
@@ -475,17 +501,35 @@ class Exporter {
             contacts.take(half).toList(),
             contacts.skip(half).toList(),
           ];
+          // One heading over both columns: the block is one block, and a
+          // heading repeated over each column reads as two.
+          b.writeln('<div class="contact-block"><h3>${labels.contact}</h3>');
           b.writeln('<div class="contact-cols">');
           for (final column in columns) {
             if (column.isEmpty) continue;
-            b.writeln('<div><h3>${labels.contact}</h3><table>');
+            b.writeln('<table>');
             for (final doctor in column) {
               b.writeln('<tr><td>${_esc(doctor.name)}</td>'
                   '<td>${_esc(doctor.phone)}</td></tr>');
             }
-            b.writeln('</table></div>');
+            b.writeln('</table>');
           }
-          b.writeln('</div>');
+          b.writeln('</div></div>');
+        }
+        // A block with nothing in it is left off the sheet entirely: a sheet
+        // the chief signs must not carry a heading over an empty table.
+        final leave = _leaveRanges(config, schedule);
+        if (leave.isNotEmpty) {
+          // His order for the columns: the name, the type, then the range.
+          b.writeln('<div><h3>${labels.onLeave}</h3>');
+          b.writeln('<table><tr><th>${labels.doctor}</th>'
+              '<th>${labels.type}</th><th>${labels.from}</th>'
+              '<th>${labels.to}</th></tr>');
+          for (final row in leave) {
+            b.writeln('<tr><td>${_esc(row.$1)}</td><td>${_esc(row.$4)}</td>'
+                '<td>${row.$2}</td><td>${row.$3}</td></tr>');
+          }
+          b.writeln('</table></div>');
         }
         b.writeln('</div>');
         // Each signature is the department's own: a rule, then the name, then
@@ -530,6 +574,33 @@ class Exporter {
     if (mine.isEmpty) return '';
     if (mine.length == 1) return mine.first;
     return mine.join(' ');
+  }
+
+  /// The colour a printed cell's code is drawn in, or null for an empty cell.
+  static String? _inkFor(DepartmentConfig config, String code) {
+    if (code.isEmpty) return null;
+    final shift = config.shiftByCode(code.split(' ').first);
+    return shift == null ? null : codeInk(config, shift);
+  }
+
+  /// Whether the doctor is on a stated leave range on this date.
+  static bool _onLeave(Doctor doctor, String key) =>
+      doctor.leave.any((range) => range.dates.contains(key));
+
+  /// How many doctors are on a shift on this date, every code together. A code
+  /// that carries no hours is not a shift, so a doctor holding it is not on
+  /// duty: the count is the doctors, not the cells.
+  static int _onDutyCount(
+      DepartmentConfig config, MonthSchedule schedule, String key) {
+    final ids = <String>{};
+    for (final slot in schedule.days[key]!) {
+      final id = slot.doctorId;
+      if (id == null) continue;
+      final shift = config.shiftByCode(slot.code);
+      if (shift != null && shift.noHours) continue;
+      ids.add(id);
+    }
+    return ids.length;
   }
 
   /// Consecutive unavailable days for a doctor, as from/to ranges inside the
