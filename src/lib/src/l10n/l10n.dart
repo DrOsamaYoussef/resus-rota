@@ -395,6 +395,8 @@ const Map<String, String> _en = {
   // 390-wide phone: the full word wraps to two lines there and breaks the bar,
   // so the tab says Dept while the room's own header says Department setup.
   'departmentTab': 'Dept',
+  'newDepartment': 'New department',
+  'newDepartmentHint': 'Set up a second department from the beginning',
   'hospital': 'Hospital',
   'shifts': 'Shift codes',
   'coverage': 'Daily coverage',
@@ -1237,6 +1239,8 @@ const Map<String, String> _ar = {
   'done': 'تم',
   'department': 'القسم',
   'departmentTab': 'القسم',
+  'newDepartment': 'قسم جديد',
+  'newDepartmentHint': 'قسم تاني من الأول، من غير حاجة موروثة',
   'hospital': 'المستشفى',
   'shifts': 'أكواد الشيفتات',
   'coverage': 'التغطية اليومية',
