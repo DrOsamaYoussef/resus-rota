@@ -1565,6 +1565,7 @@ class _Attempt {
   }
 
 
+
   /// Puts the best doctor on one open post by the engine's one criterion: what
   /// the month says (terms), then what the placement costs him in family
   /// switches, then the draw. Every hard rule was already applied when the
@@ -1656,7 +1657,15 @@ class _Attempt {
       });
     for (final post in posts) {
       if (post.slot.doctorId != null) continue;
-      final candidates = _candidates(post.date, post.slot.code);
+      // A doctor whose number is spent is not a candidate: placing him would
+      // take the month past his number while a colleague still owes shifts, and
+      // the surplus below reads `need` to decide where a post can be carried.
+      // The old fill read `need` for the same reason; this one did not, and a
+      // doctor ended the cover at minus one while the post he took was the one
+      // the least-covered pass was about to count.
+      final candidates = _candidates(post.date, post.slot.code)
+          .where((id) => (need[id] ?? 0) > 0)
+          .toList();
       if (candidates.isNotEmpty) {
         _place(post.date, post.key, post.slot, candidates);
       }
@@ -2355,7 +2364,7 @@ class _Attempt {
           for (final taker in config.doctors) {
             if (changed) break;
             if ((need[taker.id] ?? 0) > 0) continue;
-            if (taker.id == null) continue;
+            if (worked[key]!.containsKey(taker.id)) continue;
             if (!_mayTake(taker, date, open.code)) continue;
             final otherKeys = days.keys.toList()..sort();
             for (final otherKey in otherKeys) {
@@ -2373,6 +2382,7 @@ class _Attempt {
               if (given == null) continue;
               Doctor? receiver;
               for (final doctor in owing) {
+                if (worked[otherKey]!.containsKey(doctor.id)) continue;
                 if (_mayTake(doctor, otherDate, given.code)) {
                   receiver = doctor;
                   break;
@@ -2431,6 +2441,10 @@ class _Attempt {
                 }
               }
               if (theirs == null) continue;
+              // `_mayTake` reads the hard rules but not the day's own table: a
+              // doctor who already holds a post that day may not hold a second,
+              // and without this the exchange below would put him on two.
+              if (worked[key]!.containsKey(doctor.id)) continue;
               if (!_mayTake(doctor, date, theirs.code)) continue;
               // One of the doctor's own posts, on a day the holder may work.
               for (final giveKey in days.keys.toList()..sort()) {
@@ -2446,6 +2460,7 @@ class _Attempt {
                   }
                 }
                 if (mine == null) continue;
+                if (worked[giveKey]!.containsKey(holder.id)) continue;
                 if (!_mayTake(holder, giveDate, mine.code)) continue;
                 final code = mine.code;
                 final theirCode = theirs.code;
