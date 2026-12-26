@@ -41,9 +41,29 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L10n.of(context);
 
+    final store = AppScope.of(context);
     final doors = ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
       children: [
+        // Rule 1 and rule 2: the app is a builder for any department, and a
+        // second one is set up from the beginning with nothing inherited. The
+        // switch sits where the departments are listed, so the head sees which
+        // one he is editing before he edits it.
+        if (store.departments.length > 1) ...[
+          for (final d in store.departments)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _SettingsDoor(
+                icon: d.id == store.activeId
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                title: d.name.isEmpty ? l.t('department') : d.name,
+                subtitle: d.hospital.isEmpty ? null : d.hospital,
+                onTap: () => store.setActiveDepartment(d.id),
+              ),
+            ),
+          const SizedBox(height: 4),
+        ],
         _SettingsDoor(
           icon: Icons.tune,
           title: l.t('department'),
@@ -83,6 +103,22 @@ class SettingsPage extends StatelessWidget {
           onTap: () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => const AccountsDemoPage(),
           )),
+        ),
+        const SizedBox(height: 12),
+        // A second department, from the beginning: a fresh id, nothing copied
+        // from the one on screen, and the guided path opens on it.
+        _SettingsDoor(
+          icon: Icons.add_circle_outline,
+          title: l.t('newDepartment'),
+          subtitle: l.t('newDepartmentHint'),
+          onTap: () async {
+            final starter = starterDepartmentConfig();
+            await store.saveDepartment(starter);
+            await store.setActiveDepartment(starter.id);
+            if (!context.mounted) return;
+            Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => GuidedSetupPage(month: month)));
+          },
         ),
       ],
     );

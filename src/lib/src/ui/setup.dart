@@ -3013,3 +3013,8 @@ class _GuidedSetupPageState extends State<GuidedSetupPage> {
   }
 }
 
+/// A department set up from the beginning: a fresh id, no name and no hospital
+/// until the head gives them, the starter codes marked as starter values, and
+/// no doctors. Rule 2: a new department inherits nothing, so the settings page
+/// opens this one through the guided path rather than copying the one on screen.
+DepartmentConfig starterDepartmentConfig() => _SetupPageState._starterConfig();
