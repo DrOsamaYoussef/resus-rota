@@ -399,6 +399,25 @@ class _MonthPageState extends State<MonthPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
+                // Line 29, his words of 21 December 2026: «فين زرار الاستيراد».
+                // The import was in the chevron's menu, which is where a button
+                // goes when nobody wants to see it. It is a door of its own now.
+                if (widget.onImport != null) ...[
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                        border: Border.all(color: paletteOf(context).border),
+                        borderRadius: BorderRadius.circular(8)),
+                    child: IconButton(
+                      key: const Key('month-import'),
+                      tooltip: l.t('importRoster'),
+                      icon: const Icon(Icons.file_upload_outlined),
+                      onPressed: () => widget.onImport?.call(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 Container(
                   width: 56,
                   height: 56,
