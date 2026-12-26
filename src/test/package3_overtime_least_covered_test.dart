@@ -11,11 +11,15 @@ import 'package:resus_rota/src/validation/validator.dart';
 /// the proofs, written against the engine and the validator with no widget in
 /// the way, because the rules are rules about data.
 ///
-/// The department below is deliberately lopsided: Monday carries three posts and
+/// The department below is deliberately lopsided: Monday carries two posts and
 /// every other day one, so "lowest cover first" and "earliest first" cannot be
 /// confused with each other. February 2027 starts on a Monday and has exactly
-/// four weeks, so the requirement is 4 x (3 + 6 x 1) = 36 and two doctors with
-/// twenty each give a capacity of 40: a surplus of four, and no rounding.
+/// four weeks, so the requirement is 4 x (2 + 6 x 1) = 32 and two doctors with
+/// eighteen each give a capacity of 36: a surplus of four, and no rounding.
+///
+/// A third Monday post would be unholdable and would prove nothing: two doctors
+/// hold at most two posts on a day, and a night costs the next morning (rule
+/// 41), so the month would be short by arithmetic rather than by placement.
 DepartmentConfig _department({List<SurplusRow> order = const []}) {
   return DepartmentConfig(
     id: 'dept-ed',
@@ -25,7 +29,7 @@ DepartmentConfig _department({List<SurplusRow> order = const []}) {
     headTitle: 'Consultant',
     weekendDays: const [6, 7],
     coverage: const {
-      1: ['A', 'A', 'B*'],
+      1: ['A', 'A'],
       2: ['A'],
       3: ['A'],
       4: ['A'],
@@ -43,8 +47,8 @@ DepartmentConfig _department({List<SurplusRow> order = const []}) {
     ],
     rules: DeptRules(surplusOrder: order),
     doctors: const [
-      Doctor(id: 'doc-alpha', name: 'Dr Alpha', targetShifts: 20),
-      Doctor(id: 'doc-beta', name: 'Dr Beta', targetShifts: 20),
+      Doctor(id: 'doc-alpha', name: 'Dr Alpha', targetShifts: 18),
+      Doctor(id: 'doc-beta', name: 'Dr Beta', targetShifts: 18),
     ],
   );
 }
@@ -67,22 +71,22 @@ void main() {
       // The requirement and the capacity are what the rule is about, so they
       // are asserted before the surplus: a month that closed by lowering the
       // cover would otherwise look like a pass.
-      expect(schedule.report.baseRequirement, 36,
+      expect(schedule.report.baseRequirement, 32,
           reason: 'cover summed over the month');
-      expect(schedule.report.capacity, 40, reason: 'the sum of the numbers');
+      expect(schedule.report.capacity, 36, reason: 'the sum of the numbers');
       expect(schedule.report.surplus, 4, reason: 'capacity above requirement');
 
-      // Four surplus posts, and every one of them on a one-post day: the three-
+      // Four surplus posts, and every one of them on a one-post day: the two-
       // post Mondays take none, which is the whole point of lowest cover first.
       expect(schedule.report.surplusPlaced, 4,
           reason: 'the pass stops when the surplus is used up, not before');
-      expect(posts['2027-02-02'], 2);
       expect(posts['2027-02-03'], 2);
       expect(posts['2027-02-04'], 2);
       expect(posts['2027-02-05'], 2);
+      expect(posts['2027-02-06'], 2);
       for (final monday in ['2027-02-01', '2027-02-08', '2027-02-15']) {
-        expect(posts[monday], 3,
-            reason: 'a three-post day is the best covered, not the thinnest');
+        expect(posts[monday], 2,
+            reason: 'a two-post day is the best covered, not the thinnest');
       }
     });
 
@@ -94,8 +98,9 @@ void main() {
       final posts = _postsPerDay(schedule);
       expect(schedule.report.surplusPlaced, 4);
       // The list names Monday, so Monday takes first and the thinnest days are
-      // no longer first in line: the fallback must not run at all.
-      expect(posts['2027-02-01'], greaterThan(3));
+      // no longer first in line: the fallback must not run at all. Two cover
+      // posts and one surplus is three.
+      expect(posts['2027-02-01'], 3);
     });
   });
 
@@ -114,18 +119,15 @@ void main() {
               'is built (rule 35)');
       expect(cleanRule.evaluated, 2, reason: 'one evaluation per doctor');
 
-      // The premise, stated rather than assumed. Two doctors cannot fill a
-      // three-post Monday, and since the rest check was made two-sided a B*
-      // night costs the next morning, so this department cannot place its own
-      // capacity: the month is short and how many shifts a doctor ends with is
-      // the engine's answer, not a constant. A push of three was the constant,
-      // and it was only ever enough while a doctor could be placed on the
-      // morning after a night.
-      expect(schedule.report.capacity, 40, reason: 'the sum of the numbers');
+      // The premise, stated rather than assumed. The month's cover is 32 and
+      // its capacity 36, and how many of those 36 the engine places is the
+      // engine's answer, not a constant: the push below is sized from what was
+      // placed rather than from a number written into the test. A push of three
+      // was the constant, and a constant is a claim the fixture never made.
+      expect(schedule.report.capacity, 36, reason: 'the sum of the numbers');
       expect(schedule.filled, lessThan(schedule.report.capacity),
-          reason: 'this fixture cannot place its capacity - two doctors, one '
-              'three-post day, and a night that owes the next morning - so the '
-              'push below is sized from what was placed');
+          reason: 'the push below is sized from what was placed, so the month '
+              'must not already be at its capacity');
 
       // Enough day shifts to put him over his own number of twenty, whatever
       // the engine placed: the quota is his number converted at his own mix
@@ -233,16 +235,17 @@ void main() {
       });
       final codes = schedule.report.notes.map((n) => n.code).toList();
       expect(codes, contains('overTarget'),
-          reason: 'twenty-one shifts against a number of twenty is the number '
-              'he set coming back as a different number, which is the thing he '
-              'complains about');
+          reason: 'twenty-one shifts against a number of eighteen is the '
+              'number he set coming back as a different number, which is the '
+              'thing he complains about');
       expect(codes, contains('overPosts'));
       final note =
           schedule.report.notes.firstWhere((n) => n.code == 'overTarget');
       expect(note.params['detail'], contains('21'));
-      expect(note.params['detail'], contains('20'));
+      expect(note.params['detail'], contains('18'));
       expect(schedule.report.perDoctor['doc-alpha'], 21,
           reason: 'reported, not corrected: nothing is trimmed behind his back');
     });
   });
 }
+

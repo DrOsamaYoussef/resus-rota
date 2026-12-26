@@ -1519,6 +1519,13 @@ class _Attempt {
     _placePins();
     _fillCover();
     switchTrace['afterCover'] = _switchCount();
+    // Rule 33 makes a whole cover the precondition for a surplus post, and the
+    // department's ranked list is read against that precondition. A cover post
+    // the fill could not close on the spot is closed first - the move pass below
+    // is the same one the month runs at the end - so the list is not refused
+    // because a hole the engine can still close was open when the list was read.
+    _closeCoverByMoving();
+    switchTrace['afterCoverMove'] = _switchCount();
     _addSurplus(_surplusToPlace);
     switchTrace['afterSurplus'] = _switchCount();
     _fillSurplus();
@@ -1888,7 +1895,17 @@ class _Attempt {
           blocked != 'rule41:backwardShift') {
         continue;
       }
-      for (final offset in [1, -1]) {
+      // Rule 45 puts the cover above everything else, and a run that blocks a
+      // doctor is not one day long: a doctor refused because placing him would
+      // make six days in a row gives up any post inside that run, not only the
+      // one next door. The reach is the cap itself - a run longer than the cap
+      // is not a run the rule is about - and the near days are tried first so
+      // the smallest move wins.
+      final offsets = <int>[
+        for (var step = 1; step <= config.rules.maxConsecutiveShifts; step++)
+          ...[step, -step],
+      ];
+      for (final offset in offsets) {
         final j = index + offset;
         if (j < 0 || j >= dates.length) continue;
         final otherKey = dateKey(dates[j]);
