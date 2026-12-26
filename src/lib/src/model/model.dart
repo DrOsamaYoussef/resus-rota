@@ -1456,6 +1456,22 @@ class MonthTerms {
         importHospital: importHospital,
       );
 
+  /// The same record with the doctor's number taken back out, so the month
+  /// falls back to the department's own row. The pair of [withNumber]: a head
+  /// who clears the field means "as it was", not "zero shifts".
+  MonthTerms withoutNumber(String doctorId) => MonthTerms(
+        numbers: {...numbers}..remove(doctorId),
+        settings: settings,
+        settingsVersion: settingsVersion,
+        takenAt: takenAt,
+        absences: absences,
+        startDates: startDates,
+        joins: joins,
+        offDays: offDays,
+        importMapping: importMapping,
+        importHospital: importHospital,
+      );
+
   /// The absence record for a doctor, or null when the month has none.
   MonthAbsence? absenceFor(String doctorId) {
     for (final a in absences) {

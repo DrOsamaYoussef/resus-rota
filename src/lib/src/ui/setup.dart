@@ -157,19 +157,44 @@ class _SetupPageState extends State<SetupPage> {
           children: [
             Material(
               color: Theme.of(context).colorScheme.surface,
-              child: Row(
-                children: [
-                  Expanded(child: strip),
-                  // The import door travels with the department's room: the
-                  // shell owns the app bar here, so the strip carries it.
-                  IconButton(
-                    key: const Key('import-roster-setup'),
-                    tooltip: l.t('importRoster'),
-                    icon: const Icon(Icons.upload_file, size: 20),
-                    onPressed: _import,
-                  ),
-                ],
-              ),
+              child: LayoutBuilder(builder: (context, constraints) {
+                // The import door travels with the department's room: the shell
+                // owns the app bar here, so the strip carries it.
+                //
+                // A narrow phone has no room for a tooltip and no hover to raise
+                // one, so an icon with no word is a door nobody opens: under 500
+                // the door prints its own label on a row beneath the strip. His
+                // word, 26 December 2026: a label under a twenty-pixel icon is
+                // not a fix; a text row of its own is.
+                if (constraints.maxWidth >= 500) {
+                  return Row(
+                    children: [
+                      Expanded(child: strip),
+                      IconButton(
+                        key: const Key('import-roster-setup'),
+                        tooltip: l.t('importRoster'),
+                        icon: const Icon(Icons.upload_file, size: 20),
+                        onPressed: _import,
+                      ),
+                    ],
+                  );
+                }
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    strip,
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        key: const Key('import-roster-setup'),
+                        onPressed: _import,
+                        icon: const Icon(Icons.upload_file, size: 18),
+                        label: Text(l.t('importRoster')),
+                      ),
+                    ),
+                  ],
+                );
+              }),
             ),
             Expanded(child: views),
           ],

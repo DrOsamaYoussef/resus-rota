@@ -1235,16 +1235,15 @@ class AppStore extends ChangeNotifier implements RosterStore {
   }) async {
     final department = activeDepartment;
     if (department == null) return 'no department';
-    if (schedule.isApproved) return 'approved months are locked';
 
-    // A day already worked does not move, for anyone, including the head: the
-    // sheet may be printed and the doctors may have worked it (rules 27, 57).
+    // Rules 27 and 57 freeze the engine on a day that has been worked; they do
+    // not freeze the head's hand. His decision of 21 December 2026: «الرئيس
+    // يعدّل بإيده وياخذ تحذير». So a past day is not refused - it is named,
+    // with its rule and its date, and the edit stands.
     final today = DateTime.now();
     final day = parseDateKey(date);
-    if (day.isBefore(DateTime(today.year, today.month, today.day))) {
-      return 'past day: $date has been worked and may already be printed, so it '
-          'does not move';
-    }
+    final pastDay =
+        day.isBefore(DateTime(today.year, today.month, today.day));
 
     final slots = schedule.days[date];
     if (slots == null || slotIndex >= slots.length) return 'no such cell';
@@ -1285,6 +1284,13 @@ class AppStore extends ChangeNotifier implements RosterStore {
         (failures.isEmpty
             ? null
             : 'rule ${failures.first.rule}: ${failures.first.breaches.first.detail}');
+
+    // A day that has been worked is named even when the check finds nothing:
+    // the head hears which rule his tap stepped over, and the edit is kept.
+    if (pastDay) {
+      breach = (breach == null ? '' : '$breach; ') +
+          'rule 27: $date has been worked and may already be printed';
+    }
 
     // Two shifts on one day for the same doctor is never silent: the gap is
     // measured here, because one tap can create it.
@@ -1337,8 +1343,55 @@ class AppStore extends ChangeNotifier implements RosterStore {
       terms: schedule.terms,
       audit: [...schedule.audit, entry],
     );
-    await saveMonth(department.id, updated);
+    // An approved month takes the edit and stays approved. saveMonth cannot
+    // carry it: it refuses an approved month and writes the state back to saved,
+    // which would un-approve a month the department already signed. So the edit
+    // is written here with the state the month already had.
+    final key = monthKeyFor(department.id, schedule.year, schedule.month);
+    _months[key] = updated;
+    notifyListeners();
+    await _persist();
     return breach;
+  }
+
+  /// The number the head sets for a doctor in this month, or clears with null.
+  ///
+  /// Rule 18: a month's numbers belong to that month, and `generateMonth`
+  /// already hands `terms.numbers` to the build, so writing the number here is
+  /// all a part-time contract needs - a doctor who works three days a week is
+  /// given the shifts of three days, not a full month's quota. Nothing else in
+  /// the month moves: the days placed stay placed, and the row is rebuilt
+  /// against the new number on the next build.
+  Future<void> setMonthNumber({
+    required MonthSchedule schedule,
+    required String doctorId,
+    required int? number,
+  }) async {
+    final department = activeDepartment;
+    if (department == null) return;
+    final terms = number == null
+        ? schedule.terms.withoutNumber(doctorId)
+        : schedule.terms.withNumber(doctorId, number);
+    final updated = MonthSchedule(
+      year: schedule.year,
+      month: schedule.month,
+      days: schedule.days,
+      report: schedule.report,
+      state: schedule.state,
+      approvedBy: schedule.approvedBy,
+      approvedAt: schedule.approvedAt,
+      revision: schedule.revision + 1,
+      exportCount: schedule.exportCount,
+      exportSuperseded: schedule.exportSuperseded,
+      updatedAt: DateTime.now().toIso8601String(),
+      seed: schedule.seed,
+      terms: terms,
+      audit: schedule.audit,
+    );
+    final key = monthKeyFor(department.id, schedule.year, schedule.month);
+    _months[key] = updated;
+    notifyListeners();
+    await _persist();
   }
 
   /// Records that a file was written from this month.

@@ -921,6 +921,12 @@ class _IconLine extends StatelessWidget {
 
 /// The next seven days: the weekday letter, the day number, the cover and a bar
 /// whose length is that ratio. The whole card is absent when there is no month.
+///
+/// A day the approved rota does not reach prints a dash, not `0/0`. Zero is a
+/// fact about a day that asks for nothing; a day outside the approved month is
+/// not a fact at all, and `0/0` would tell the reader the day is empty. His
+/// word, 26 December 2026: a day with no rota is unknown, not short - and
+/// unknown wears the quiet ink, never the amber that means short.
 class _SevenDaysCard extends StatelessWidget {
   final DepartmentConfig? config;
   final MonthSchedule schedule;
@@ -944,6 +950,9 @@ class _SevenDaysCard extends StatelessWidget {
     for (var i = 0; i < 7; i++) {
       final day = today.add(Duration(days: i));
       final cov = core.forDate(day);
+      // A day the approved month does not cover has nothing to count, and says
+      // so instead of counting nothing.
+      final known = cov != null;
       final covered = cov?.filled ?? 0;
       final needed = cov?.required.length ?? 0;
       final short = needed > 0 && covered < needed;
@@ -989,7 +998,11 @@ class _SevenDaysCard extends StatelessWidget {
                       ?.copyWith(color: numberColour, fontWeight: FontWeight.w600),
                 ),
                 Text(
-                  '${l.digits('$covered')}/${l.digits('$needed')}',
+                  // No rota, no ratio: one dash in the quiet ink, so the strip
+                  // never reads an unknown day as an empty one.
+                  known
+                      ? '${l.digits('$covered')}/${l.digits('$needed')}'
+                      : '\u2014',
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall

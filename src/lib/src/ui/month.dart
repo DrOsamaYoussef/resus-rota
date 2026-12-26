@@ -17,6 +17,72 @@ import 'widgets.dart';
 
 /// Every word the exported sheet prints, taken from the app's own language.
 ///
+/// The number the head sets for a doctor in this month, or clears.
+///
+/// Rule 18: a month's numbers belong to that month, and the build is handed
+/// `terms.numbers` before it places anything - so the number set here is what
+/// the next build works to, and an empty field puts the row back to the
+/// department's own number.
+Future<void> _setMonthNumber(BuildContext context, AppStore store,
+    MonthSchedule schedule, DepartmentConfig? config, String doctorId) async {
+  final l = L10n.of(context);
+  // A month opened before the department is set has no row to number: the same
+  // null the table already carries, and nothing to open. The screen hands its
+  // own `config` straight through, and that one is nullable - the guard lives
+  // here so the two call sites stay as they are.
+  final cfg = config;
+  if (cfg == null) return;
+  final doctor = cfg.doctorById(doctorId);
+  if (doctor == null) return;
+  final current = schedule.terms.numberFor(doctorId);
+  final field = TextEditingController(text: current?.toString() ?? '');
+  final asked = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(displayName(doctor.name)),
+      content: TextField(
+        controller: field,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(labelText: l.t('exportShifts')),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l.t('cancel'))),
+        FilledButton(
+            onPressed: () => Navigator.pop(context, field.text.trim()),
+            child: Text(l.t('save'))),
+      ],
+    ),
+  );
+  if (asked == null) return;
+  final number = int.tryParse(asked);
+  await store.setMonthNumber(
+      schedule: schedule,
+      doctorId: doctorId,
+      number: number == null || number <= 0 ? null : number);
+}
+
+/// A tap on a cell that holds a shift.
+///
+/// The grid knows the doctor and the day; the store edits a slot by its place in
+/// that day, so the two are joined here. A cell the grid drew with no shift in it
+/// never reaches this: the table does not offer it.
+Future<void> _editCell(BuildContext context, MonthSchedule schedule,
+    DepartmentConfig? config, String key, String doctorId) async {
+  // Same guard as the number: no department, no editor to open against.
+  if (config == null) return;
+  final slots = schedule.days[key] ?? const <Slot>[];
+  final index = slots.indexWhere((slot) => slot.doctorId == doctorId);
+  if (index < 0) return;
+  await editSlotOn(context,
+      schedule: schedule,
+      config: config,
+      date: parseDateKey(key),
+      index: index);
+}
+
 /// His rule, 23 December 2026: "الطباعه حسب اللغة المختارة من التطبيق" - the print
 /// follows the language chosen in the app. Until then the sheet took eight
 /// labels from the string table and printed the rest as English constants, so
@@ -265,6 +331,14 @@ class _MonthPageState extends State<MonthPage> {
                   config: config,
                   dates: [for (final key in dates) parseDateKey(key)],
                   focusDay: widget.focusDay,
+                  // The month is edited by hand from the grid itself: a tap on
+                  // a cell that holds a shift opens the app's own editor.
+                  onEditCell: (doctorId, key) =>
+                      _editCell(context, schedule, config, key, doctorId),
+                  // A part-time contract is the days he works in this month,
+                  // set here and pro-rated by the build.
+                  onEditNumber: (doctorId) => _setMonthNumber(
+                      context, store, schedule, config, doctorId),
                 ),
                 // v1.12 (main, 22 Dec 21:38): the card sits ON the grid, not ten
                 // pixels under it. The two read as one object - the month and the
