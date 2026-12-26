@@ -40,7 +40,7 @@ DepartmentConfig _department() => const DepartmentConfig(
     );
 
 /// One doctor, one code every day: A on the even days, S on the odd ones. So
-/// sixteen shifts and fifteen no-hours days, and the two counts cannot agree by
+/// fifteen shifts and sixteen no-hours days, and the two counts cannot agree by
 /// accident.
 MonthSchedule _month() {
   final days = <String, List<Slot>>{};
@@ -75,16 +75,16 @@ String _row(String sheet, String cls) {
 void main() {
   test('the Shifts column counts every code, the no-hours one included', () {
     expect(_sheet(), contains('<td class="tot">31</td>'),
-        reason: 'the doctor holds 31 codes - 16 A and 15 S - and the Shifts '
+        reason: 'the doctor holds 31 codes - 15 A and 16 S - and the Shifts '
             'column is his own count, so it says 31');
   });
 
   test('the on-duty row leaves the no-hours code out', () {
     final od = _row(_sheet(), 'od');
-    expect(RegExp(r'>1</td>').allMatches(od).length, 16,
-        reason: 'the sixteen even days carry A, so one doctor is on duty');
-    expect(RegExp(r'>0</td>').allMatches(od).length, 15,
-        reason: 'the fifteen odd days carry S, which has no hours, so nobody '
+    expect(RegExp(r'>1</td>').allMatches(od).length, 15,
+        reason: 'the fifteen even days carry A, so one doctor is on duty');
+    expect(RegExp(r'>0</td>').allMatches(od).length, 16,
+        reason: 'the sixteen odd days carry S, which has no hours, so nobody '
             'is counted on them');
   });
 
