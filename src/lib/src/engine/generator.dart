@@ -1644,21 +1644,12 @@ class _Attempt {
       if (post.slot.doctorId == null) {
         _fillByChain(post.date, post.slot, 0, <String>{});
       }
-      // Rule 45 puts the cover above the doctors' numbers. A cover post still
-      // open after every doctor who owes a shift has been offered it is filled
-      // by a doctor already at his number, who goes one above it - because a
-      // month with an empty cover post is worse than a month with a doctor one
-      // over his number, and the report says which doctor and by how much.
-      if (post.slot.doctorId == null) {
-        final spare = <String>[];
-        for (final doctor in config.doctors) {
-          if ((need[doctor.id] ?? 0) > 0) continue;
-          if (worked[post.key]?.containsKey(doctor.id) ?? false) continue;
-          if (!_mayTake(doctor, post.date, post.slot.code)) continue;
-          spare.add(doctor.id);
-        }
-        if (spare.isNotEmpty) _place(post.date, post.key, post.slot, spare);
-      }
+      // Rule 45 puts the cover first among the things the month fills, and rule
+      // 35 says what happens when the numbers cannot reach it: a shift above a
+      // doctor's number is overtime, and overtime is his to approve, never the
+      // engine's to place (rule 67 item 6). So a cover post that survives every
+      // doctor who still owes a shift stays open and is reported with its
+      // reason - the month is short by its numbers, not quietly over them.
     }
   }
 
