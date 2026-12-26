@@ -550,24 +550,35 @@ class _MonthTableState extends State<MonthTable> {
         ),
       );
     }
+    // A leave day is drawn where the doctor's row meets the day, so it reads
+    // without a legend. It is a quiet tint of the ink with one small mark in the
+    // cell, never the warning colour: a leave is a fact, not a fault. The mark
+    // is there because shading alone fails on a phone in daylight. A day that
+    // carries both a leave and a code keeps the code on top of the tint, so the
+    // assignment is not hidden - rule 25 names it on the check.
+    final onLeave = doctor.unavailableDates.contains(dateKey(date));
     return Container(
       width: cell,
       height: _rowH,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: weekend ? p.surfaceAlt : null,
+        color: onLeave
+            ? p.muted.withValues(alpha: 0.12)
+            : (weekend ? p.surfaceAlt : null),
         border: Border(
             bottom: BorderSide(color: p.border.withValues(alpha: 0.6)),
             left: BorderSide(color: p.border.withValues(alpha: 0.6))),
       ),
-      child: code == null
-          ? const SizedBox.shrink()
-          : Text(code,
+      child: code != null
+          ? Text(code,
               maxLines: 1,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: codeColour(context, shift, widget.config))),
+                  color: codeColour(context, shift, widget.config)))
+          : onLeave
+              ? Icon(Icons.beach_access, size: 12, color: p.muted)
+              : const SizedBox.shrink(),
     );
   }
 
@@ -873,4 +884,5 @@ class WeekSummaryCard extends StatelessWidget {
     );
   }
 }
+
 
