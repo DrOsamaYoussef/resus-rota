@@ -54,17 +54,57 @@ DepartmentConfig _department({List<SurplusRow> order = const []}) =>
         ShiftCode(code: 'B*', startMin: 19 * 60, endMin: 3 * 60, night: true, distributable: true),
       ],
       rules: DeptRules(surplusOrder: order),
-      // AMENDED 26 December 2026: the fixture had two doctors on a Monday of
-      // three posts (A, A, B*), which no two doctors can cover - the cover on
-      // that day can never be whole, and rule 33 makes a whole cover the
-      // precondition for a surplus post, so the listed row was refused by the
-      // fixture and not by the rule. Three doctors on 14, 13 and 13 keep the
-      // month's capacity at 40 against a requirement of 36, so the surplus is
-      // still four and every assertion below keeps its number.
       doctors: const [
-        Doctor(id: 'doc-alpha', name: 'Dr Alpha', targetShifts: 14),
-        Doctor(id: 'doc-beta', name: 'Dr Beta', targetShifts: 13),
-        Doctor(id: 'doc-gamma', name: 'Dr Gamma', targetShifts: 13),
+        Doctor(id: 'doc-alpha', name: 'Dr Alpha', targetShifts: 20),
+        Doctor(id: 'doc-beta', name: 'Dr Beta', targetShifts: 20),
+      ],
+    );
+
+/// The same month with room on Monday: two posts on Monday, one elsewhere, and
+/// three doctors on twelve each.
+///
+/// Why the fixture is shaped this way, in the test's own words: **the model is
+/// one code per doctor per day; this fixture must not ask for two.** A
+/// three-post Monday with two doctors asks exactly that - one doctor holding an
+/// A and a B* on the same day - which the structure does not allow and no rule
+/// in v1.20 requires (rule 33 item 4 says there is no per-day maximum on the
+/// surplus, and rule 41 measures rest between consecutive days, not within one).
+/// Two posts and three doctors leaves a doctor free on Monday, which is what a
+/// post above the cover needs.
+DepartmentConfig _departmentRoomOnMonday({List<SurplusRow> order = const []}) =>
+    DepartmentConfig(
+      id: 'dept-example',
+      name: 'Emergency Department',
+      hospital: 'Example Hospital',
+      headName: 'Dr Head',
+      weekendDays: const [6, 7],
+      coverage: const {
+        1: ['A', 'A'],
+        2: ['A'],
+        3: ['A'],
+        4: ['A'],
+        5: ['A'],
+        6: ['A'],
+        7: ['A'],
+      },
+      shiftCodes: const [
+        ShiftCode(
+            code: 'A',
+            startMin: 7 * 60,
+            endMin: 15 * 60,
+            distributable: true),
+        ShiftCode(
+            code: 'B*',
+            startMin: 19 * 60,
+            endMin: 3 * 60,
+            night: true,
+            distributable: true),
+      ],
+      rules: DeptRules(surplusOrder: order),
+      doctors: const [
+        Doctor(id: 'doc-alpha', name: 'Dr Alpha', targetShifts: 12),
+        Doctor(id: 'doc-beta', name: 'Dr Beta', targetShifts: 12),
+        Doctor(id: 'doc-gamma', name: 'Dr Gamma', targetShifts: 12),
       ],
     );
 
@@ -79,7 +119,8 @@ void main() {
   group('rule 33 - the surplus goes to the rows the panel listed, in order', () {
     test('Monday listed first puts the surplus on Monday', () {
       final schedule = RosterEngine(
-              _department(order: const [SurplusRow(code: 'A', weekday: 1)]),
+              _departmentRoomOnMonday(
+                  order: const [SurplusRow(code: 'A', weekday: 1)]),
               seed: 202702)
           .generate(2027, 2);
       final posts = _posts(schedule);
@@ -89,8 +130,9 @@ void main() {
       // Monday is the best-covered day by the fallback's arithmetic and the
       // first row by the list, so both point the same way here; the second test
       // is the one that separates them.
-      expect(posts['2027-02-01'], greaterThan(3),
-          reason: 'the listed row takes the surplus first');
+      expect(posts['2027-02-01'], greaterThan(2),
+          reason: 'the listed row takes the surplus first: two posts of cover '
+              'and one above it');
     });
 
     test('Tuesday listed first takes the surplus first, and item 5 caps what '
@@ -335,3 +377,4 @@ void main() {
             'nothing, which is the shape we rejected.');
   });
 }
+

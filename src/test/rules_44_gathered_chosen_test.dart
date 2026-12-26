@@ -104,10 +104,10 @@ void main() {
     }
     final counted = schedule.report.analysis.values
         .fold<int>(0, (sum, a) => sum + a.familySwitches);
-    // The last tally, not the one taken before the spread pass: the report is
-    // the month's own count and the trace must carry it, and `afterSpread` is
-    // the last point at which a pass could have changed it.
-    expect(schedule.report.familySwitchTrace['afterSpread'], counted,
+    // The last tally, not one taken between passes: the report is the month's
+    // own count and the trace must carry it, and `afterFinal` is the last point
+    // at which a pass could have changed it.
+    expect(schedule.report.familySwitchTrace['afterFinal'], counted,
         reason: 'the reported count and the passes\' own tally must be the same '
             'number');
   });

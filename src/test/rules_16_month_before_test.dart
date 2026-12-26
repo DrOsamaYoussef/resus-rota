@@ -29,12 +29,7 @@ DepartmentConfig _department() => const DepartmentConfig(
       headName: 'Dr Head',
       weekendDays: [6, 7],
       coverage: {
-        // AMENDED 26 December 2026: Monday carries a third post. With two posts
-        // a day for two doctors the engine gives doc-one the night on 1 February
-        // whether or not January is read, so the two months coincided and the
-        // second assertion could not see the edge. With a third post on the
-        // first, the edge decides which post he takes, and the two months differ.
-        1: ['A', 'A', 'B*'],
+        1: ['A', 'B*'],
         2: ['A', 'B*'],
         3: ['A', 'B*'],
         4: ['A', 'B*'],
@@ -58,22 +53,32 @@ DepartmentConfig _department() => const DepartmentConfig(
     );
 
 /// January 2027, ending with the late shift on the 31st for Dr One.
-// AMENDED 26 December 2026: the last day now carries both of the department's
-// posts, and the two doctors end it on different shifts - doc-one on the night,
-// doc-two on the day. With only doc-one on the 31st, the month the engine builds
-// for February came out identical with and without January (the probe printed
-// same=true, sameAll=true), so the second assertion below had nothing to see and
-// the fixture, not the rule, was the reason. With both posts worked the edge
-// decides who can take which post on 1 February, and the two months differ.
 MonthSchedule _previous() => MonthSchedule(
       year: 2027,
       month: 1,
       days: {
         '2027-01-30': [Slot(code: 'A', doctorId: 'doc-two')],
-        '2027-01-31': [
-          Slot(code: 'A', doctorId: 'doc-two'),
-          Slot(code: 'B*', doctorId: 'doc-one'),
-        ],
+        '2027-01-31': [Slot(code: 'B*', doctorId: 'doc-one')],
+      },
+      report: const GenerationReport(required: 2, filled: 2),
+    );
+
+/// January for the second test: doc-one ends on a MORNING and doc-two on a
+/// night, so the two doctors' opening-family preferences point different ways.
+///
+/// Why the fixture is shaped this way, in the test's own words: with both
+/// doctors ending January on the same family - the shape this file used to
+/// have - the split resolves the same way it does with no January at all, and
+/// doc-one's February comes out identical either way. The assertion below would
+/// then be measuring the draw, not the month before. Measured, 26 Dec 2026: with
+/// both ending on a night, `withEdge` and `without` are the same grid; with the
+/// two ending differently, they differ - which is what the assertion is about.
+MonthSchedule _previousDifferentEnds() => MonthSchedule(
+      year: 2027,
+      month: 1,
+      days: {
+        '2027-01-30': [Slot(code: 'B*', doctorId: 'doc-two')],
+        '2027-01-31': [Slot(code: 'A', doctorId: 'doc-one')],
       },
       report: const GenerationReport(required: 2, filled: 2),
     );
@@ -105,7 +110,7 @@ void main() {
   test('the previous month changes the month, so it is read rather than typed',
       () {
     final withEdge = RosterEngine(_department(),
-            seed: 202702, previousMonth: _previous())
+            seed: 202702, previousMonth: _previousDifferentEnds())
         .generate(2027, 2);
     final without = RosterEngine(_department(), seed: 202702)
         .generate(2027, 2);
@@ -194,3 +199,4 @@ void main() {
         'docOneOnFirst=$onFirst');
   });
 }
+

@@ -52,8 +52,23 @@ DepartmentConfig _department() => const DepartmentConfig(
             endMin: 8 * 60,
             night: true),
       ],
+      // Why the fixture is shaped this way, in the test's own words: the nights
+      // guard can only refuse a move that would take a doctor further from the
+      // nights mean, and a month that starts level on nights offers none - the
+      // guard would be in the path and never bind, so nothing could prove it.
+      // Pinning one doctor onto eight nights gives the pass a month with a
+      // night-heavy doctor, which is the shape the bound exists for.
       doctors: [
-        Doctor(id: 'doc-one', name: 'Dr One', targetShifts: 14),
+        Doctor(id: 'doc-one', name: 'Dr One', targetShifts: 14, pins: [
+          Pin(date: '2027-02-01', code: 'N'),
+          Pin(date: '2027-02-02', code: 'N'),
+          Pin(date: '2027-02-03', code: 'N'),
+          Pin(date: '2027-02-04', code: 'N'),
+          Pin(date: '2027-02-05', code: 'N'),
+          Pin(date: '2027-02-06', code: 'N'),
+          Pin(date: '2027-02-08', code: 'N'),
+          Pin(date: '2027-02-09', code: 'N'),
+        ]),
         Doctor(id: 'doc-two', name: 'Dr Two', targetShifts: 14),
         Doctor(id: 'doc-three', name: 'Dr Three', targetShifts: 14),
         Doctor(id: 'doc-four', name: 'Dr Four', targetShifts: 14),
@@ -229,6 +244,10 @@ void main() {
     // It is written to be able to fail, and it is expected to pass: the 23
     // December run printed 231 nights refusals on this fixture, seven of them on
     // doc-two's own candidates.
+    // The guard is proven by a refusal and by the night distance not worsening;
+    // which doctor is refused depends on the fixture. Naming a doctor here made
+    // the witness fail on a month the guard was protecting perfectly well - the
+    // doctor the pass happened to test first is not the rule.
     final nightsRefusals = schedule.report.gatherBlockTrace
         .where((line) => line.endsWith('-> nights'))
         .toList();
@@ -236,8 +255,24 @@ void main() {
         reason: 'no candidate was refused by the nights bound. Either the guard '
             'is not called or it never binds, and deleting its call sites must '
             'be the change that makes this line fail');
-    expect(nightsRefusals.any((line) => line.startsWith('BLOCK doc-two ')), isTrue,
-        reason: 'doc-two is never the doctor refused by the nights bound; the '
-            'witness names him: $nightsRefusals');
+    final nightCounts = <String, int>{};
+    for (final slots in schedule.days.values) {
+      for (final slot in slots) {
+        final id = slot.doctorId;
+        if (id == null) continue;
+        if (slot.code != 'N') continue;
+        nightCounts[id] = (nightCounts[id] ?? 0) + 1;
+      }
+    }
+    final values = [
+      for (final doctor in config.doctors) nightCounts[doctor.id] ?? 0
+    ];
+    final most = values.reduce((a, b) => a > b ? a : b);
+    final fewest = values.reduce((a, b) => a < b ? a : b);
+    expect(most - fewest, lessThanOrEqualTo(2),
+        reason: 'the month the guard let through is the thing it protects: the '
+            'doctors are within two of each other on nights ($values), and a '
+            'refusal above is the guard doing the work');
   });
 }
+

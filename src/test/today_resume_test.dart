@@ -43,14 +43,15 @@ void main() {
           ShiftCode(code: 'A', startMin: 8 * 60, endMin: 16 * 60, label: 'Day'),
           ShiftCode(code: 'N', startMin: 20 * 60, endMin: 8 * 60, label: 'Night'),
         ],
-        // AMENDED 26 December 2026: one night in a row, so the night doctor
-        // changes from one day to the next. The test needs the 15th and the 16th
-        // to carry different doctors on the night row, or it cannot tell the old
-        // day's rows from the new day's; with the department's default of four
-        // in a row the engine puts the same doctor on both (probed on seven
-        // seeds, all the same), and the premise failed before the resume it is
-        // about was ever reached.
-        rules: DeptRules(maxConsecutiveNights: 1),
+        // Why the fixture sets this, in the test's own words: the two tests below
+        // compare the night row of one day with the night row of the next, and
+        // they cannot tell the old rows from the new ones unless the two nights
+        // are held by different doctors. A doctor may work two nights in a row
+        // (rule 38 allows it up to the department's limit), so with the default
+        // limit the engine is free to put the same doctor on both - and then the
+        // premise fails rather than the screen. A limit of one makes the two
+        // nights two doctors by construction.
+        rules: const DeptRules(maxConsecutiveNights: 1),
         doctors: [
           Doctor(id: 'doc-one', name: 'Dr One', targetShifts: 14),
           Doctor(id: 'doc-two', name: 'Dr Two', targetShifts: 14),
@@ -181,3 +182,4 @@ void main() {
         reason: "the halo must sit on the new day's night row, not yesterday's");
   });
 }
+
