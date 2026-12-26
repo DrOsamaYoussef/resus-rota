@@ -178,23 +178,57 @@ void main() {
   });
 
   group('the digits rule', () {
-    const ar = L10n(Locale('ar'), <String, String>{});
-    const en = L10n(Locale('en'), <String, String>{});
+    // The real maps, loaded the way the app loads them - not
+    // `L10n(Locale('ar'), <String, String>{})`.
+    //
+    // An empty map is not an Arabic table: t() answers `_m[key] ?? _en[key]`,
+    // so a key the empty map does not carry comes back in English while the
+    // locale says Arabic. A test built on one compares an Arabic sentence with
+    // an English string and can never pass.
+    late L10n ar;
+    late L10n en;
+    setUpAll(() async {
+      ar = await const L10nDelegate().load(const Locale('ar'));
+      en = await const L10nDelegate().load(const Locale('en'));
+    });
 
-    test('a translated template isolates the number it carries', () {
-      // The real map, so the sentence is the one the app shows.
-      final source = File(_l10nFile).readAsStringSync();
-      expect(source.contains("'aboveTheMinimum'"), isTrue);
-      // "The month carries {n} shifts above the minimum", filled the way the
-      // screens fill it: the number substituted into the sentence.
-      final sentence = ar.t('aboveTheMinimum').replaceAll('{n}', '129');
+    test('a digit written in the sentence is isolated by t', () {
+      // Where the isolation happens: inside t(), on the digits the value itself
+      // carries. This key carries a date in its own text, so it is the honest
+      // one to prove that with.
+      final sentence = ar.t('startDateBad');
+      expect(sentence, contains('\u20662027-02-15\u2069'),
+          reason: 'the date the sentence carries is one left-to-right run: '
+              '$sentence');
+      expect(en.t('startDateBad'), contains('2027-02-15'));
+      expect(en.t('startDateBad'), isNot(contains('\u2066')),
+          reason: 'English carries no isolate at all');
+    });
+
+    test('a number substituted into a template is isolated by the caller', () {
+      // A placeholder is not a digit, so t() has nothing to isolate in "the
+      // month carries {n} shifts": the number is substituted after t() returns,
+      // and the caller wraps it with digits(). That is the composition every
+      // screen uses - widgets.dart fills aboveTheMinimum and belowTheMinimum
+      // exactly this way - so this test holds the composition, not a wish that
+      // the value had an isolate written into it around the placeholder.
+      final template = ar.t('aboveTheMinimum');
+      expect(RegExp('[\u0600-\u06FF]').hasMatch(template), isTrue,
+          reason: 'the sentence really is the Arabic one: $template');
+      expect(template, contains('{n}'),
+          reason: 'the placeholder is where the number goes');
+      expect(template, isNot(contains('\u2066')),
+          reason: 'the value carries no digit of its own, so t() isolates none');
+
+      final sentence = template.replaceAll('{n}', ar.digits('129'));
       expect(sentence, contains('\u2066129\u2069'),
           reason: 'the number is one left-to-right run inside the Arabic '
               'sentence, so 129 cannot be laid out as 921');
-      expect(en.t('aboveTheMinimum').replaceAll('{n}', '129'),
-          contains('129'));
-      expect(en.t('aboveTheMinimum'), isNot(contains('\u2066')),
-          reason: 'English carries no isolate at all');
+
+      final english =
+          en.t('aboveTheMinimum').replaceAll('{n}', en.digits('129'));
+      expect(english, contains('129'));
+      expect(english, isNot(contains('\u2066')));
     });
 
     test('each run is isolated on its own, and the sentence is not wrapped',
