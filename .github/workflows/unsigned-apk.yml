@@ -1,0 +1,47 @@
+name: debug apk
+
+# Builds an installable APK with no keystore.
+#
+# A release build is refused on purpose: src/android/build.gradle fails with
+# "Release signing is not configured: android/key.properties is missing. A
+# release APK is never left unsigned and never signed with the debug key."
+# That rule stands. So this workflow builds the debug variant instead, which
+# needs no signing config, and uploads it: something to install and test on a
+# phone while the release key is pending.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    # Same guard as ci.yml: the mirror builds, this repository does not. A run
+    # here failed in seconds on every push to main and mailed a failure each
+    # time; a skipped job mails nothing.
+    if: github.repository_owner == 'resuspass-build'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Build the debug APK
+        working-directory: src
+        run: |
+          flutter pub get
+          flutter build apk --debug
+      - name: List what was built
+        working-directory: src
+        run: ls -l build/app/outputs/flutter-apk/ || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: src/build/app/outputs/flutter-apk/*.apk

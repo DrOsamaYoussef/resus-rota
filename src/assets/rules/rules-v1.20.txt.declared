@@ -1,0 +1,10 @@
+# What the rules document states about the text this build ships.
+#
+# The document declares its hash over the text WITHOUT the final newline, so the
+# file's own sha256 (697d9f0d...) is not the number to compare with the face of
+# the document; the block hash is. The canonical block carries no version marker
+# of its own - the version lives on the document's face - so the version here is
+# the one the document is published under, and the identity of the text is the
+# hash.
+version: 1.20
+sha256: 3c39f6bc7f258354173054cc526a36c8f316004dcab21d4a7bf1a1dbe54c4c0a

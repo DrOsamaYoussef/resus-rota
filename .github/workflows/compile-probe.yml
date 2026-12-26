@@ -1,0 +1,31 @@
+name: compile probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: versions
+        run: flutter --version
+      - name: unzip the tree
+        run: |
+          mkdir -p src
+          cd src
+          unzip -q ../rota-src.zip
+      - name: the four files, log tailed inline
+        run: |
+          cd src
+          flutter pub get
+          set +e
+          flutter test test/rota_hash_test.dart test/backup_restore_test.dart test/ledger_availability_test.dart test/fixture_privacy_test.dart 2>&1 | tail -400
+          echo "probe-exit: $?"

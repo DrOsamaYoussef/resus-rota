@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Resus-Rota — solve on this device</title>
+<style>
+  :root {
+    --bg: #0f1720; --surface: #17212c; --line: #24313e; --text: #e8eef4;
+    --muted: #9aa9b8; --accent: #3ba3a0; --warn: #d98b2b; --good: #46a758;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .phone { width: 390px; margin: 0 auto; min-height: 844px; padding: 16px 14px 28px; }
+  h1 { font-size: 19px; margin: 6px 0 2px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px; margin-bottom: 12px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .kv { display: flex; justify-content: space-between; padding: 3px 0; font-size: 14px; }
+  .kv span:first-child { color: var(--muted); }
+  button { font: inherit; border: 0; border-radius: 12px; padding: 13px 16px;
+    background: var(--accent); color: #06201f; font-weight: 600; width: 100%; }
+  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); font-weight: 500; }
+  button.danger { background: #8f2f2f; color: #ffe9e9; }
+  button:disabled { opacity: .5; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .badge.proven { background: rgba(70,167,88,.18); color: #7fd694; }
+  .badge.provisional { background: rgba(217,139,43,.18); color: #f0b566; }
+  .badge.failed { background: rgba(190,70,70,.18); color: #f08a8a; }
+  .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line);
+    border-top-color: var(--accent); display: inline-block; animation: sp .8s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .mono { font-variant-numeric: tabular-nums; }
+  .grid { overflow-x: auto; margin-top: 8px; }
+  table { border-collapse: collapse; font-size: 9px; }
+  th, td { border: 1px solid var(--line); padding: 2px 2px; text-align: center; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; }
+  td.doc { text-align: left; color: var(--muted); padding-right: 4px; }
+  .hidden { display: none; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .big { font-size: 26px; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <h1>Resus-Rota · the month on this phone</h1>
+  <div class="sub">January 2027 · 9 doctors · solved on the device, no server</div>
+
+  <div class="card" id="runCard">
+    <div class="row">
+      <div>
+        <div class="big mono" id="elapsed">0.0s</div>
+        <div class="note" id="phase">Ready</div>
+      </div>
+      <div id="spinnerWrap" class="hidden"><span class="spin"></span></div>
+    </div>
+    <div style="height:10px"></div>
+    <button id="go">Generate the month on this phone</button>
+    <div style="height:8px"></div>
+    <button id="cancel" class="danger hidden">Stop</button>
+    <div style="height:8px"></div>
+    <button id="twice" class="ghost">Run it twice and compare</button>
+  </div>
+
+  <div class="card hidden" id="resultCard">
+    <div class="row">
+      <div class="badge" id="badge">—</div>
+      <div class="note mono" id="engineLine">—</div>
+    </div>
+    <div style="height:8px"></div>
+    <div class="kv"><span>Objective</span><b class="mono" id="objective">—</b></div>
+    <div class="kv"><span>Shifts placed</span><b class="mono" id="assignments">—</b></div>
+    <div class="kv"><span>Time on this device</span><b class="mono" id="wall">—</b></div>
+    <div class="kv"><span>Pins honoured</span><b class="mono" id="pins">—</b></div>
+    <div class="kv"><span>Fairness spread</span><b class="mono" id="spread">—</b></div>
+    <div class="note" id="softNote"></div>
+    <div class="note" id="proofNote"></div>
+  </div>
+
+  <div class="card hidden" id="gridCard">
+    <div class="row"><b>January 2027</b><span class="note">shift per doctor per day</span></div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="card hidden" id="compareCard">
+    <div class="row"><b>Same request, twice</b><span class="badge" id="compareBadge">—</span></div>
+    <div class="note" id="compareNote"></div>
+  </div>
+
+  <div class="card hidden" id="messageCard">
+    <div class="row"><b id="messageTitle">—</b><span class="badge failed">stopped</span></div>
+    <div class="note" id="messageBody"></div>
+  </div>
+</div>
+
+<script type="module" src="./flutter-host.js"></script>
+<script type="module">
+import './rota-bridge.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+window.ROTA_CLOUD_ENGINE_URL = params.get('cloud') || null;
+if (params.get('device') === 'off') window.ROTA_DEVICE_DISABLED = true;
+
+// Everything below goes through the same three globals the Flutter app will call.
+const listeners = { start: [], tick: [], progress: [], done: [], refused: [], provisional: [] };
+const on = (type, fn) => listeners[type].push(fn);
+window.rotaOnProgress((json) => {
+  const event = JSON.parse(json);
+  if (event.type === 'tick') listeners.tick.forEach((fn) => fn({ detail: event }));
+  if (event.type === 'progress') listeners.progress.forEach((fn) => fn({ detail: event }));
+  if (event.type === 'provisional') listeners.provisional.forEach((fn) => fn({ detail: event }));
+});
+let busy = false;
+const solver = {
+  addEventListener: (type, fn) => { if (listeners[type]) listeners[type].push(fn); },
+  cancel: (reason) => { window.rotaCancelSolve(); },
+  solveMonth: async (payload) => {
+    if (busy) return null;
+    busy = true;
+    listeners.start.forEach((fn) => fn({ detail: {} }));
+    const started = Date.now();
+    const raw = await window.rotaSolveMonth(JSON.stringify(payload));
+    busy = false;
+    const result = JSON.parse(raw);
+    if (result.refused) { listeners.refused.forEach((fn) => fn({ detail: result })); return result; }
+    if (result.provisional) return result;
+    if (result.failed) { listeners.refused.forEach((fn) => fn({ detail: result })); return result; }
+    listeners.done.forEach((fn) => fn({ detail: result }));
+    return result;
+  },
+};
+const payload = await (await fetch('./sample-request.json')).json();
+
+let lastResult = null;
+const fmt = (ms) => (ms / 1000).toFixed(1) + 's';
+
+function setPhase(text) { $('phase').textContent = text; }
+
+solver.addEventListener('start', () => {
+  $('spinnerWrap').classList.remove('hidden');
+  $('cancel').classList.remove('hidden');
+  $('go').disabled = true;
+  $('twice').disabled = true;
+  $('resultCard').classList.add('hidden');
+  $('messageCard').classList.add('hidden');
+  setPhase('Solving on this device…');
+});
+
+solver.addEventListener('tick', (e) => { $('elapsed').textContent = fmt(e.detail.elapsedMs); });
+
+solver.addEventListener('progress', (e) => {
+  if (e.detail.phase === 'solution') setPhase('A month is on the table at ' + fmt(e.detail.elapsedMs) + ', proving it is the best…');
+  if (e.detail.phase === 'cloud') setPhase('The server is solving it…');
+});
+
+solver.addEventListener('done', (e) => { showResult(e.detail); });
+
+solver.addEventListener('refused', (e) => {
+  resetButtons();
+  $('messageCard').classList.remove('hidden');
+  $('messageTitle').textContent = 'The request was refused';
+  $('messageBody').textContent = e.detail.message;
+  setPhase('Refused');
+});
+
+solver.addEventListener('provisional', (e) => {
+  resetButtons();
+  $('messageCard').classList.remove('hidden');
+  $('messageTitle').textContent = 'Not proven';
+  $('messageBody').textContent = e.detail.message;
+  setPhase('Stopped');
+});
+
+function resetButtons() {
+  $('spinnerWrap').classList.add('hidden');
+  $('cancel').classList.add('hidden');
+  $('go').disabled = false;
+  $('twice').disabled = false;
+}
+
+function showResult(r) {
+  resetButtons();
+  lastResult = r;
+  if (r.refused || r.provisional) return;
+  $('resultCard').classList.remove('hidden');
+  const proven = r.proven === true;
+  $('badge').textContent = proven ? 'PROVEN BEST' : 'PROVISIONAL';
+  $('badge').className = 'badge ' + (proven ? 'proven' : 'provisional');
+  $('engineLine').textContent = r.solvedOn === 'device' ? 'solved on this device' : 'solved on the server';
+  $('objective').textContent = String(r.ruleObjective ?? r.objective ?? '—');
+  $('assignments').textContent = String(r.assignments.length);
+  $('wall').textContent = r.wallTimeSeconds + 's';
+  $('pins').textContent = (r.pinsHonoured ?? 0) + ' / ' + (r.pinsApplied ? r.pinsApplied.length : 0);
+  $('spread').textContent = String(r.nightsSpread ?? '—');
+  const soft = r.softPreference || {};
+  $('softNote').textContent = soft.blockTargetApplied
+    ? `Runs of the same shift: target ${soft.blockTarget}, longest run ${soft.longestSameShiftRun}.`
+    : `Runs of the same shift are measured, not optimised: target ${soft.blockTarget}, longest run ${soft.longestSameShiftRun}.`;
+  $('proofNote').textContent = proven
+    ? 'The solver finished its proof: this month is the best one the rules allow.'
+    : 'This month is not proven. Do not treat it as final.';
+  setPhase(proven ? 'Done · proven' : 'Done · not proven');
+  renderGrid(r);
+}
+
+function renderGrid(r) {
+  $('gridCard').classList.remove('hidden');
+  const dates = [...new Set(r.assignments.map((a) => a.date))].sort();
+  const byDoctor = new Map();
+  for (const a of r.assignments) {
+    if (!byDoctor.has(a.doctorId)) byDoctor.set(a.doctorId, new Map());
+    byDoctor.get(a.doctorId).set(a.date, a.code);
+  }
+  const head = '<tr><th></th>' + dates.map((d) => `<th>${Number(d.slice(-2))}</th>`).join('') + '</tr>';
+  let body = '';
+  for (const [doc, map] of byDoctor) {
+    body += `<tr><td class="doc">${doc}</td>` +
+      dates.map((d) => `<td>${map.get(d) ?? ''}</td>`).join('') + '</tr>';
+  }
+  $('grid').innerHTML = `<table>${head}${body}</table>`;
+}
+
+const keyOf = (r) => (r.assignments || []).map((a) => `${a.date}|${a.code}|${a.doctorId}`).sort().join(',');
+
+$('go').addEventListener('click', async () => {
+  $('compareCard').classList.add('hidden');
+  await solver.solveMonth(payload);
+});
+
+$('cancel').addEventListener('click', () => solver.cancel('cancelled'));
+
+$('twice').addEventListener('click', async () => {
+  $('compareCard').classList.add('hidden');
+  const first = await solver.solveMonth(payload);
+  if (!first || first.refused || first.provisional) return;
+  const second = await solver.solveMonth(payload);
+  if (!second || second.refused || second.provisional) return;
+  const same = keyOf(first) === keyOf(second);
+  $('compareCard').classList.remove('hidden');
+  $('compareBadge').textContent = same ? 'IDENTICAL' : 'DIFFERENT';
+  $('compareBadge').className = 'badge ' + (same ? 'proven' : 'failed');
+  $('compareNote').textContent = same
+    ? `Both runs placed ${first.assignments.length} shifts with objective ${first.ruleObjective} and the same doctor on every shift, on every day.`
+    : `The two runs differ. Objective ${first.ruleObjective} then ${second.ruleObjective}, ${first.assignments.length} then ${second.assignments.length} shifts.`;
+});
+
+// Expose for the automated check.
+window.__rota = { solver, payload, last: () => lastResult, keyOf };
+window.__ready = true;
+</script>
+</body>
+</html>

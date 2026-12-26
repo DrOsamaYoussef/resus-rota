@@ -1,0 +1,497 @@
+import 'package:flutter/material.dart';
+
+import '../engine/feasibility.dart';
+import '../l10n/l10n.dart';
+import '../model/model.dart';
+import '../store/store.dart';
+import '../validation/validator.dart';
+import 'generate.dart';
+import 'import_month.dart';
+import 'month.dart';
+import 'month_table.dart';
+import 'requests.dart';
+import 'setup.dart';
+import 'settings.dart';
+import 'today.dart';
+import 'rota.dart';
+import 'widgets.dart';
+
+// test/today_caption_test.dart reads the caption through this library, so the
+// one function that decides those three sentences is exported here rather than
+// copied into a second place.
+export 'today.dart' show buildCaption;
+
+/// Rule 47's five screens, one tab each - Today, the rota, the check, the month
+/// and the export - and the department's own room as the sixth.
+///
+/// The gear in the header holds the app's own settings: the language, the
+/// palette, the data and the build stamp. The department is not a door inside
+/// those and not a sub-page of them - it is a destination on the bar, because a
+/// head changes a code or adds a doctor far more often than he changes a
+/// palette, and a room he opens daily should not be behind a gear.
+///
+/// No page is reachable two ways: the department only from its tab, the app's
+/// settings only from the gear.
+///
+/// One tab is one task. The month you are looking at belongs to the shell, not
+/// to a tab, so switching tabs never changes the month under you and no tab
+/// rebuilds anything to show it.
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _tab = 0;
+  late int year;
+  late int month;
+  bool _initialised = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialised) return;
+    _initialised = true;
+    final now = DateTime.now();
+    year = now.year;
+    month = now.month;
+    final store = AppScope.of(context);
+    if (store.months.isNotEmpty) {
+      final keys = store.months.keys.toList()..sort();
+      final parts = keys.last.split('-');
+      year = int.parse(parts[0]);
+      month = int.parse(parts[1]);
+    }
+  }
+
+  void _shiftMonth(int delta) {
+    var m = month + delta;
+    var y = year;
+    if (m < 1) {
+      m = 12;
+      y -= 1;
+    } else if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+    setState(() {
+      month = m;
+      year = y;
+    });
+  }
+
+  String _label(L10n l) => '${l.month(month)} $year';
+
+  /// The month in hand, but only when it is approved: Rota reads a record, not
+  /// a draft.
+  MonthSchedule? _approvedMonth(AppStore store) {
+    final m = store.monthFor(year, month);
+    if (m == null || !m.isApproved) return null;
+    return m;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final l = L10n.of(context);
+    final config = store.config;
+    final schedule = store.previewFor(year, month) ?? store.monthFor(year, month);
+
+    return Scaffold(
+      appBar: titledBar(
+        context,
+        title: l.t('appTitle'),
+        actions: [
+          IconButton(
+            tooltip: l.t('requests'),
+            icon: const Icon(Icons.mark_email_unread_outlined),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const RequestsPage())),
+          ),
+          // The gear in the header, as rule 47 says: settings are not a tab.
+          IconButton(
+            tooltip: l.t('settings'),
+            icon: const Icon(Icons.settings_outlined),
+            // The gear opens the app's own settings and only the gear does: the
+            // palette, the language, the data and the build stamp are not on the
+            // bar, and no page is reachable two ways.
+            // The gear holds two pages: app settings, and the department's own
+            // room. The department page is the same page the sixth destination
+            // mounts - one page, two ways in, because he asked for both.
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => SettingsPage(
+                    month: DateTime(year, month),
+                    canBuild: canBuild(config, year: year, month: month),
+                  ),
+                )),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: IndexedStack(
+          index: _tab,
+          children: [
+            TodayScreen(
+              header: _MonthBar(label: _label(l), onShiftMonth: _shiftMonth),
+              store: store,
+              config: config,
+              // Today reads the approved rota, not the month in hand: what is
+              // happening now is what the department has approved, and a draft
+              // is not that. Rota reads the same record; Month keeps the draft.
+              schedule: _approvedMonth(store),
+              // Today is a view: every action opens another screen. The month
+              // card and a day cell go to the month, the department line to the
+              // department's room - by selecting the destination rather than
+              // pushing a second copy of it.
+              onOpenMonth: () => setState(() => _tab = 3),
+              onOpenDay: (_) => setState(() => _tab = 3),
+            ),
+            // Rota shows an approved month and nothing else: a month that has
+            // not been approved has no rota to read.
+            RotaTab(
+                config: config,
+                approved: _approvedMonth(store),
+                label: _label(l),
+                onShiftMonth: _shiftMonth),
+            _CheckTab(config: config, schedule: schedule, label: _label(l)),
+            _MonthTab(config: config, schedule: schedule, label: _label(l),
+                onShiftMonth: _shiftMonth),
+            _ExportTab(config: config, schedule: schedule, label: _label(l)),
+            // The department's own room, as a destination of its own. His
+            // later word overrides the earlier bar: department settings is a
+            // tab that stands out on its own, not a door inside app settings.
+            // The same two states the card used to carry - the guided path
+            // while the department cannot build, its own settings once it can.
+            //
+            // Read off the store on every build, never cached: a tab that
+            // decides once, while the store is still empty, shows a blank
+            // wizard over a department that already exists - and finishing that
+            // wizard writes a second department and makes it active, so the
+            // month afterwards can come from either one with nothing on screen
+            // saying which.
+            canBuild(config, year: year, month: month)
+                ? SetupPage(embedded: true, month: DateTime(year, month))
+                : GuidedSetupPage(
+                    embedded: true, month: DateTime(year, month)),
+          ],
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        destinations: [
+          NavigationDestination(
+              icon: const Icon(Icons.today_outlined),
+              selectedIcon: const Icon(Icons.today),
+              label: l.t('today')),
+          NavigationDestination(
+              icon: const Icon(Icons.grid_on_outlined),
+              selectedIcon: const Icon(Icons.grid_on),
+              label: l.t('rotaTab')),
+          NavigationDestination(
+              icon: const Icon(Icons.fact_check_outlined),
+              selectedIcon: const Icon(Icons.fact_check),
+              label: l.t('checkTab')),
+          NavigationDestination(
+              icon: const Icon(Icons.calendar_month_outlined),
+              selectedIcon: const Icon(Icons.calendar_month),
+              label: l.t('month')),
+          NavigationDestination(
+              icon: const Icon(Icons.ios_share_outlined),
+              selectedIcon: const Icon(Icons.ios_share),
+              label: l.t('export')),
+          NavigationDestination(
+              icon: const Icon(Icons.tune_outlined),
+              selectedIcon: const Icon(Icons.tune),
+              label: l.t('departmentTab')),
+        ],
+      ),
+    );
+  }
+}
+
+/// Rule 64's five steps, read off the department itself: the hospital and its
+/// weekend, the codes and their times, the cover of each day, the limits, and
+/// the doctors with their leave. A department that has not answered them has
+/// nothing to build from, so the build waits.
+bool canBuild(DepartmentConfig? config, {int? year, int? month}) {
+  if (config == null) return false;
+  if (config.hospital.trim().isEmpty) return false;
+  if (config.shiftCodes.isEmpty) return false;
+  // Rule 21: cover can live in a day's own entry, so the question is not whether
+  // the weekday map has entries but whether the month being built has a post on
+  // any day. A gate that asks about the weekday map refuses a month whose cover
+  // is all per-day, and passes one whose weekdays are all empty.
+  final now = DateTime.now();
+  if (config.postsInMonth(year ?? now.year, month ?? now.month) <= 0) {
+    return false;
+  }
+  if (config.doctors.isEmpty) return false;
+  for (final c in config.shiftCodes) {
+    if (c.label.trim().isEmpty) return false;
+  }
+  return true;
+}
+
+String? _doctorName(DepartmentConfig? config, String? id) {
+  if (config == null || id == null) return null;
+  for (final d in config.doctors) {
+    if (d.id == id) return d.name;
+  }
+  return null;
+}
+
+/// Shared frame for a tab: one scroll view, one padding, one place for the
+/// month under the content.
+class _TabBody extends StatelessWidget {
+  final List<Widget> children;
+  const _TabBody({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
+}
+
+class _MonthBar extends StatelessWidget {
+  final String label;
+  final void Function(int) onShiftMonth;
+  const _MonthBar({required this.label, required this.onShiftMonth});
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Row(
+      children: [
+        // The row mirrors in a right-to-left locale but the icons do not, so the
+        // icon has to be chosen for the direction the month actually moves:
+        // previous is "back", and back points right on an Arabic screen. Fixed
+        // chevron_left/chevron_right read as reversed there, which is what he
+        // reported on 22 December.
+        IconButton(
+          onPressed: () => onShiftMonth(-1),
+          icon: Icon(rtl ? Icons.chevron_right : Icons.chevron_left),
+        ),
+        Expanded(
+          child: Text(label,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium),
+        ),
+        IconButton(
+          onPressed: () => onShiftMonth(1),
+          icon: Icon(rtl ? Icons.chevron_left : Icons.chevron_right),
+        ),
+      ],
+    );
+  }
+}
+
+/// The rota: the grid, and nothing else.
+/// The check: what passed and what did not, in words.
+class _CheckTab extends StatelessWidget {
+  final DepartmentConfig? config;
+  final MonthSchedule? schedule;
+  final String label;
+  const _CheckTab({required this.config, required this.schedule,
+      required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L10n.of(context);
+    final p = paletteOf(context);
+    final base = Theme.of(context).textTheme.bodySmall;
+
+    if (config == null || schedule == null) {
+      return _TabBody(children: [
+        SectionCard(
+          title: l.t('checkTab'),
+          child: Text(l.t('notGenerated'),
+              style: Theme.of(context).textTheme.bodyMedium),
+        ),
+      ]);
+    }
+
+    final report = Validator(config!).run(schedule!);
+    final failing = report.rules
+        .where((r) => r.breaches.isNotEmpty)
+        .toList(growable: false);
+
+    return _TabBody(children: [
+      SectionCard(
+        title: l.t('checkTab'),
+        child: Text(
+          report.hardFailures.isEmpty
+              ? '${l.t('checkClean')}  ($label)'
+              : '${l.t('checkShort')}  ($label)',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      ),
+      const SizedBox(height: 14),
+      for (final r in failing)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: SectionCard(
+            title: '${r.rule}. ${r.title}',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final b in r.breaches.take(6))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      [
+                        if (b.doctor != null && b.doctor!.isNotEmpty) b.doctor!,
+                        if (b.date != null && b.date!.isNotEmpty) b.date!,
+                        b.key == null
+                            ? b.detail
+                            : l.breachText(b.key, b.args, b.detail),
+                      ].join(' - '),
+                      style: base,
+                    ),
+                  ),
+                if (r.breaches.length > 6)
+                  Text('+${r.breaches.length - 6}',
+                      style: base?.copyWith(color: p.muted)),
+              ],
+            ),
+          ),
+        ),
+      if (failing.isEmpty)
+        Text(l.t('checkNothing'), style: base?.copyWith(color: p.muted)),
+    ]);
+  }
+}
+
+/// The month: the numbers and the cover.
+class _MonthTab extends StatelessWidget {
+  final DepartmentConfig? config;
+  final MonthSchedule? schedule;
+  final String label;
+  final void Function(int) onShiftMonth;
+  const _MonthTab({required this.config, required this.schedule,
+      required this.label, required this.onShiftMonth});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L10n.of(context);
+    final p = paletteOf(context);
+    if (schedule == null) {
+      return _TabBody(children: [
+        _MonthBar(label: label, onShiftMonth: onShiftMonth),
+        const SizedBox(height: 10),
+        SectionCard(
+          title: l.t('month'),
+          child: Text(l.t('notGenerated'),
+              style: Theme.of(context).textTheme.bodyMedium),
+        ),
+      ]);
+    }
+    final s = schedule!;
+    return _TabBody(children: [
+      _MonthBar(label: label, onShiftMonth: onShiftMonth),
+      const SizedBox(height: 6),
+      SectionCard(
+        title: l.t('month'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ReportLine(schedule: s, monthLabel: label),
+            const SizedBox(height: 10),
+            // v1.12 (main, 22 Dec 21:38): THE TAB OPENS ON THE GRID. The grid
+            // used to sit one tap behind a button on this card, so the screen he
+            // opens first showed three numbers and an invitation instead of the
+            // month. The month is the thing he came for; the numbers describe it
+            // and now sit under it, where they read as its totals.
+            MonthTable(
+              schedule: s,
+              config: config,
+              dates: [for (final key in (s.days.keys.toList()..sort()))
+                parseDateKey(key)],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                StatPill(label: l.t('filled'), value: '${s.report.filled}'),
+                StatPill(label: l.t('required'), value: '${s.report.required}'),
+                StatPill(label: l.t('version'), value: '${s.revision}'),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              s.canExport ? l.t('monthReady') : l.t('exportNeedsApproval'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+      OutlinedButton.icon(
+        onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => MonthPage(schedule: s))),
+        icon: const Icon(Icons.open_in_full, size: 18),
+        label: Text(l.t('month')),
+      ),
+    ]);
+  }
+}
+
+/// The export: what the month can be handed out as, and whether it may.
+class _ExportTab extends StatelessWidget {
+  final DepartmentConfig? config;
+  final MonthSchedule? schedule;
+  final String label;
+  const _ExportTab({required this.config, required this.schedule,
+      required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L10n.of(context);
+    final p = paletteOf(context);
+    if (schedule == null) {
+      return _TabBody(children: [
+        SectionCard(
+          title: l.t('export'),
+          child: Text(l.t('notGenerated'),
+              style: Theme.of(context).textTheme.bodyMedium),
+        ),
+      ]);
+    }
+    final s = schedule!;
+    return _TabBody(children: [
+      SectionCard(
+        title: l.t('export'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: Theme.of(context).textTheme.bodyMedium),
+            const SizedBox(height: 6),
+            Text(
+              s.canExport ? l.t('monthReady') : l.t('exportNeedsApproval'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: s.canExport
+                  ? () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => MonthPage(schedule: s)))
+                  : null,
+              icon: const Icon(Icons.ios_share, size: 18),
+              label: Text(l.t('export')),
+            ),
+          ],
+        ),
+      ),
+    ]);
+  }
+}

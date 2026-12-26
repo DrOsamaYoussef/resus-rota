@@ -1,0 +1,35 @@
+name: compile probe 4
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout the closure-1 tree
+        uses: actions/checkout@v4
+        with:
+          ref: closure-1
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: unzip the tree
+        run: |
+          mkdir -p src
+          cd src
+          unzip -q ../rota-src.zip
+      - name: each file on its own, errors into the summary
+        run: |
+          cd src
+          flutter pub get > /dev/null 2>&1
+          set +e
+          for f in test/rota_hash_test.dart test/backup_restore_test.dart test/ledger_availability_test.dart test/fixture_privacy_test.dart; do
+            echo "=== $f"
+            flutter test "$f" > /tmp/one.txt 2>&1
+            echo "exit: $?"
+            grep -E "^test/.*: Error:|^Error:|Expected:|Actual:|Some tests failed|All tests passed|^  [a-z].*failed" /tmp/one.txt | head -12
+            echo ""
+          done > /tmp/all.txt
+          cat /tmp/all.txt
+          { echo '```'; cat /tmp/all.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

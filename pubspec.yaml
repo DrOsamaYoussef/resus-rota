@@ -1,0 +1,53 @@
+name: resus_rota
+description: Resus-Rota - shift scheduling for any hospital department.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+  shared_preferences: ^2.3.2
+  path_provider: ^2.1.4
+  image_picker: ^1.1.2
+  http: ^1.7.0
+  crypto: ^3.0.3
+  printing: ^6.0.0
+  pdf: ^3.14.0
+  webview_flutter: ^4.14.1
+  archive: ^4.7.1
+  file_selector: ^1.1.0
+  # Tap-to-call on Today: the dialer is opened with a tel: URI. Added with the
+  # Today screen; the lock file needs a `flutter pub get` on the build lane.
+  url_launcher: ^6.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    # The house mark: the approved launcher, downscaled, drawn in the header of
+    # every screen (R-12). One asset, two densities.
+    - assets/brand/
+    - assets/fixtures/
+    - assets/rules/
+    - assets/splash/
+    # The device solver: a hidden WebView hosts it, nothing here is drawn.
+    - assets/solver/
+    - assets/solver/vendor/cp-sat-wasm/browser/
+    - assets/solver/vendor/cp-sat-wasm/browser/runtime/
+    - assets/solver/vendor/cp-sat-wasm/browser/cp_sat/
+    - assets/solver/vendor/cp-sat-wasm/wasm/
+  fonts:
+    - family: Tajawal
+      fonts:
+        - asset: assets/fonts/Tajawal-Regular.ttf
+        - asset: assets/fonts/Tajawal-Bold.ttf
+          weight: 700

@@ -1,0 +1,12 @@
+analyzer:
+  language:
+    strict-casts: false
+  errors:
+    unused_import: warning
+  exclude:
+    - build/**
+    - android/**
+    - web/**
+linter:
+  rules:
+    - avoid_print

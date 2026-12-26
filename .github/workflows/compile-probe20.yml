@@ -1,0 +1,96 @@
+name: compile probe 20
+on:
+  workflow_dispatch:
+    inputs:
+      zip:
+        description: 'tree zip in the closure-1 branch root'
+        required: true
+        default: 'head-tree-t.zip'
+      watch:
+        description: 'comma-separated test names to print assertion blocks for'
+        required: false
+        default: 'rules_42_night_definition,rules_12_fairness_first,rules_44_gathered_chosen,rules_44_one_stretch,rule67_surplus_overtime,rules_33_29_41,night_window_setting,panel_stepper_writes,import_roundtrip,import_table,report_notes'
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: closure-1
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: vouch for the tree before reading it
+        run: |
+          ZIP="${{ inputs.zip }}"
+          echo "=== ZIP NAME: $ZIP"
+          echo "=== TREE CHECKED OUT: $(git rev-parse HEAD)"
+          echo "=== ZIP BYTES: $(stat -c%s "$ZIP")"
+          echo "=== ZIP SHA256: $(sha256sum "$ZIP" | cut -d' ' -f1)"
+          echo "=== REJECTS in the tree: $(unzip -l "$ZIP" | grep -cE '\.(rej|orig)$')"
+          want=$(unzip -p "$ZIP" head-files.txt | grep -cE '^test/.*_test\.dart$')
+          got=$(unzip -l "$ZIP" | grep -cE ' test/.*_test\.dart$')
+          echo "=== TEST FILES expected by head-files.txt: $want  in the zip: $got"
+          if [ "$want" != "$got" ]; then
+            echo "=== VOID: the zip holds $got test files and head-files.txt names $want. Not a run of this head."
+            exit 9
+          fi
+          echo "ZIPFILE=$ZIP" >> "$GITHUB_ENV"
+      - name: unzip the tree
+        run: |
+          mkdir -p src
+          cd src
+          unzip -q "../$ZIPFILE"
+      - name: compile, analyze, test
+        run: |
+          cd src
+          set +e
+          : > /tmp/out.txt
+          flutter pub get > /tmp/pub.txt 2>&1
+          if [ "$?" != "0" ]; then
+            echo "=== HARNESS: pub get failed - not a verdict about the code" >> /tmp/out.txt
+            tail -25 /tmp/pub.txt >> /tmp/out.txt
+            cat /tmp/out.txt
+            exit 3
+          fi
+          dart analyze --no-fatal-warnings lib test > /tmp/an.txt 2>&1
+          ccode=$?
+          echo "=== ANALYZE EXIT: $ccode" >> /tmp/out.txt
+          if [ "$ccode" = "0" ]; then
+            echo "=== COMPILE: PASS" >> /tmp/out.txt
+          elif [ "$ccode" = "64" ] || [ "$ccode" = "126" ] || [ "$ccode" = "127" ]; then
+            echo "=== HARNESS: the analyzer did not run (exit $ccode) - NOT a compile result" >> /tmp/out.txt
+            head -40 /tmp/an.txt >> /tmp/out.txt
+            cat /tmp/out.txt
+            { echo '```'; cat /tmp/out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            exit 3
+          else
+            echo "=== COMPILE: FAIL (exit $ccode)" >> /tmp/out.txt
+            head -60 /tmp/an.txt >> /tmp/out.txt
+            cat /tmp/out.txt
+            { echo '```'; cat /tmp/out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          flutter test --reporter expanded > /tmp/t.txt 2>&1
+          trc=$?
+          echo "=== TEST files found: $(ls -1 test/*_test.dart | wc -l)" >> /tmp/out.txt
+          last=$(grep -E '^[0-9]{2}:[0-9]{2} \+[0-9]+' /tmp/t.txt | tail -1)
+          echo "=== TEST TOTALS: $last" >> /tmp/out.txt
+          echo "=== TEST exit: $trc" >> /tmp/out.txt
+          echo "=== FAILED (from [E] markers):" >> /tmp/out.txt
+          grep -E '\[E\]$' /tmp/t.txt | sed -E 's#^.*/test/#test/#' | sed -E 's/:.*//' | sort -u >> /tmp/out.txt
+          echo "=== FAILED COUNT: $(grep -E '\[E\]$' /tmp/t.txt | sed -E 's#^.*/test/#test/#' | sed -E 's/:.*//' | sort -u | wc -l) files" >> /tmp/out.txt
+          echo "=== ASSERTION BLOCKS:" >> /tmp/out.txt
+          IFS=',' read -ra NAMES <<< "${{ inputs.watch }}"
+          for n in "${NAMES[@]}"; do
+            echo "--- $n" >> /tmp/out.txt
+            grep -A4 -- "$n" /tmp/t.txt | grep -E 'Expected:|Actual:|Which:|\[E\]' | head -8 >> /tmp/out.txt
+          done
+          grep -E 'FAMILY|SCORE|CAND' /tmp/t.txt >> /tmp/out.txt
+          cat /tmp/out.txt
+          { echo '```'; cat /tmp/out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '=== FULL TEST OUTPUT:'; echo '```'; cat /tmp/t.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+
+
