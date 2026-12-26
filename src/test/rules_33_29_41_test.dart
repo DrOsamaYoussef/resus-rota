@@ -54,9 +54,17 @@ DepartmentConfig _department({List<SurplusRow> order = const []}) =>
         ShiftCode(code: 'B*', startMin: 19 * 60, endMin: 3 * 60, night: true, distributable: true),
       ],
       rules: DeptRules(surplusOrder: order),
+      // AMENDED 26 December 2026: the fixture had two doctors on a Monday of
+      // three posts (A, A, B*), which no two doctors can cover - the cover on
+      // that day can never be whole, and rule 33 makes a whole cover the
+      // precondition for a surplus post, so the listed row was refused by the
+      // fixture and not by the rule. Three doctors on 14, 13 and 13 keep the
+      // month's capacity at 40 against a requirement of 36, so the surplus is
+      // still four and every assertion below keeps its number.
       doctors: const [
-        Doctor(id: 'doc-alpha', name: 'Dr Alpha', targetShifts: 20),
-        Doctor(id: 'doc-beta', name: 'Dr Beta', targetShifts: 20),
+        Doctor(id: 'doc-alpha', name: 'Dr Alpha', targetShifts: 14),
+        Doctor(id: 'doc-beta', name: 'Dr Beta', targetShifts: 13),
+        Doctor(id: 'doc-gamma', name: 'Dr Gamma', targetShifts: 13),
       ],
     );
 
