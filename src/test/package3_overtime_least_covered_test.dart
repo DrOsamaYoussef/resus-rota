@@ -49,6 +49,49 @@ DepartmentConfig _department({List<SurplusRow> order = const []}) {
   );
 }
 
+DepartmentConfig _department34({List<SurplusRow> order = const []}) {
+  return DepartmentConfig(
+    id: 'dept-ed',
+    name: 'ED',
+    hospital: 'Example Hospital',
+    headName: 'Dr Alpha',
+    headTitle: 'Consultant',
+    weekendDays: const [6, 7],
+    coverage: const {
+      1: ['A', 'A', 'B*'],
+      2: ['A'],
+      3: ['A'],
+      4: ['A'],
+      5: ['A'],
+      6: ['A'],
+      7: ['A'],
+    },
+    shiftCodes: const [
+      ShiftCode(
+          code: 'A',
+          startMin: 7 * 60,
+          endMin: 15 * 60,
+          distributable: true),
+      ShiftCode(code: 'B*', startMin: 19 * 60, endMin: 3 * 60, night: true),
+    ],
+    rules: DeptRules(surplusOrder: order),
+    // AMENDED 26 December 2026: four doctors on ten each, because two cannot
+    // cover a Monday of three posts (A, A, B*) - that day's cover could never
+    // be whole, and a post nobody can work is not capacity: the surplus was
+    // then refused on 2 February as well, because the doctor holding Monday's
+    // night cannot start at 07:00 the next morning. Capacity stays 40 against a
+    // requirement of 36, so the surplus is still four and every number below is
+    // the one the fixture always meant. The rest of this file keeps the
+    // two-doctor department its other groups were written for.
+    doctors: const [
+      Doctor(id: 'doc-alpha', name: 'Dr Alpha', targetShifts: 10),
+      Doctor(id: 'doc-beta', name: 'Dr Beta', targetShifts: 10),
+      Doctor(id: 'doc-gamma', name: 'Dr Gamma', targetShifts: 10),
+      Doctor(id: 'doc-delta', name: 'Dr Delta', targetShifts: 10),
+    ],
+  );
+}
+
 Map<String, int> _postsPerDay(MonthSchedule schedule) {
   return {
     for (final entry in schedule.days.entries) entry.key: entry.value.length,
@@ -59,7 +102,7 @@ void main() {
   group('rule 34 - the least-covered pass', () {
     test('with no surplus order the surplus lands on the thinnest days first',
         () {
-      final config = _department();
+      final config = _department34();
       final schedule =
           RosterEngine(config, seed: 202702).generate(2027, 2);
       final posts = _postsPerDay(schedule);
@@ -87,7 +130,7 @@ void main() {
     });
 
     test('the same month with an order set does not fall back', () {
-      final config = _department(
+      final config = _department34(
           order: const [SurplusRow(code: 'A', weekday: 1)]);
       final schedule =
           RosterEngine(config, seed: 202702).generate(2027, 2);

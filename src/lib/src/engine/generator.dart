@@ -1999,6 +1999,11 @@ class _Attempt {
         for (final taker in config.doctors) {
           if (taker.id == doctor.id) continue;
           if (worked[otherKey]!.containsKey(taker.id)) continue;
+          // A doctor whose number is spent takes nothing: the exchange below
+          // would place him and take the month past his own number, which is
+          // how one doctor ended the cover at minus one while a colleague still
+          // owed four.
+          if ((need[taker.id] ?? 0) <= 0) continue;
           if (!_mayTake(taker, dates[j], given)) continue;
           // The exchange, done with the same two primitives the rest of the
           // engine uses, so the counters move with the placements.
