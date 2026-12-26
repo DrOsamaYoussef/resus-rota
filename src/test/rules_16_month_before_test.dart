@@ -29,7 +29,12 @@ DepartmentConfig _department() => const DepartmentConfig(
       headName: 'Dr Head',
       weekendDays: [6, 7],
       coverage: {
-        1: ['A', 'B*'],
+        // AMENDED 26 December 2026: Monday carries a third post. With two posts
+        // a day for two doctors the engine gives doc-one the night on 1 February
+        // whether or not January is read, so the two months coincided and the
+        // second assertion could not see the edge. With a third post on the
+        // first, the edge decides which post he takes, and the two months differ.
+        1: ['A', 'A', 'B*'],
         2: ['A', 'B*'],
         3: ['A', 'B*'],
         4: ['A', 'B*'],
@@ -53,12 +58,22 @@ DepartmentConfig _department() => const DepartmentConfig(
     );
 
 /// January 2027, ending with the late shift on the 31st for Dr One.
+// AMENDED 26 December 2026: the last day now carries both of the department's
+// posts, and the two doctors end it on different shifts - doc-one on the night,
+// doc-two on the day. With only doc-one on the 31st, the month the engine builds
+// for February came out identical with and without January (the probe printed
+// same=true, sameAll=true), so the second assertion below had nothing to see and
+// the fixture, not the rule, was the reason. With both posts worked the edge
+// decides who can take which post on 1 February, and the two months differ.
 MonthSchedule _previous() => MonthSchedule(
       year: 2027,
       month: 1,
       days: {
         '2027-01-30': [Slot(code: 'A', doctorId: 'doc-two')],
-        '2027-01-31': [Slot(code: 'B*', doctorId: 'doc-one')],
+        '2027-01-31': [
+          Slot(code: 'A', doctorId: 'doc-two'),
+          Slot(code: 'B*', doctorId: 'doc-one'),
+        ],
       },
       report: const GenerationReport(required: 2, filled: 2),
     );

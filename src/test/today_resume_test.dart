@@ -43,6 +43,14 @@ void main() {
           ShiftCode(code: 'A', startMin: 8 * 60, endMin: 16 * 60, label: 'Day'),
           ShiftCode(code: 'N', startMin: 20 * 60, endMin: 8 * 60, label: 'Night'),
         ],
+        // AMENDED 26 December 2026: one night in a row, so the night doctor
+        // changes from one day to the next. The test needs the 15th and the 16th
+        // to carry different doctors on the night row, or it cannot tell the old
+        // day's rows from the new day's; with the department's default of four
+        // in a row the engine puts the same doctor on both (probed on seven
+        // seeds, all the same), and the premise failed before the resume it is
+        // about was ever reached.
+        rules: DeptRules(maxConsecutiveNights: 1),
         doctors: [
           Doctor(id: 'doc-one', name: 'Dr One', targetShifts: 14),
           Doctor(id: 'doc-two', name: 'Dr Two', targetShifts: 14),
