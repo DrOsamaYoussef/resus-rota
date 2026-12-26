@@ -78,8 +78,22 @@ void main() {
 
     final report = Validator(config).run(schedule);
     final rule23 = report.rules.where((r) => r.rule == 23).first;
-    expect(rule23.breaches.length, doctors.length,
-        reason: 'rule 23 names every short doctor');
+    // 26 Dec 2026: this used to assert one rule-23 line per doctor, which was
+    // the shape of the defect it was written against. The month is still short
+    // by the same amount; what changed is that the shortfall is stated once with
+    // both numbers instead of once per doctor, so this test asserts the amount
+    // and the single line, not the per-doctor count. The count above - every
+    // doctor below his number - is about the month and is untouched.
+    final sum = doctors.fold<int>(0, (s, d) => s + d.targetShifts);
+    expect(rule23.breaches, hasLength(1),
+        reason: 'the shortfall is stated once, not once per doctor');
+    final detail = rule23.breaches.single.detail;
+    expect(detail.contains('$sum'), isTrue,
+        reason: 'the line names the number the doctors add up to ($sum): '
+            '$detail');
+    expect(detail.contains('${schedule.required}'), isTrue,
+        reason: 'and the number of posts the month holds '
+            '(${schedule.required}): $detail');
     for (final r in report.rules) {
       if (r.breaches.isEmpty) continue;
       // ignore: avoid_print

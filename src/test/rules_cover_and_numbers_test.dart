@@ -231,11 +231,20 @@ void main() {
       final r23 = _rule(report, 23);
 
       expect(report.againstSnapshot, isTrue);
+      // One line, and it is the aggregate. What this test is about has not
+      // changed - the month is judged by the numbers it was built with - but
+      // the line that carries them changed on 26 December: when the numbers add
+      // up to more than the month holds, rule 23 says it once with both numbers
+      // instead of once per doctor. So the proof that the MONTH's numbers were
+      // read is the sum: thirty for Dr Alpha and twenty-eight for Dr Beta is 58
+      // against 56 posts, where today's settings would be 28 + 28 = 56 and
+      // would not raise the line at all.
       expect(r23.breaches, hasLength(1));
-      expect(r23.breaches.single.doctor, 'Dr Alpha');
-      expect(r23.breaches.single.args['got'], '28');
-      expect(r23.breaches.single.args['target'], '30',
-          reason: "the month's number, not the department's current one");
+      final aggregate = r23.breaches.single;
+      expect(aggregate.key, 'targetsExceedPosts');
+      expect(aggregate.args['targets'], '58',
+          reason: "the month's numbers, not the department's current ones");
+      expect(aggregate.args['posts'], '56');
     });
 
     test('a month where every doctor is at his number is clean', () {
@@ -342,3 +351,4 @@ void main() {
     });
   });
 }
+

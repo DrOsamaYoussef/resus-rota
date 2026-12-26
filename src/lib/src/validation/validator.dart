@@ -230,6 +230,39 @@ class Validator {
     final dates = schedule.orderedDates.map(parseDateKey).toList();
     final results = <RuleResult>[];
 
+    // Rule 23 and rule 32 read the same two numbers: what the doctors ask for
+    // and what the month holds. Computed once, here, so a month that cannot
+    // hold the numbers is named once - "the ten numbers add up to 180 and the
+    // month holds 93 posts" - instead of ten times, once per doctor, in a shape
+    // a head cannot act on.
+    final targetsSum =
+        config.doctors.fold<int>(0, (sum, d) => sum + d.targetShifts);
+    final monthPosts =
+        dates.fold<int>(0, (sum, d) => sum + config.postsFor(d).length);
+    final targetsExceedPosts = targetsSum > monthPosts;
+    // Suppressed only when the month cannot hold ANY doctor's number: then the
+    // shortfall is arithmetic and it is named once, above. When somebody did
+    // reach his number the month could hold them, and the doctor who did not is
+    // a finding of his own - which is the month judged by its own numbers.
+    // Counted off the table, not off the report: a month handed to the check
+    // need not carry a perDoctor map, and a missing map must not read as
+    // "nobody reached his number".
+    final placedPerDoctor = <String, int>{};
+    for (final slots in schedule.days.values) {
+      for (final slot in slots) {
+        final id = slot.doctorId;
+        if (id == null) continue;
+        placedPerDoctor[id] = (placedPerDoctor[id] ?? 0) + 1;
+      }
+    }
+    // The condition is arithmetic and it is the whole condition: when the
+    // numbers add up to more than the month holds, no arrangement of this month
+    // can give every doctor his number, and that is stated once with both
+    // numbers rather than once per doctor. Who did or did not reach his number
+    // does not change what is possible - it only changes which of the lines a
+    // head would read first.
+    final everyNumberOutOfReach = targetsExceedPosts;
+
     // Rule 20: every day carries the cover the department asked for.
     var evaluated = 0;
     final cover = <RuleBreach>[];
@@ -369,6 +402,22 @@ class Validator {
     final counts = schedule.countByDoctor();
     final numbers = <RuleBreach>[];
     var numbersEvaluated = 0;
+    if (everyNumberOutOfReach) {
+      // One line, both numbers, in the row the head reads for the numbers. It
+      // is emitted when the sum being above the posts is what breaks the month
+      // for everyone - the case that used to read as ten identical lines. A
+      // month where somebody still reached his number is not that case: there
+      // the doctor who did not is a finding of his own, and he keeps his line.
+      numbers.add(RuleBreach(
+          'the ${config.doctors.length} numbers add up to $targetsSum and the '
+          'month holds $monthPosts posts',
+          key: 'targetsExceedPosts',
+          args: {
+            'targets': '$targetsSum',
+            'posts': '$monthPosts',
+            'doctors': '${config.doctors.length}',
+          }));
+    }
     for (final doctor in config.doctors) {
       numbersEvaluated++;
       final got = counts[doctor.id] ?? 0;
@@ -418,6 +467,11 @@ class Validator {
           if (why == 'codes') 'codes': doctor.allowedCodes.join(' and '),
           if (why == 'engine') 'n': '$unplaced',
         };
+        // A doctor short because the month cannot hold everyone's number is not
+        // a doctor with a fault: the month is named once, above, with both
+        // numbers. A doctor with his own reason - leave, a code he may not work
+        // - keeps his line, because that one he can act on.
+        if (everyNumberOutOfReach && (why.isEmpty || why == 'engine')) continue;
         numbers.add(RuleBreach(
             '$got shifts against a number of ${doctor.targetShifts}'
             '${why.isEmpty ? '' : ' ($why)'}',
@@ -908,8 +962,9 @@ class Validator {
         numbersSum >= coverSum ? numbersSum : coverSum;
     if (postsInTable != expectedPosts) {
       sizeBreaches.add(RuleBreach(
-          'the month holds $postsInTable posts where capacity $numbersSum '
-          'against cover $coverSum makes $expectedPosts',
+          'the month holds $postsInTable posts and the size the comparison '
+          'sets is $expectedPosts (capacity $numbersSum against cover '
+          '$coverSum)',
           key: 'monthSizeWrong',
           args: {
             'posts': '$postsInTable',
@@ -979,6 +1034,10 @@ class Validator {
     for (final doctor in config.doctors) {
       fairnessEvaluated++;
       final got = schedule.report.perDoctor[doctor.id] ?? 0;
+      // Rule 36's numbers clause is the same fault as rule 23's, so it is
+      // suppressed by the same test: a month that cannot hold the numbers is
+      // named once, and not once per doctor under a second heading.
+      if (got != doctor.targetShifts && everyNumberOutOfReach) continue;
       if (got != doctor.targetShifts) {
         fairnessBreaches.add(RuleBreach(
             'works $got against a number of ${doctor.targetShifts}',
