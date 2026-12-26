@@ -151,7 +151,7 @@ Future<DepartmentConfig?> confirmNightWindowOnce(
                   icon: const Icon(Icons.remove_circle_outline, size: 20),
                   onPressed: () => setLocal(() => startHour = (startHour + 23) % 24),
                 ),
-                Text(hh(startHour)),
+                Text(l.digits(hh(startHour))),
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.add_circle_outline, size: 20),
@@ -443,8 +443,11 @@ class GenerationProgressDialog extends StatelessWidget {
           const SizedBox(height: 12),
           ValueListenableBuilder<Duration>(
             valueListenable: elapsed,
+            // The seconds the build has taken: a number and its unit as one
+            // left-to-right run (item 50), so "12.3 s" cannot come out "s 3.12".
             builder: (context, value, _) => Text(
-              '${(value.inMilliseconds / 1000).toStringAsFixed(1)} s',
+              l.digits(
+                  '${(value.inMilliseconds / 1000).toStringAsFixed(1)} s'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
@@ -481,8 +484,11 @@ class _DeviceProgressDialog extends StatelessWidget {
           const SizedBox(height: 12),
           ValueListenableBuilder<Duration>(
             valueListenable: elapsed,
+            // The seconds the build has taken: a number and its unit as one
+            // left-to-right run (item 50), so "12.3 s" cannot come out "s 3.12".
             builder: (context, value, _) => Text(
-              '${(value.inMilliseconds / 1000).toStringAsFixed(1)} s',
+              l.digits(
+                  '${(value.inMilliseconds / 1000).toStringAsFixed(1)} s'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),

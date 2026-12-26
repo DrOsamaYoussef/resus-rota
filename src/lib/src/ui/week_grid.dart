@@ -208,7 +208,7 @@ class _WeekGridState extends State<WeekGrid> {
           children: [
             IconButton(
               onPressed: week == 0 ? null : () => setState(() => week--),
-              icon: const Icon(Icons.chevron_left, size: 20),
+              icon: Icon(backChevron(context), size: 20),
             ),
             Expanded(
               child: Row(
@@ -217,18 +217,12 @@ class _WeekGridState extends State<WeekGrid> {
                   Text(l.t('week'),
                       style: Theme.of(context).textTheme.bodySmall),
                   const SizedBox(width: 6),
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text('${week + 1}',
-                        style: Theme.of(context).textTheme.bodySmall),
-                  ),
+                  Text(l.digits('${week + 1}'),
+                      style: Theme.of(context).textTheme.bodySmall),
                   Text(' ${l.t('of')} ',
                       style: Theme.of(context).textTheme.bodySmall),
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text('${weeks.length}',
-                        style: Theme.of(context).textTheme.bodySmall),
-                  ),
+                  Text(l.digits('${weeks.length}'),
+                      style: Theme.of(context).textTheme.bodySmall),
                 ],
               ),
             ),
@@ -236,7 +230,7 @@ class _WeekGridState extends State<WeekGrid> {
               onPressed: week >= weeks.length - 1
                   ? null
                   : () => setState(() => week++),
-              icon: const Icon(Icons.chevron_right, size: 20),
+              icon: Icon(forwardChevron(context), size: 20),
             ),
           ],
         ),
@@ -318,7 +312,7 @@ class _DayHeader extends StatelessWidget {
         color: weekend ? weekendFace(p) : null,
         child: Column(
           children: [
-            Text(date == null ? '' : '${date!.day}',
+            Text(date == null ? '' : l.digits('${date!.day}'),
                 style: Theme.of(context)
                     .textTheme
                     .titleMedium

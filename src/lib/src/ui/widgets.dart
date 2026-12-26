@@ -60,6 +60,28 @@ AppPalette paletteOf(BuildContext context) {
   return palettes.first;
 }
 
+/// The chevron that means "back" on this screen, in this direction.
+///
+/// A Row mirrors in a right-to-left locale and the icons do not, so a fixed
+/// chevron_left points the wrong way on an Arabic screen: he reported exactly
+/// that on 22 December for the month bar. One helper, so a screen cannot get it
+/// right while the next one gets it wrong - Rota, Week, Day, Settings and Today
+/// all had the fixed chevron.
+IconData backChevron(BuildContext context) =>
+    Directionality.of(context) == TextDirection.rtl
+        ? Icons.chevron_right
+        : Icons.chevron_left;
+
+/// The chevron that means "forward", chosen the same way as [backChevron].
+IconData forwardChevron(BuildContext context) =>
+    Directionality.of(context) == TextDirection.rtl
+        ? Icons.chevron_left
+        : Icons.chevron_right;
+
+/// The chevron that opens a row or a card: it points the way the reader reads,
+/// so it is forward in English and the other way in Arabic.
+IconData opensChevron(BuildContext context) => forwardChevron(context);
+
 /// A shift post: the code, and the doctor holding it.
 class ShiftChip extends StatelessWidget {
   final String code;
@@ -291,10 +313,7 @@ class ReportLine extends StatelessWidget {
     final report = schedule.report;
     final base = style ?? Theme.of(context).textTheme.bodyMedium;
 
-    Widget number(String text) => Directionality(
-          textDirection: TextDirection.ltr,
-          child: Text(text, style: base),
-        );
+    Widget number(String text) => Text(l.digits(text), style: base);
 
     final parts = <Widget>[
       Text(monthLabel, style: base),
@@ -384,10 +403,11 @@ class NoteLine extends StatelessWidget {
     final base = style ?? Theme.of(context).textTheme.bodySmall;
 
     Widget text(String s) => Text(s, style: base);
-    Widget number(Object? n) => Directionality(
-          textDirection: TextDirection.ltr,
-          child: Text('$n', style: base),
-        );
+    // A number on its own still goes through the one rule for digits (item 50).
+    // The Directionality wrapper this replaces was a second mechanism: it forced
+    // a left-to-right widget where the rule asks for a left-to-right run, and it
+    // could not be used for a number with a word beside it.
+    Widget number(Object? n) => Text(l.digits('$n'), style: base);
 
     switch (note.code) {
       case 'unfilledDay':
@@ -397,10 +417,7 @@ class NoteLine extends StatelessWidget {
             text('${l.t('note_unfilledDay')} '),
             number(note.params['day']),
             text(': '),
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text('${note.params['codes']}', style: base),
-            ),
+            Text(l.isolateDigits('${note.params['codes']}'), style: base),
           ],
         );
       case 'unfilledPost':
@@ -412,10 +429,7 @@ class NoteLine extends StatelessWidget {
             text('${l.t('note_unfilledDay')} '),
             number(note.params['day']),
             text(': '),
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text('${note.params['code']}', style: base),
-            ),
+            Text(l.isolateDigits('${note.params['code']}'), style: base),
             if ('${note.params['reason'] ?? ''}'.isNotEmpty)
               text(' · ${l.openReason('${note.params['reason']}')}'),
           ],
@@ -528,8 +542,7 @@ class PlanLine extends StatelessWidget {
     final l = L10n.of(context);
     final base = style ?? Theme.of(context).textTheme.bodySmall;
     Widget text(String s) => Text(s, style: base);
-    Widget number(int n) => Directionality(
-        textDirection: TextDirection.ltr, child: Text('$n', style: base));
+    Widget number(int n) => Text(l.digits('$n'), style: base);
 
     // The capacity the card claims is the month's, not the department's: a
     // doctor whose contract covers part of the month was built to the part, and
@@ -897,7 +910,7 @@ class WarningBar extends StatelessWidget {
                 for (final note in notes)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Text('· $note',
+                    child: Text(l.isolateDigits('· $note'),
                         style: base.copyWith(color: p.warning)),
                   ),
                 const SizedBox(height: 4),
@@ -1005,7 +1018,8 @@ class BreachLines extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.only(top: 6, left: 6, right: 6),
+                padding:
+                    const EdgeInsetsDirectional.only(top: 6, start: 6, end: 6),
                 child: Container(
                   width: 4,
                   height: 4,

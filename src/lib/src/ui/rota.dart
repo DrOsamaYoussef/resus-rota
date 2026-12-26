@@ -279,9 +279,11 @@ class _RotaTabState extends State<RotaTab> {
     final first = days.first;
     final last = days.last;
     if (first.month == last.month) {
-      return '${first.day}–${last.day} ${l.month(last.month)}';
+      return '${l.digits('${first.day}')}–${l.digits('${last.day}')} '
+          '${l.month(last.month)}';
     }
-    return '${first.day} ${l.month(first.month)} – ${last.day} ${l.month(last.month)}';
+    return '${l.digits('${first.day}')} ${l.month(first.month)} – '
+        '${l.digits('${last.day}')} ${l.month(last.month)}';
   }
 }
 
@@ -300,7 +302,7 @@ class _MonthBar extends StatelessWidget {
         children: [
           IconButton(
             onPressed: () => onShiftMonth(-1),
-            icon: const Icon(Icons.chevron_left),
+            icon: Icon(backChevron(context)),
           ),
           Expanded(
             child: Text(label,
@@ -309,7 +311,7 @@ class _MonthBar extends StatelessWidget {
           ),
           IconButton(
             onPressed: () => onShiftMonth(1),
-            icon: const Icon(Icons.chevron_right),
+            icon: Icon(forwardChevron(context)),
           ),
         ],
       ),
@@ -395,7 +397,7 @@ class _RangeBar extends StatelessWidget {
       children: [
         const SizedBox(width: 4),
         IconButton(
-            onPressed: onBack, icon: const Icon(Icons.chevron_left, size: 22)),
+            onPressed: onBack, icon: Icon(backChevron(context), size: 22)),
         Expanded(
           child: Text(label,
               textAlign: TextAlign.center,
@@ -406,7 +408,7 @@ class _RangeBar extends StatelessWidget {
         ),
         IconButton(
             onPressed: onForward,
-            icon: const Icon(Icons.chevron_right, size: 22)),
+            icon: Icon(forwardChevron(context), size: 22)),
         const SizedBox(width: 4),
       ],
     );
@@ -444,8 +446,8 @@ class _DayView extends StatelessWidget {
         if (config?.shiftByCode(s.code) == null)
           ShiftCode(code: s.code, startMin: 0, endMin: 0)
     ];
-    final title =
-        '${l.weekdayShort(date.weekday)} ${date.day} ${l.month(date.month)}';
+    final title = '${l.weekdayShort(date.weekday)} '
+        '${l.digits('${date.day}')} ${l.month(date.month)}';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -454,7 +456,7 @@ class _DayView extends StatelessWidget {
           children: [
             IconButton(
                 onPressed: onBack,
-                icon: const Icon(Icons.chevron_left, size: 22)),
+                icon: Icon(backChevron(context), size: 22)),
             Expanded(
               child: Text(title,
                   style: Theme.of(context)
@@ -464,12 +466,12 @@ class _DayView extends StatelessWidget {
             ),
             if (core != null && core.required.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(right: 12),
+                padding: const EdgeInsetsDirectional.only(end: 12),
                 child: Wrap(
                   spacing: 8,
                   children: [
                     for (final code in core.required)
-                      Text('$code ${core.placedOn(code)}/1',
+                      Text(l.digits('$code ${core.placedOn(code)}/1'),
                           style: Theme.of(context)
                               .textTheme
                               .bodySmall
@@ -484,7 +486,7 @@ class _DayView extends StatelessWidget {
               ),
             IconButton(
                 onPressed: onForward,
-                icon: const Icon(Icons.chevron_right, size: 22)),
+                icon: Icon(forwardChevron(context), size: 22)),
           ],
         ),
         Expanded(
@@ -638,8 +640,8 @@ class _DoctorView extends StatelessWidget {
             Text(
                 l
                     .t('rotaOfShifts')
-                    .replaceAll('{worked}', '$worked')
-                    .replaceAll('{number}', '$number'),
+                    .replaceAll('{worked}', l.digits('$worked'))
+                    .replaceAll('{number}', l.digits('$number')),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: offNumber ? p.warning : p.muted)),
@@ -662,8 +664,8 @@ class _DoctorView extends StatelessWidget {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                             color: p.surfaceAlt,
-                            border: Border(
-                                left: i == 0
+                            border: BorderDirectional(
+                                start: i == 0
                                     ? BorderSide.none
                                     : BorderSide(color: p.border))),
                         child: Text(
@@ -711,7 +713,7 @@ class _DoctorView extends StatelessWidget {
                               .t(worked < number
                                   ? 'rotaShortOfNumber'
                                   : 'rotaOverNumber')
-                              .replaceAll('{n}', '$gap'),
+                              .replaceAll('{n}', l.digits('$gap')),
                       worked == number ? p.text : p.warning,
                     ),
                   ),
@@ -742,7 +744,7 @@ class _DoctorView extends StatelessWidget {
                         l.t('rotaDaysOff'),
                         l
                             .t('rotaSupervision')
-                            .replaceAll('{n}', '$supervision'),
+                            .replaceAll('{n}', l.digits('$supervision')),
                         p.text),
                   ),
                 ],
@@ -761,9 +763,9 @@ class _DoctorView extends StatelessWidget {
       return Container(
         height: 68,
         decoration: BoxDecoration(
-            border: Border(
+            border: BorderDirectional(
                 top: BorderSide(color: p.border),
-                left: BorderSide(color: p.border.withValues(alpha: 0.6)))),
+                start: BorderSide(color: p.border.withValues(alpha: 0.6)))),
       );
     }
     final date = DateTime(schedule.year, schedule.month, day);
@@ -778,9 +780,9 @@ class _DoctorView extends StatelessWidget {
       height: 68,
       padding: const EdgeInsets.fromLTRB(5, 4, 5, 6),
       decoration: BoxDecoration(
-        border: Border(
+        border: BorderDirectional(
             top: BorderSide(color: p.border),
-            left: BorderSide(color: p.border.withValues(alpha: 0.6))),
+            start: BorderSide(color: p.border.withValues(alpha: 0.6))),
       ),
       child: Stack(
         children: [
@@ -795,7 +797,7 @@ class _DoctorView extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('$day',
+              Text(l.digits('$day'),
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
@@ -925,7 +927,7 @@ class _CodeView extends StatelessWidget {
                   decoration: BoxDecoration(
                       color: p.surfaceAlt,
                       border: Border(top: BorderSide(color: p.border))),
-                  child: Text('$monthTotal',
+                  child: Text(l.digits('$monthTotal'),
                       style: Theme.of(context)
                           .textTheme
                           .bodyMedium
@@ -938,10 +940,10 @@ class _CodeView extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                         color: p.surfaceAlt,
-                        border: Border(
+                        border: BorderDirectional(
                             top: BorderSide(color: p.border),
-                            left: BorderSide(color: p.border))),
-                    child: Text('${totals[code.code] ?? 0}',
+                            start: BorderSide(color: p.border))),
+                    child: Text(l.digits('${totals[code.code] ?? 0}'),
                         style: Theme.of(context)
                             .textTheme
                             .bodyMedium
@@ -959,11 +961,11 @@ class _CodeView extends StatelessWidget {
     return Container(
       width: width,
       padding: const EdgeInsets.symmetric(vertical: 8),
-      alignment: Alignment.centerLeft,
+      alignment: AlignmentDirectional.centerStart,
       decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: p.border))),
       child: Padding(
-        padding: const EdgeInsets.only(left: 6),
+        padding: const EdgeInsetsDirectional.only(start: 6),
         child: Text(text,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 fontSize: 10,
@@ -981,9 +983,9 @@ class _CodeView extends StatelessWidget {
       width: codeW,
       padding: const EdgeInsets.symmetric(vertical: 5),
       decoration: BoxDecoration(
-          border: Border(
+          border: BorderDirectional(
               bottom: BorderSide(color: p.border),
-              left: BorderSide(color: p.border))),
+              start: BorderSide(color: p.border))),
       child: Column(
         children: [
           Text(code.code,
@@ -1028,7 +1030,7 @@ class _CodeView extends StatelessWidget {
             color: weekend ? p.surfaceAlt : null,
             child: Row(
               children: [
-                Text('$day',
+                Text(l.digits('$day'),
                     style: Theme.of(context)
                         .textTheme
                         .bodyMedium
@@ -1040,7 +1042,7 @@ class _CodeView extends StatelessWidget {
                         .bodySmall
                         ?.copyWith(fontSize: 10, color: p.muted)),
                 const Spacer(),
-                Text('$worked',
+                Text(l.digits('$worked'),
                     style: Theme.of(context)
                         .textTheme
                         .bodySmall
@@ -1054,7 +1056,8 @@ class _CodeView extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
               decoration: BoxDecoration(
                 color: weekend ? p.surfaceAlt : null,
-                border: Border(left: BorderSide(color: p.border)),
+                border: BorderDirectional(
+                    start: BorderSide(color: p.border)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

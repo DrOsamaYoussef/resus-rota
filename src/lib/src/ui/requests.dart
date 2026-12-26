@@ -82,9 +82,9 @@ class RequestsPage extends StatelessWidget {
                           Row(
                             children: [
                               Expanded(
-                                child: Text(
+                                child: Text(l.isolateDigits(
                                   '${_doctorName(config, request.byDoctorId)} · '
-                                  '${l.t('request_${request.kind.name}')}',
+                                  '${l.t('request_${request.kind.name}')}'),
                                   style: Theme.of(context).textTheme.titleSmall,
                                 ),
                               ),

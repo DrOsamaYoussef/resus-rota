@@ -436,7 +436,6 @@ class _MonthBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     return Row(
       children: [
         // The row mirrors in a right-to-left locale but the icons do not, so the
@@ -446,7 +445,7 @@ class _MonthBar extends StatelessWidget {
         // reported on 22 December.
         IconButton(
           onPressed: () => onShiftMonth(-1),
-          icon: Icon(rtl ? Icons.chevron_right : Icons.chevron_left),
+          icon: Icon(backChevron(context)),
         ),
         Expanded(
           child: Text(label,
@@ -455,7 +454,7 @@ class _MonthBar extends StatelessWidget {
         ),
         IconButton(
           onPressed: () => onShiftMonth(1),
-          icon: Icon(rtl ? Icons.chevron_left : Icons.chevron_right),
+          icon: Icon(forwardChevron(context)),
         ),
       ],
     );
@@ -529,26 +528,30 @@ class _CheckTab extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: SectionCard(
-            title: '${r.rule}. ${r.title}',
+            title: l.isolateDigits('${r.rule}. ${r.title}'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final b in r.breaches.take(6))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
+                    // The date in a breach is read, not printed: a stored
+                    // 2026-12-06 is the record's form, and the head reads the
+                    // day the app writes everywhere else (item 50).
                     child: Text(
-                      [
+                      l.isolateDigits([
                         if (b.doctor != null && b.doctor!.isNotEmpty) b.doctor!,
-                        if (b.date != null && b.date!.isNotEmpty) b.date!,
+                        if (b.date != null && b.date!.isNotEmpty)
+                          l.dateKeyLabel(b.date!),
                         b.key == null
                             ? b.detail
                             : l.breachText(b.key, b.args, b.detail),
-                      ].join(' - '),
+                      ].join(' - ')),
                       style: base,
                     ),
                   ),
                 if (r.breaches.length > 6)
-                  Text('+${r.breaches.length - 6}',
+                  Text(l.digits('+${r.breaches.length - 6}'),
                       style: base?.copyWith(color: p.muted)),
               ],
             ),
@@ -674,7 +677,6 @@ class _MonthEmpty extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L10n.of(context);
     final p = paletteOf(context);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     final key = blocker ?? 'monthNotGenerated';
     final sentence = l.t(key).replaceAll('{month}', label);
     final canGenerate = blocker == null && onGenerate != null;
@@ -736,8 +738,7 @@ class _MonthEmpty extends StatelessWidget {
                     const SizedBox(width: 4),
                     // A direction glyph is drawn, never mirrored: it points the
                     // way the reader reads, in either language.
-                    Icon(rtl ? Icons.chevron_left : Icons.chevron_right,
-                        size: 18),
+                    Icon(forwardChevron(context), size: 18),
                   ],
                 ),
               ),

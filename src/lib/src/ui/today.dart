@@ -263,7 +263,7 @@ class _RequestsCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Icon(Icons.chevron_right, color: p.muted),
+              Icon(opensChevron(context), color: p.muted),
             ],
           ),
         ),
@@ -1059,7 +1059,7 @@ class _DepartmentLine extends StatelessWidget {
     final card = SectionCard(
       title: l.t('department'),
       // The design puts a chevron on this card: it opens the department's room.
-      trailing: onOpen == null ? null : Icon(Icons.chevron_right, color: p.muted),
+      trailing: onOpen == null ? null : Icon(opensChevron(context), color: p.muted),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1151,7 +1151,7 @@ class _MonthCard extends StatelessWidget {
                       .bodyMedium
                       ?.copyWith(fontWeight: FontWeight.w600)),
             ),
-            Icon(Icons.chevron_right, size: 20, color: p.muted),
+            Icon(opensChevron(context), size: 20, color: p.muted),
           ]),
         ),
       ),

@@ -258,8 +258,8 @@ class _MonthTableState extends State<MonthTable> {
             children: [
               Container(
                 width: nameWidth,
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.only(left: 6),
+                alignment: AlignmentDirectional.centerStart,
+                padding: const EdgeInsetsDirectional.only(start: 6),
                 decoration: BoxDecoration(
                     border: Border(bottom: BorderSide(color: p.border))),
                 child: Text(l.t('rotaDoctorHeader').toUpperCase(),
@@ -287,9 +287,9 @@ class _MonthTableState extends State<MonthTable> {
                 height: _headH,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                    border: Border(
+                    border: BorderDirectional(
                         bottom: BorderSide(color: p.border),
-                        left: BorderSide(color: p.border))),
+                        start: BorderSide(color: p.border))),
                 child: Text(l.t('rotaTotal'),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 10,
@@ -349,8 +349,8 @@ class _MonthTableState extends State<MonthTable> {
             children: [
               Container(
                 width: nameWidth,
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.only(left: 6),
+                alignment: AlignmentDirectional.centerStart,
+                padding: const EdgeInsetsDirectional.only(start: 6),
                 decoration: BoxDecoration(
                     border: Border(top: BorderSide(color: p.border))),
                 child: Text(l.t('rotaCore'),
@@ -376,10 +376,10 @@ class _MonthTableState extends State<MonthTable> {
                 height: _coreH,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                    border: Border(
+                    border: BorderDirectional(
                         top: BorderSide(color: p.border),
-                        left: BorderSide(color: p.border))),
-                child: Text('${core.filled}/${core.needed}',
+                        start: BorderSide(color: p.border))),
+                child: Text(l.digits('${core.filled}/${core.needed}'),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -422,9 +422,9 @@ class _MonthTableState extends State<MonthTable> {
         color: focused
             ? p.primary.withValues(alpha: 0.14)
             : (weekend ? p.surfaceAlt : null),
-        border: Border(
+        border: BorderDirectional(
             bottom: BorderSide(color: p.border),
-            left: BorderSide(color: p.border)),
+            start: BorderSide(color: p.border)),
       ),
       child: Stack(
         alignment: Alignment.center,
@@ -441,7 +441,7 @@ class _MonthTableState extends State<MonthTable> {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('${date.day}',
+          Text(l.digits('${date.day}'),
               style: Theme.of(context)
                   .textTheme
                   .bodyMedium
@@ -461,9 +461,9 @@ class _MonthTableState extends State<MonthTable> {
             ),
           ),
           if (short)
-            Positioned(
+            PositionedDirectional(
               top: 2,
-              right: 2,
+              end: 2,
               child: Tooltip(
                 message: mark ?? '',
                 child: Container(
@@ -489,8 +489,8 @@ class _MonthTableState extends State<MonthTable> {
     return Container(
       width: nameWidth,
       height: _rowH,
-      alignment: Alignment.centerLeft,
-      padding: const EdgeInsets.only(left: 6),
+      alignment: AlignmentDirectional.centerStart,
+      padding: const EdgeInsetsDirectional.only(start: 6),
       decoration: BoxDecoration(
           border: Border(
               bottom: BorderSide(color: p.border.withValues(alpha: 0.6)))),
@@ -506,7 +506,7 @@ class _MonthTableState extends State<MonthTable> {
                   .bodyMedium
                   ?.copyWith(fontSize: 12.5)),
           if (left != null && left.isNotEmpty)
-            Text('left ${_shortDate(left)}',
+            Text(l.t('leftOn').replaceAll('{date}', l.dateKeyLabel(left)),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context)
@@ -518,14 +518,10 @@ class _MonthTableState extends State<MonthTable> {
     );
   }
 
-  /// The day and month a contract ended, as a head reads it on the row.
-  String _shortDate(String iso) {
-    final parsed = DateTime.tryParse(iso);
-    if (parsed == null) return iso;
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug',
-      'Sep', 'Oct', 'Nov', 'Dec'];
-    return '${parsed.day} ${months[parsed.month - 1]}';
-  }
+  // The day a contract ended is read through the app's one rule for digits and
+  // dates (item 50). It used to be its own formatter with English month
+  // abbreviations, so an Arabic row said "left 5 Jan" while the rest of the
+  // screen was in Arabic.
 
   Widget _codeCell(BuildContext context, Doctor doctor, DateTime date) {
     final p = paletteOf(context);
@@ -565,9 +561,9 @@ class _MonthTableState extends State<MonthTable> {
         color: onLeave
             ? p.muted.withValues(alpha: 0.12)
             : (weekend ? p.surfaceAlt : null),
-        border: Border(
+        border: BorderDirectional(
             bottom: BorderSide(color: p.border.withValues(alpha: 0.6)),
-            left: BorderSide(color: p.border.withValues(alpha: 0.6))),
+            start: BorderSide(color: p.border.withValues(alpha: 0.6))),
       ),
       child: code != null
           ? Text(code,
@@ -585,6 +581,7 @@ class _MonthTableState extends State<MonthTable> {
   Widget _totalCell(
       BuildContext context, Doctor doctor, Map<String, int> counts) {
     final p = paletteOf(context);
+    final l = L10n.of(context);
     final worked = counts[doctor.id] ?? 0;
     final number = _numberFor(doctor);
     final off = number > 0 && worked != number;
@@ -593,16 +590,16 @@ class _MonthTableState extends State<MonthTable> {
       height: _rowH,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-          border: Border(
+          border: BorderDirectional(
               bottom: BorderSide(color: p.border.withValues(alpha: 0.6)),
-              left: BorderSide(color: p.border))),
+              start: BorderSide(color: p.border))),
       // The design draws one thing in this cell: the doctor's count against his
       // number, and red only when he is off it. The signed difference went out -
       // "0 / 28 -28" is three numbers with no word saying what they mean, and the
       // screen is not a place for a reader to decode arithmetic.
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Text('$worked/$number',
+        child: Text(l.digits('$worked/$number'),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
@@ -613,14 +610,15 @@ class _MonthTableState extends State<MonthTable> {
 
   Widget _coreCell(BuildContext context, DayCoreCoverage? day) {
     final p = paletteOf(context);
+    final l = L10n.of(context);
     if (day == null) {
       return Container(
         width: cell,
         height: _coreH,
         decoration: BoxDecoration(
-            border: Border(
+            border: BorderDirectional(
                 top: BorderSide(color: p.border),
-                left: BorderSide(color: p.border.withValues(alpha: 0.6)))),
+                start: BorderSide(color: p.border.withValues(alpha: 0.6)))),
       );
     }
     final short = day.isShort;
@@ -629,9 +627,9 @@ class _MonthTableState extends State<MonthTable> {
       width: cell,
       height: _coreH,
       decoration: BoxDecoration(
-          border: Border(
+          border: BorderDirectional(
               top: BorderSide(color: p.border),
-              left: BorderSide(color: p.border.withValues(alpha: 0.6)))),
+              start: BorderSide(color: p.border.withValues(alpha: 0.6)))),
       // A fixed cell, and up to two lines inside it. Same treatment as the head
       // cell: the pair scales into the box instead of spilling out of it at a
       // wider font.
@@ -641,7 +639,7 @@ class _MonthTableState extends State<MonthTable> {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('${day.filled}/${day.needed}',
+          Text(l.digits('${day.filled}/${day.needed}'),
               style: TextStyle(
                   fontFamily: 'Tajawal',
                   fontSize: 12,
@@ -713,11 +711,11 @@ class MonthSummaryCard extends StatelessWidget {
     // The card speaks the head's language: the cover he set, per day - not the
     // code list the engine counted against.
     final coverPerDay = (core.needed / (schedule.orderedDates.isEmpty ? 1 : schedule.orderedDates.length)).round();
-    final rule = l.t('rotaCoreRule').replaceAll('{n}', '$coverPerDay');
+    final rule = l.t('rotaCoreRule').replaceAll('{n}', l.digits('$coverPerDay'));
     final filledLine = l
         .t('rotaCoreFilledLine')
-        .replaceAll('{filled}', '${core.filled}')
-        .replaceAll('{needed}', '${core.needed}');
+        .replaceAll('{filled}', l.digits('${core.filled}'))
+        .replaceAll('{needed}', l.digits('${core.needed}'));
 
     return Card(
       child: Padding(
@@ -737,7 +735,7 @@ class MonthSummaryCard extends StatelessWidget {
                 ),
                 Flexible(
                   child: Text(rule,
-                      textAlign: TextAlign.right,
+                      textAlign: TextAlign.end,
                       style: Theme.of(context)
                           .textTheme
                           .bodySmall
@@ -746,7 +744,7 @@ class MonthSummaryCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            _big(context, '${core.daysShort}',
+            _big(context, l.digits('${core.daysShort}'),
                 core.daysShort == 1 ? l.t('rotaDayShortOne') : l.t('rotaDaysShort'),
                 core.daysShort > 0 ? p.warning : p.text),
             const SizedBox(height: 4),
@@ -757,7 +755,7 @@ class MonthSummaryCard extends StatelessWidget {
                 style:
                     Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted)),
             Divider(height: 24, color: p.border),
-            _big(context, '${under.length}',
+            _big(context, l.digits('${under.length}'),
                 under.length == 1 ? l.t('rotaDoctorUnderOne') : l.t('rotaDoctorsUnder'),
                 under.isEmpty ? p.text : p.warning),
             const SizedBox(height: 4),
@@ -772,7 +770,7 @@ class MonthSummaryCard extends StatelessWidget {
                 style:
                     Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted)),
             Divider(height: 24, color: p.border),
-            _big(context, '${exact.length}',
+            _big(context, l.digits('${exact.length}'),
                 exact.length == 1 ? l.t('rotaDoctorAtOne') : l.t('rotaDoctorsAt'),
                 p.text),
             const SizedBox(height: 4),
@@ -830,7 +828,7 @@ class WeekSummaryCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${core.filled}',
+                    Text(l.digits('${core.filled}'),
                         style: Theme.of(context)
                             .textTheme
                             .headlineSmall
@@ -843,7 +841,7 @@ class WeekSummaryCard extends StatelessWidget {
                     Text(
                         l
                             .t('rotaWeekFilledOf')
-                            .replaceAll('{needed}', '${core.needed}'),
+                            .replaceAll('{needed}', l.digits('${core.needed}')),
                         style: Theme.of(context)
                             .textTheme
                             .bodySmall
@@ -856,7 +854,7 @@ class WeekSummaryCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${core.daysShort}',
+                    Text(l.digits('${core.daysShort}'),
                         style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                             fontSize: 28,
                             fontWeight: FontWeight.w700,
@@ -869,7 +867,7 @@ class WeekSummaryCard extends StatelessWidget {
                     Text(
                         l
                             .t('rotaWeekShortOf')
-                            .replaceAll('{days}', '${core.days.length}'),
+                            .replaceAll('{days}', l.digits('${core.days.length}')),
                         style: Theme.of(context)
                             .textTheme
                             .bodySmall

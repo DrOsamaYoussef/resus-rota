@@ -319,9 +319,12 @@ class _WorkbookImportPageState extends State<WorkbookImportPage> {
   Widget _sheetCard(int index, SheetPlan sheet, RosterImport? read,
       DepartmentConfig? config, L10n l, bool savedAlready, bool repeated) {
     final period = sheet.period;
-    final monthName = period == null
-        ? ''
-        : MaterialLocalizations.of(context).formatMonthYear(period);
+    // The period is named through the app's one rule for digits and dates
+    // (item 50): MaterialLocalizations.formatMonthYear counts in Arabic-Indic
+    // digits in Arabic, which is a second digit set on a screen that writes the
+    // month's own numbers in Western ones.
+    final monthName =
+        period == null ? '' : l.monthYear(period.year, period.month);
     final roster = sheet.table?.found == true;
     return Card(
         child: Padding(
@@ -376,7 +379,7 @@ class _WorkbookImportPageState extends State<WorkbookImportPage> {
                           .replaceAll('{month}', monthName)),
                     if (read != null && config != null) ...[
                       Text(
-                          '${read.rows.length} ${l.t('doctors')} · ${read.placed} ${l.t('importShiftsWord')}'),
+                          '${l.count('doctor', read.rows.length)} · ${l.count('shift', read.placed)}'),
                       for (final p in read.problems)
                         Text(
                             '${l.t('importP_${p.key}')}${p.detail == null ? '' : ': ${p.detail}'}'),
@@ -446,8 +449,8 @@ class _WorkbookImportPageState extends State<WorkbookImportPage> {
                               ListTile(
                                   dense: true,
                                   title: Text(row.rawName),
-                                  subtitle: Text(
-                                      '${row.countedShifts} ${l.t('importShiftsWord')}')),
+                                  subtitle:
+                                      Text(l.count('shift', row.countedShifts))),
                           ]),
                     ],
                   ],
