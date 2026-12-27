@@ -461,6 +461,25 @@ class _MonthPageState extends State<MonthPage> {
                   ),
                 ),
               ]),
+              // Approve is dim on a closed month, and a dim button with no
+              // sentence beside it reads as a broken button: he pressed and
+              // nothing happened. This says which month is closed, when, and by
+              // whom - the three facts that make the dimming an answer rather
+              // than a silence.
+              if (approved)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    l
+                        .t('approveWhyClosed')
+                        .replaceAll('{by}', month.approvedBy ?? '')
+                        .replaceAll('{at}',
+                            '${(month.approvedAt ?? '').split('T').first}'),
+                    key: const Key('approve-reason'),
+                    style: TextStyle(
+                        fontSize: 12, color: paletteOf(context).muted),
+                  ),
+                ),
               // A build takes seconds and the menu closes the moment it starts;
               // without this line the press looks like nothing happened.
               if (widget.generating)

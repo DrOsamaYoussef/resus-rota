@@ -1128,6 +1128,8 @@ const Map<String, String> _en = {
   'blockerFree': 'an eligible doctor was free',
   // Rule 73: the head's amendment of an approved leave, and the doctor sending
   // a returned request again. Both were store methods with no door on screen.
+  'approveWhyClosed':
+      'This month is closed: approved by {by} on {at}. It cannot be approved twice.',
   'amendLeave': 'Amend the leave',
   'amendLeaveHint':
       'The leave was approved. Changing it keeps the old range and writes this change as its own record, with its date and your reason.',
@@ -1948,6 +1950,8 @@ const Map<String, String> _ar = {
   'blockerBlocks': 'البلوكات',
   'blockerNoDay': 'غياب يوم صالح',
   'blockerFree': 'دكتور كان فاضي والبوست فضل مفتوح',
+  'approveWhyClosed':
+      'الشهر مقفول: اعتمده {by} بتاريخ {at}. مينفعش يتعتمد مرتين.',
   'amendLeave': 'تعديل الإجازة',
   'amendLeaveHint':
       'الإجازة معتمدة. التعديل بيحفظ المدى القديم ويسجّل التغيير كسجل لوحده بتاريخه وسببك.',
