@@ -12,6 +12,12 @@ import 'widgets.dart';
 /// One widget draws it for Month, for Rota's Grid and for Rota's Week, so those
 /// three cannot drift apart: the same row height, the same columns, the same
 /// marks. Rota adds nothing to it and Month adds nothing to it.
+/// The core codes a short day is missing, written so a reader can split them
+/// back into codes. `missing.join()` with no separator ran `A`, `B` and `C`
+/// together into `ABC`, which is one word and not three codes; the middle dot
+/// keeps each code its own letter in a column nine pixels wide.
+String _codesText(Iterable<String> codes) => codes.join('\u00B7');
+
 class MonthTable extends StatefulWidget {
   final MonthSchedule schedule;
   final DepartmentConfig? config;
@@ -429,7 +435,7 @@ class _MonthTableState extends State<MonthTable> {
     // A reader scanning the calendar reads the header row; a short day that only
     // marks itself two rows down is a day that looks covered from the top.
     final short = day?.isShort ?? false;
-    final mark = short ? day!.missing.join() : null;
+    final mark = short ? _codesText(day!.missing) : null;
     // The day the reader came for, marked in the head: the strip on Today
     // names a day, and the month must say which column that is.
     final focused = widget.focusDay != null &&
@@ -725,7 +731,7 @@ class _MonthTableState extends State<MonthTable> {
                   fontWeight: FontWeight.w700,
                   color: colour)),
           if (short)
-            Text(day.missing.join(),
+            Text(_codesText(day.missing),
                 maxLines: 1,
                 style: TextStyle(
                     fontFamily: 'Tajawal',
