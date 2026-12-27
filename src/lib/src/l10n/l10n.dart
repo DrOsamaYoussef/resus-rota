@@ -1116,6 +1116,16 @@ const Map<String, String> _en = {
   'rotaThisMonth': 'THIS MONTH',
   'rotaCoreRule': 'cover {n} a day',
   'rotaDaysShort': 'days short of the cover you set',
+  // Rule 51: a month that could not be solved is reported short by the least
+  // number of shifts AND says what blocked the solution - rest, blocks, or no
+  // eligible day. The old line named the shortfall and stopped, which is half
+  // of what the rule asks for.
+  'monthShort': 'This month is short by {n} shifts.',
+  'monthShortBlocked': 'What blocked the solution: {list}.',
+  'blockerRest': 'rest',
+  'blockerBlocks': 'blocks',
+  'blockerNoDay': 'no eligible day',
+  'blockerFree': 'an eligible doctor was free',
   // 26 December 2026: the figure counts CORE posts, and the bare word
   // "placed" read as every shift in the month. The line says core.
   'rotaCoreFilledLine':
@@ -1920,6 +1930,12 @@ const Map<String, String> _ar = {
   'rotaThisMonth': 'هذا الشهر',
   'rotaCoreRule': 'الغطاء {n} في اليوم',
   'rotaDaysShort': 'يوم ناقص عن الغطاء اللي حددته',
+  'monthShort': 'الشهر ناقص {n} شيفت.',
+  'monthShortBlocked': 'اللي منع الحل: {list}.',
+  'blockerRest': 'الراحة',
+  'blockerBlocks': 'البلوكات',
+  'blockerNoDay': 'غياب يوم صالح',
+  'blockerFree': 'دكتور كان فاضي والبوست فضل مفتوح',
   'rotaCoreFilledLine':
       '{filled} شيفت أساسي متغطي · الغطاء محتاج {needed}',
   'rotaShortOn': 'ناقص {detail}',

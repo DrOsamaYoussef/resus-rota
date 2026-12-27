@@ -322,6 +322,7 @@ class _MonthPageState extends State<MonthPage> {
           // one the approve row replaced - so the index that holds the grid is
           // 0 embedded and 1 otherwise, and nothing else moves.
           if (!asList && index == (widget.embedded ? 0 : 1)) {
+            final short = _shortSentence(context, schedule);
             // The month's own table, and under it the month's own numbers.
             // Rota's Grid draws this same widget, so the two cannot disagree
             // about a row height, a column or the CORE row.
@@ -347,6 +348,9 @@ class _MonthPageState extends State<MonthPage> {
                 // numbers that describe it - and a gap between them made the card
                 // look like a separate box about something else.
                 MonthSummaryCard(schedule: schedule, config: config),
+                // Rule 51: a month the search could not solve says so with the
+                // least number of shifts AND with what blocked the solution.
+                if (short != null) short,
                 // Under the grid, not above it: he reads the month, then signs.
                 // Embedded, the month's one action is the Approve row at the
                 // top of the screen; a second set of buttons under the grid is
@@ -693,6 +697,74 @@ class _MonthPageState extends State<MonthPage> {
   /// department carries. It never borrows a doctor's name, and it asks for the
   /// head's identity rather than guessing one. Both the card's button and the
   /// sheet's "approve anyway" come through here.
+  /// Rule 51's sentence, once, under the month's numbers.
+  ///
+  /// The rule asks a short month for two things: the least number of shifts it
+  /// is short, and what blocked the solution - rest, blocks, or no eligible
+  /// day. Both are read off the month's own report and never recomputed here:
+  /// `shortfall` is the cover posts nobody holds (rule 32), and every open post
+  /// carries the reason `openPostReason` worked out from the finished month -
+  /// the same four words rule 51 uses, plus `free` for the case the rule
+  /// forbids, an eligible doctor left free while the post stayed open. A reason
+  /// that did not occur is not printed.
+  ///
+  /// Returns null when the month is not short: a full month says nothing.
+  Widget? _shortSentence(BuildContext context, MonthSchedule schedule) {
+    final report = schedule.report;
+    if (report.shortfall <= 0) return null;
+    final l = L10n.of(context);
+    var rest = 0;
+    var blocks = 0;
+    var noDay = 0;
+    var free = 0;
+    for (final note in report.notes) {
+      if (note.code != 'unfilledPost') continue;
+      switch ('${note.params['reason']}') {
+        case openForRest:
+          rest++;
+        case openForBlocks:
+          blocks++;
+        case openForFree:
+          free++;
+        default:
+          noDay++;
+      }
+    }
+    final names = <String>[
+      if (rest > 0) l.t('blockerRest'),
+      if (blocks > 0) l.t('blockerBlocks'),
+      if (noDay > 0) l.t('blockerNoDay'),
+      if (free > 0) l.t('blockerFree'),
+    ];
+    final first =
+        l.t('monthShort').replaceAll('{n}', l.digits('${report.shortfall}'));
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(first,
+              key: const Key('month-short-sentence'),
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: paletteOf(context).text)),
+          if (names.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                  l
+                      .t('monthShortBlocked')
+                      .replaceAll('{list}', names.join(' · ')),
+                  key: const Key('month-short-blockers'),
+                  style: TextStyle(
+                      fontSize: 13, color: paletteOf(context).muted)),
+            ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _approve(BuildContext context, AppStore store, L10n l,
       MonthSchedule month) async {
     var outcome = await store.approveActive(month);
