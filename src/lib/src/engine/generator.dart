@@ -248,6 +248,40 @@ class RosterEngine {
     final absentDebt = _absentDebt(dates, monthAbsences);
     final surplus = rawSurplus > absentDebt ? rawSurplus - absentDebt : 0;
 
+    // Rule 35 and rule 67 item 6: when the numbers cannot cover the cover, the
+    // overtime card adds capacity - the requirement stays and the ceiling rises
+    // to meet it. This engine used to hand overtime to the server ("overtime is
+    // the server's pass" below) and leave the posts open, so a month built on
+    // the web carried a shortfall the card was meant to close. Measured 27
+    // December 2026 on this engine: two doctors at five shifts against 28 posts
+    // filled 10 of 28 with a five-day card and 10 of 28 without it, a difference
+    // of zero, and no overtime note at all.
+    //
+    // The allowance is the doctor's own card number; a department that sets the
+    // card as days instead gives every doctor the card's days in this month, and
+    // the extra may then land only on those days.
+    final cardDays = <String>{};
+    for (final day in config.rules.overtimeDays) {
+      final parsed = DateTime.tryParse(day);
+      if (parsed != null && parsed.year == year && parsed.month == month) {
+        cardDays.add(dateKey(parsed));
+      }
+    }
+    final overtimeExtra = <String, int>{};
+    if (capacity < requirement) {
+      final room = requirement - capacity;
+      var given = 0;
+      for (final doctor in config.doctors) {
+        if (given >= room) break;
+        var allowance = doctor.overtimeShifts;
+        if (allowance <= 0 && cardDays.isNotEmpty) allowance = cardDays.length;
+        if (allowance <= 0) continue;
+        final take = allowance < room - given ? allowance : room - given;
+        overtimeExtra[doctor.id] = take;
+        given += take;
+      }
+    }
+
     // Rule 51: the retries walk more than one arrangement of the month - the
     // days forwards, backwards and thinnest first, and with longer or shorter
     // blocks kept - before a post is left open. The first three attempts are
@@ -305,6 +339,8 @@ class RosterEngine {
           traceScores: traceScores,
           traceGather: traceGather,
           startDates: startDates,
+          overtimeExtra: overtimeExtra,
+          overtimeDays: cardDays,
           // The month-level hard-rule check, handed down because `validate` is
           // a method of this class and the pass that needs it lives on the
           // month being built. See [_Attempt.monthBreaches].
@@ -618,8 +654,14 @@ class RosterEngine {
       // capacity covering the minimum it is a defect and says so under its own
       // code, so "no breaches" can never stand in for "the engine kept to the
       // numbers".
+      // The card is the last resort when the numbers could not cover the cover
+      // at all - the case the card exists for - whether or not the extra closed
+      // every post. Above the numbers with capacity to spare is another thing
+      // entirely and says so under its own code.
       notes.add(ReportNote(
-          shortfall > 0 ? 'overtimeLastResort' : 'overtimeWithoutShortfall',
+          (shortfall > 0 || capacity < baseRequirement)
+              ? 'overtimeLastResort'
+              : 'overtimeWithoutShortfall',
           {'value': excess, 'doctors': overByEngine}));
     }
 
@@ -1261,6 +1303,12 @@ class _Attempt {
   }
   final Map<String, Map<String, String>> worked = {}; // date -> doctor -> code
   final Map<String, int> need = {};
+
+  /// Rule 35: how far above his own number each doctor may go, from the card.
+  final Map<String, int> overtimeExtra;
+
+  /// The card's days in this month. Empty when the card names numbers instead.
+  final Set<String> overtimeDays;
   final List<ReportNote> notes = [];
 
   _Attempt(this.config, this.dates, this.rng,
@@ -1272,6 +1320,8 @@ class _Attempt {
       DateTime? frozenUntil,
       this.absences = const [],
       this.startDates = const {},
+      this.overtimeExtra = const {},
+      this.overtimeDays = const {},
       this.traceScores = false,
       this.traceGather = false,
       required this.monthBreaches}) {
@@ -1283,7 +1333,9 @@ class _Attempt {
       worked[key] = {};
     }
     for (final d in config.doctors) {
-      need[d.id] = d.targetShifts;
+      // Rule 35: the card's allowance is capacity, so the need starts above the
+      // number rather than the number being raised anywhere else.
+      need[d.id] = d.targetShifts + (overtimeExtra[d.id] ?? 0);
       history[d.id] = _readTail(previousMonth, d.id);
     }
     // The worked days are copied in first, so the extra cover goes where it can
@@ -2045,7 +2097,12 @@ class _Attempt {
       }
     }
     for (final doctor in config.doctors) {
-      need[doctor.id] = doctor.targetShifts - (counts[doctor.id] ?? 0);
+      // Rule 35: the card's allowance is part of the ceiling every time the
+      // need is recomputed, not only at construction - the cover pass resets it
+      // here, and a ceiling that forgets the card closes no post.
+      need[doctor.id] = doctor.targetShifts +
+          (overtimeExtra[doctor.id] ?? 0) -
+          (counts[doctor.id] ?? 0);
     }
   }
 
@@ -3311,6 +3368,14 @@ class _Attempt {
     final out = <String>[];
     for (final doctor in config.doctors) {
       if ((need[doctor.id] ?? 0) <= 0) continue;
+      // Rule 35: a days card is days, not a licence to add the extra anywhere.
+      // Once the doctor holds his own number, he may only take the extra on a
+      // day the card set aside.
+      if (overtimeDays.isNotEmpty &&
+          (need[doctor.id] ?? 0) <= (overtimeExtra[doctor.id] ?? 0) &&
+          !overtimeDays.contains(key)) {
+        continue;
+      }
       if (worked[key]!.containsKey(doctor.id)) continue;
       if (!doctor.allows(code)) continue;
       if (doctor.unavailableDates.contains(key)) continue;
