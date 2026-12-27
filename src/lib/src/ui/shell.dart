@@ -87,6 +87,13 @@ class _HomeShellState extends State<HomeShell> {
 
   String _label(L10n l) => '${l.month(month)} $year';
 
+  /// The month that holds today, for the bar on Today. Same source as the
+  /// cards: the device date, not the month in hand.
+  String _todayLabel(L10n l) {
+    final now = DateTime.now();
+    return '${l.month(now.month)} ${now.year}';
+  }
+
   /// Why this month cannot be built, as the key the screen shows, or null when
   /// it can. Three facts and no others, each named: no department at all, no
   /// doctors, no cover.
@@ -269,7 +276,11 @@ class _HomeShellState extends State<HomeShell> {
           index: _tab,
           children: [
             TodayScreen(
-              header: _MonthBar(label: _label(l), onShiftMonth: _shiftMonth),
+              // Today names the month it is about and does not switch it: the
+              // cards under this bar answer "what is happening now", so a bar
+              // that could move to another month made the screen contradict
+              // itself. Month and Rota keep the switcher.
+              header: _MonthBar(label: _todayLabel(l)),
               store: store,
               config: config,
               // Today reads the approved rota, not the month in hand: what is
@@ -452,11 +463,34 @@ class _TabBody extends StatelessWidget {
 
 class _MonthBar extends StatelessWidget {
   final String label;
-  final void Function(int) onShiftMonth;
-  const _MonthBar({required this.label, required this.onShiftMonth});
+
+  /// Null on Today: that bar names the month the screen is showing and does not
+  /// move it. A month switcher on a screen about today promised a move the
+  /// screen then contradicted - measured on the published build at 390 on 27
+  /// December: the bar read February 2027 while the card under it said Sun 27
+  /// December. Month and Rota keep the switcher, which is where a month is
+  /// actually chosen (his decision, 27 December).
+  final void Function(int)? onShiftMonth;
+  const _MonthBar({required this.label, this.onShiftMonth});
 
   @override
   Widget build(BuildContext context) {
+    final shift = onShiftMonth;
+    if (shift == null) {
+      return Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(label,
+                  key: const Key('today-month-label'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium),
+            ),
+          ),
+        ],
+      );
+    }
     return Row(
       children: [
         // The row mirrors in a right-to-left locale but the icons do not, so the
@@ -465,7 +499,7 @@ class _MonthBar extends StatelessWidget {
         // chevron_left/chevron_right read as reversed there, which is what he
         // reported on 22 December.
         IconButton(
-          onPressed: () => onShiftMonth(-1),
+          onPressed: () => shift(-1),
           icon: Icon(backChevron(context)),
         ),
         Expanded(
@@ -474,7 +508,7 @@ class _MonthBar extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium),
         ),
         IconButton(
-          onPressed: () => onShiftMonth(1),
+          onPressed: () => shift(1),
           icon: Icon(forwardChevron(context)),
         ),
       ],

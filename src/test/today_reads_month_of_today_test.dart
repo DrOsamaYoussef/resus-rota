@@ -75,9 +75,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // The bar opens on the last month stored - February - which is the state
-    // the app opens in after a month is built.
-    expect(find.text('February 2027'), findsWidgets);
+    // The store's month in hand is February (the last one stored), which is
+    // the state the app opens in after a month is built. The bar no longer
+    // shows it - it names the month that holds today, and
+    // today_bar_names_today_test.dart holds that - so what is asserted here is
+    // the card, which is what this test is about.
 
     // The doctor on duty today, read from the month that holds today.
     final december = store.monthFor(2026, 12)!;
