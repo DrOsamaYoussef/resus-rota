@@ -147,7 +147,7 @@ class _TodayScreenState extends State<TodayScreen>
           MaterialPageRoute(builder: (_) => const RequestsPage()),
         ),
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 10),
       _OnDutyCard(
         config: widget.config,
         draftMonth: widget.draftMonth,
@@ -155,7 +155,7 @@ class _TodayScreenState extends State<TodayScreen>
         now: now,
         todayKey: key,
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 10),
       if (schedule != null) ...[
         _SevenDaysCard(
           config: widget.config,
@@ -163,13 +163,13 @@ class _TodayScreenState extends State<TodayScreen>
           now: now,
           onOpenDay: widget.onOpenDay,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
       ],
       // The department card names the department whose rota this is. It is not
       // a door: the department's room is reachable from its own destination, and
       // nothing on this screen is reachable two ways.
       _DepartmentLine(config: widget.config, onOpen: widget.onOpenDepartment),
-      const SizedBox(height: 12),
+      const SizedBox(height: 10),
       _MonthCard(
         schedule: schedule,
         month: widget.month,
@@ -250,7 +250,7 @@ class _RequestsCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+          padding: const EdgeInsets.fromLTRB(18, 9, 18, 9),
           child: Row(
             children: [
               Expanded(
@@ -345,10 +345,22 @@ class _OnDutyRows extends StatelessWidget {
     final l = L10n.of(context);
     final minutes = _minutesOfDay(now);
 
+    // The order is the day's own order, and a window that runs past midnight
+    // began YESTERDAY. Sorting on the start clock alone put the running night
+    // shift (23:00-07:00) last, under every shift that had not begun yet, and
+    // the rule that marks "now" then had nowhere to go but the top of the list.
+    // Measured on the build of 27 December at 06:44: the rule sat above the
+    // first row instead of at the point where the day has got to.
+    int dayOrder(Slot slot) {
+      final shift = config?.shiftByCode(slot.code);
+      final start = shift?.startMin ?? 0;
+      final end = shift?.endMin ?? 0;
+      if (start == end || end > start) return start;
+      return start - 1440;
+    }
+
     final ordered = [...slots]..sort((a, b) {
-        final sa = config?.shiftByCode(a.code)?.startMin ?? 0;
-        final sb = config?.shiftByCode(b.code)?.startMin ?? 0;
-        return sa.compareTo(sb);
+        return dayOrder(a).compareTo(dayOrder(b));
       });
 
     final rows = <Widget>[];
@@ -375,7 +387,9 @@ class _OnDutyRows extends StatelessWidget {
       final doctor = _doctorName(config, slot.doctorId);
       final onCall = _callHandler(config, slot.doctorId);
 
-      rows.add(Padding(
+      rows.add(KeyedSubtree(
+        key: ValueKey('on-duty-row-${slot.code}'),
+        child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: current
             ? NowShiftRow(
@@ -385,6 +399,7 @@ class _OnDutyRows extends StatelessWidget {
                 window: window,
                 remaining: endsIn,
                 colour: _rowColour(context, shift, config),
+                frameColour: paletteOf(context).accent,
                 onCall: onCall,
               )
             : _ShiftRow(
@@ -394,10 +409,11 @@ class _OnDutyRows extends StatelessWidget {
                 window: window,
                 startsIn: isNext ? startsIn : null,
                 tint: isNext,
+                dim: ended,
                 colour: _rowColour(context, shift, config),
                 onCall: onCall,
               ),
-      ));
+      )));
     }
     if (!ruleDrawn) rows.add(_NowRule(now: now));
 
@@ -441,12 +457,19 @@ class NowShiftRow extends StatefulWidget {
   final String? window;
   final int remaining;
   final Color colour;
+
+  /// The colour of the frame and of the note under the name. The chip keeps
+  /// [colour], the code's own colour: the approved design of 21 December draws
+  /// the running row in the palette's teal whatever code it carries, and draws
+  /// the code chip in that code's colour inside it.
+  final Color? frameColour;
   final VoidCallback? onCall;
 
   const NowShiftRow({
     super.key,
     required this.code,
     required this.colour,
+    this.frameColour,
     this.doctor,
     this.window,
     this.remaining = 0,
@@ -477,9 +500,11 @@ class _NowShiftRowState extends State<NowShiftRow>
   @override
   Widget build(BuildContext context) {
     final l = L10n.of(context);
-    // 24 Dec: the design's row, not a glow. A cream ground and one thin amber
-    // rule; nothing pulses and nothing blurs. The halo read as a highlight on
-    // top of the row; the design frames the row instead.
+    // 21 Dec design, measured: the running row is framed in the palette's teal
+    // (#0E8A8A) on a fill of the same teal at 8% over white, which reads
+    // (236,246,246) - the design's own fill. The chip inside keeps the code's
+    // colour, so a night shift still carries its violet chip.
+    final frame = widget.frameColour ?? widget.colour;
     return AnimatedBuilder(
       animation: _halo,
       builder: (context, _) => Container(
@@ -492,12 +517,12 @@ class _NowShiftRowState extends State<NowShiftRow>
       height: 52,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: widget.colour.withValues(alpha: 0.10),
+        color: frame.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: widget.colour.withValues(alpha: 0.55), width: 1),
+        border: Border.all(color: frame.withValues(alpha: 0.55), width: 1),
         boxShadow: [
           BoxShadow(
-            color: widget.colour.withValues(alpha: 0.10 + 0.12 * _halo.value),
+            color: frame.withValues(alpha: 0.10 + 0.12 * _halo.value),
             blurRadius: 14,
             spreadRadius: 1,
           ),
@@ -516,7 +541,7 @@ class _NowShiftRowState extends State<NowShiftRow>
             note: widget.remaining > 0
                 ? _remainingText(l, widget.remaining)
                 : null,
-            noteColour: widget.colour,
+            noteColour: frame,
           ),
         ],
         ),
@@ -550,6 +575,11 @@ class _ShiftRow extends StatelessWidget {
   /// draws it: no border, no halo, just the shift's colour behind the row.
   final bool tint;
 
+  /// A shift that has finished today. The design fades the whole row out
+  /// rather than dressing it: at 17:51 on its 21 December screen the finished
+  /// 07:00-15:00 row is light grey, with no chip frame and no note.
+  final bool dim;
+
   const _ShiftRow({
     super.key,
     required this.code,
@@ -559,6 +589,7 @@ class _ShiftRow extends StatelessWidget {
     this.startsIn,
     this.onCall,
     this.tint = false,
+    this.dim = false,
   });
 
   @override
@@ -579,23 +610,31 @@ class _ShiftRow extends StatelessWidget {
     // top and bottom account for the 2.0. Fixed, so the row that has no note
     // is the same height as the one that has - the design draws row C, with no
     // note, at 50.5 and row B, with a note, at 50.0.
-    if (!tint) {
-      return SizedBox(
-        height: 50,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Center(child: body),
-        ),
-      );
-    }
-    return Container(
-      height: 50,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: colour.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Center(child: body),
+    // The design's fade, measured off its finished row: the ink drops to the
+    // palette's muted grey and the chip keeps its shape at reduced strength.
+    const dimmed = 0.45;
+    final Widget row = !tint
+        ? SizedBox(
+            height: 50,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Center(child: body),
+            ),
+          )
+        : Container(
+            height: 50,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: colour.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Center(child: body),
+          );
+    if (!dim) return row;
+    return Opacity(
+      key: const Key('on-duty-ended'),
+      opacity: dimmed,
+      child: row,
     );
   }
 }
@@ -967,7 +1006,7 @@ class _SevenDaysCard extends StatelessWidget {
         child: InkWell(
           onTap: onOpenDay == null ? null : () => onOpenDay!(day),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+            padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
             decoration: BoxDecoration(
               // A short day carries the same cream ground and amber edge the
               // month screen gives it; today keeps the navy frame.
@@ -988,14 +1027,17 @@ class _SevenDaysCard extends StatelessWidget {
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
-                      ?.copyWith(color: p.muted, fontSize: 10),
+                      ?.copyWith(color: p.muted, fontSize: 9),
                 ),
                 Text(
                   l.digits('${day.day}'),
                   style: Theme.of(context)
                       .textTheme
                       .bodyMedium
-                      ?.copyWith(color: numberColour, fontWeight: FontWeight.w600),
+                      ?.copyWith(
+                          color: numberColour,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14),
                 ),
                 Text(
                   // No rota, no ratio: one dash in the quiet ink, so the strip
@@ -1006,9 +1048,9 @@ class _SevenDaysCard extends StatelessWidget {
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
-                      ?.copyWith(color: ratioColour, fontSize: 10),
+                      ?.copyWith(color: ratioColour, fontSize: 9),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 // The bar is the ratio: a track the width of the cell, and the
                 // covered part of it filled. A bar that only changes colour
                 // cannot be read at a glance from across a desk.
@@ -1045,7 +1087,7 @@ class _SevenDaysCard extends StatelessWidget {
 
     return SectionCard(
       title: l.t('nextSevenDays'),
-      gap: 9,
+      gap: 6,
       trailing: Text(
         l.t('coveredNeeded'),
         style: Theme.of(context)
@@ -1180,7 +1222,7 @@ class _Body extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+      padding: const EdgeInsets.fromLTRB(15, 14, 15, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
