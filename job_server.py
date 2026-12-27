@@ -37,6 +37,7 @@ Nothing is stored beyond the process: a finished job is kept for a few minutes s
 the client can collect it, then dropped.
 """
 
+import hashlib
 import json
 import os
 import threading
@@ -47,9 +48,31 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import cpsat_engine
 
-# Bumped by hand when the engine image changes, so /health can prove which image
-# is actually running. 21 Dec: added to prove the Workers Builds image route.
-ENGINE_REVISION = 'rev-2026-12-21-i'
+# The revision of the image that is actually serving. The deploy sets it, so
+# /health proves which image is running instead of saying "unknown"; the default
+# is the last revision bumped by hand (21 Dec: added to prove the Workers Builds
+# image route).
+ENGINE_REVISION = os.environ.get('ENGINE_REVISION') or 'rev-2026-12-21-i'
+
+
+def _source_digest():
+    """A digest of the code that is running, so /health can be compared with a
+    tree: the same two files in the same order give the same twelve characters.
+    The deploy cannot fake it, and a tree that differs from the image shows it."""
+    h = hashlib.sha256()
+    here = os.path.dirname(os.path.abspath(__file__))
+    for name in ('cpsat_engine.py', 'job_server.py'):
+        path = os.path.join(here, name)
+        h.update(name.encode())
+        try:
+            with open(path, 'rb') as fh:
+                h.update(fh.read())
+        except OSError:
+            h.update(b'missing')
+    return h.hexdigest()[:12]
+
+
+SOURCE_DIGEST = _source_digest()
 
 JOBS = {}
 JOBS_LOCK = threading.Lock()
@@ -124,7 +147,8 @@ class Handler(BaseHTTPRequestHandler):
         _prune()
         if self.path == '/health':
             self._send(200, {'ok': True, 'solver': cpsat_engine.__name__,
-                             'imageRevision': ENGINE_REVISION})
+                             'imageRevision': ENGINE_REVISION,
+                             'sourceDigest': SOURCE_DIGEST})
             return
         if self.path.startswith('/solve/'):
             job_id = self.path.split('/solve/', 1)[1]
