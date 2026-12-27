@@ -27,11 +27,16 @@ class ResusRotaApp extends StatelessWidget {
   /// replaced - a doctor with both sees the same screen either way.
   final AccountsSessionStore? sessions;
 
+  /// A build can name the language it opens in (`--dart-define=APP_LOCALE`);
+  /// the store's own language is the default and stays the head's choice.
+  final Locale? localeOverride;
+
   const ResusRotaApp(
       {super.key,
       required this.store,
       this.link = DoctorLink.none,
-      this.sessions});
+      this.sessions,
+      this.localeOverride});
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +49,7 @@ class ResusRotaApp extends StatelessWidget {
           child: MaterialApp(
             title: 'Resus-Rota',
             debugShowCheckedModeBanner: false,
-            locale: Locale(store.languageCode),
+            locale: localeOverride ?? Locale(store.languageCode),
             supportedLocales: L10n.supported,
             localizationsDelegates: const [
               L10nDelegate(),

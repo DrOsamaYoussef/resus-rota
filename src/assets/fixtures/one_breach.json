@@ -1,0 +1,720 @@
+{
+  "departments": [
+    {
+      "id": "example-one-breach",
+      "owner": null,
+      "revision": 1,
+      "updatedAt": null,
+      "name": "Emergency Department",
+      "hospital": "Example Hospital",
+      "headName": "Dr. Salma Al-Rashid",
+      "headTitle": "Head of Department",
+      "chiefSignature": "Chief, A & E Dept",
+      "directorSignature": "Director, Medical Administration",
+      "directorName": "",
+      "coverage": {
+        "1": [
+          "A"
+        ],
+        "2": [
+          "A"
+        ],
+        "3": [
+          "A"
+        ],
+        "4": [
+          "A"
+        ],
+        "5": [
+          "A"
+        ],
+        "6": [
+          "A"
+        ],
+        "7": [
+          "A"
+        ]
+      },
+      "dayCover": {},
+      "shiftCodes": [
+        {
+          "code": "A",
+          "label": "Morning",
+          "start": "07:00",
+          "end": "15:00",
+          "distributable": true
+        }
+      ],
+      "rules": {
+        "maxConsecutiveShifts": 10,
+        "maxConsecutiveNights": 2,
+        "minRestHours": 11,
+        "noBackwardShiftWithoutDayOff": true,
+        "blockTarget": 0,
+        "nightStart": "18:00",
+        "nightWindowSet": false,
+        "lookBackDays": 5,
+        "blockMaxDays": null,
+        "maxBlocks": null,
+        "maxSingleDayBlocks": null,
+        "maxFamilySwitches": null,
+        "maxHoursPerDay": null,
+        "maxHoursPerWeek": null,
+        "maxHoursPerMonth": null,
+        "minHoursPerMonth": null,
+        "reviewDeadlineHours": 72,
+        "fairnessTolerance": 1,
+        "emptyPostPriority": [],
+        "searchBudgetMinutes": 2,
+        "searchBudgetAttempts": 200,
+        "fairnessWindow": 1,
+        "overtimeDays": [],
+        "overtimeAcceptPercent": null,
+        "surplusOrder": [],
+        "weekStart": 1,
+        "daysOffPerLongBlock": 2,
+        "daysOffPerShortBlock": 1,
+        "daysOffBlockThreshold": 3,
+        "maxDaysOffInRow": 17
+      },
+      "doctors": [
+        {
+          "id": "d1",
+          "name": "Dr. Layla Haddad",
+          "role": "Consultant",
+          "targetShifts": 9,
+          "allowedCodes": [
+            "A"
+          ],
+          "preferredCodes": [
+            "A"
+          ],
+          "unavailableDates": [],
+          "worksWeekends": true,
+          "pins": []
+        },
+        {
+          "id": "d2",
+          "name": "Dr. Omar Nasser",
+          "role": "Consultant",
+          "targetShifts": 8,
+          "allowedCodes": [
+            "A"
+          ],
+          "preferredCodes": [
+            "A"
+          ],
+          "unavailableDates": [],
+          "worksWeekends": true,
+          "pins": []
+        },
+        {
+          "id": "d3",
+          "name": "Dr. Rana Habib",
+          "role": "Consultant",
+          "targetShifts": 8,
+          "allowedCodes": [
+            "A"
+          ],
+          "preferredCodes": [
+            "A"
+          ],
+          "unavailableDates": [],
+          "worksWeekends": true,
+          "pins": []
+        },
+        {
+          "id": "d4",
+          "name": "Dr. Samir Khoury",
+          "role": "Consultant",
+          "targetShifts": 6,
+          "allowedCodes": [
+            "A"
+          ],
+          "preferredCodes": [
+            "A"
+          ],
+          "unavailableDates": [],
+          "worksWeekends": true,
+          "pins": []
+        }
+      ],
+      "weekendDays": [
+        5,
+        6
+      ],
+      "logoDataUri": null,
+      "logoPosition": "left",
+      "isStarter": false,
+      "paperSize": "A4",
+      "prorateTarget": true,
+      "holidays": [],
+      "settingsVersion": 1,
+      "reviewHours": 72,
+      "leaveTypes": []
+    }
+  ],
+  "months": {
+    "example-one-breach|2027-01": {
+      "rotaHash": "708cd71283f8262ab00dc569c0b24907228dbf1496475c4de286cb9ef429d20b",
+      "year": 2027,
+      "month": 1,
+      "state": "draft",
+      "approvedBy": null,
+      "approvedAt": null,
+      "revision": 1,
+      "exportCount": 0,
+      "exportSuperseded": false,
+      "updatedAt": null,
+      "seed": 202701,
+      "provisional": true,
+      "solverVersion": "local-greedy-1",
+      "audit": [],
+      "days": {
+        "2027-01-01": [
+          {
+            "code": "A",
+            "doctorId": "d2",
+            "pinned": false
+          }
+        ],
+        "2027-01-02": [
+          {
+            "code": "A",
+            "doctorId": "d4",
+            "pinned": false
+          }
+        ],
+        "2027-01-03": [
+          {
+            "code": "A",
+            "doctorId": "d2",
+            "pinned": false
+          }
+        ],
+        "2027-01-04": [
+          {
+            "code": "A",
+            "doctorId": "d2",
+            "pinned": false
+          }
+        ],
+        "2027-01-05": [
+          {
+            "code": "A",
+            "doctorId": "d2",
+            "pinned": false
+          }
+        ],
+        "2027-01-06": [
+          {
+            "code": "A",
+            "doctorId": "d2",
+            "pinned": false
+          }
+        ],
+        "2027-01-07": [
+          {
+            "code": "A",
+            "doctorId": "d3",
+            "pinned": false
+          }
+        ],
+        "2027-01-08": [
+          {
+            "code": "A",
+            "doctorId": "d3",
+            "pinned": false
+          }
+        ],
+        "2027-01-09": [
+          {
+            "code": "A",
+            "doctorId": "d3",
+            "pinned": false
+          }
+        ],
+        "2027-01-10": [
+          {
+            "code": "A",
+            "doctorId": "d3",
+            "pinned": false
+          }
+        ],
+        "2027-01-11": [
+          {
+            "code": "A",
+            "doctorId": "d3",
+            "pinned": false
+          }
+        ],
+        "2027-01-12": [
+          {
+            "code": "A",
+            "doctorId": "d3",
+            "pinned": false
+          }
+        ],
+        "2027-01-13": [
+          {
+            "code": "A",
+            "doctorId": "d3",
+            "pinned": false
+          }
+        ],
+        "2027-01-14": [
+          {
+            "code": "A",
+            "doctorId": "d2",
+            "pinned": false
+          }
+        ],
+        "2027-01-15": [
+          {
+            "code": "A",
+            "doctorId": "d1",
+            "pinned": false
+          }
+        ],
+        "2027-01-16": [
+          {
+            "code": "A",
+            "doctorId": "d1",
+            "pinned": false
+          }
+        ],
+        "2027-01-17": [
+          {
+            "code": "A",
+            "doctorId": "d1",
+            "pinned": false
+          }
+        ],
+        "2027-01-18": [
+          {
+            "code": "A",
+            "doctorId": "d1",
+            "pinned": false
+          }
+        ],
+        "2027-01-19": [
+          {
+            "code": "A",
+            "doctorId": "d1",
+            "pinned": false
+          }
+        ],
+        "2027-01-20": [
+          {
+            "code": "A",
+            "doctorId": "d1",
+            "pinned": false
+          }
+        ],
+        "2027-01-21": [
+          {
+            "code": "A",
+            "doctorId": "d1",
+            "pinned": false
+          }
+        ],
+        "2027-01-22": [
+          {
+            "code": "A",
+            "doctorId": "d4",
+            "pinned": false
+          }
+        ],
+        "2027-01-23": [
+          {
+            "code": "A",
+            "doctorId": "d2",
+            "pinned": false
+          }
+        ],
+        "2027-01-24": [
+          {
+            "code": "A",
+            "doctorId": "d4",
+            "pinned": false
+          }
+        ],
+        "2027-01-25": [
+          {
+            "code": "A",
+            "doctorId": "d4",
+            "pinned": false
+          }
+        ],
+        "2027-01-26": [
+          {
+            "code": "A",
+            "doctorId": "d4",
+            "pinned": false
+          }
+        ],
+        "2027-01-27": [
+          {
+            "code": "A",
+            "doctorId": "d4",
+            "pinned": false
+          }
+        ],
+        "2027-01-28": [
+          {
+            "code": "A",
+            "doctorId": "d1",
+            "pinned": false
+          }
+        ],
+        "2027-01-29": [
+          {
+            "code": "A",
+            "doctorId": "d1",
+            "pinned": false
+          }
+        ],
+        "2027-01-30": [
+          {
+            "code": "A",
+            "doctorId": "d2",
+            "pinned": false
+          }
+        ],
+        "2027-01-31": [
+          {
+            "code": "A",
+            "doctorId": "d3",
+            "pinned": false
+          }
+        ]
+      },
+      "report": {
+        "required": 31,
+        "filled": 31,
+        "notes": [
+          {
+            "code": "daysOffSpread",
+            "params": {
+              "before": 23,
+              "after": 19
+            }
+          },
+          {
+            "code": "overCeiling",
+            "params": {
+              "doctor": "d4",
+              "measure": "daysOffInRow",
+              "value": 19,
+              "cap": 17
+            }
+          }
+        ],
+        "perDoctor": {
+          "d1": 9,
+          "d2": 8,
+          "d3": 8,
+          "d4": 6
+        },
+        "targets": {
+          "d1": 9,
+          "d2": 8,
+          "d3": 8,
+          "d4": 6
+        },
+        "breaches": [],
+        "analysis": {
+          "d1": {
+            "doctorId": "d1",
+            "blocks": 2,
+            "singleDayBlocks": 0,
+            "familySwitches": 0,
+            "daysOffOwed": 3,
+            "daysOffTaken": 22,
+            "longestDaysOffRun": 14,
+            "overCeilings": []
+          },
+          "d2": {
+            "doctorId": "d2",
+            "blocks": 5,
+            "singleDayBlocks": 4,
+            "familySwitches": 0,
+            "daysOffOwed": 6,
+            "daysOffTaken": 23,
+            "longestDaysOffRun": 8,
+            "overCeilings": []
+          },
+          "d3": {
+            "doctorId": "d3",
+            "blocks": 2,
+            "singleDayBlocks": 1,
+            "familySwitches": 0,
+            "daysOffOwed": 3,
+            "daysOffTaken": 23,
+            "longestDaysOffRun": 17,
+            "overCeilings": []
+          },
+          "d4": {
+            "doctorId": "d4",
+            "blocks": 3,
+            "singleDayBlocks": 2,
+            "familySwitches": 0,
+            "daysOffOwed": 4,
+            "daysOffTaken": 25,
+            "longestDaysOffRun": 19,
+            "overCeilings": [
+              {
+                "measure": "daysOffInRow",
+                "value": 19,
+                "cap": 17
+              }
+            ]
+          }
+        },
+        "capacity": 31,
+        "baseRequirement": 31,
+        "requirement": 31,
+        "surplusPlaced": 0,
+        "surplus": 0,
+        "surplusUnplaced": 0,
+        "surplusRowPlaced": [],
+        "surplusFallback": 0,
+        "shortfall": 0,
+        "smallestChanges": [],
+        "fairnessRecorded": true,
+        "fairness": {
+          "decidedBy": "hardSet",
+          "undecided": true,
+          "ledgered": false,
+          "basis": "monthOnly",
+          "candidates": 6,
+          "coverUnfilled": 0,
+          "numberGap": 0,
+          "otherBreaches": 0,
+          "largestDeviationScaled": 7,
+          "totalDeviationScaled": 36,
+          "scale": 4,
+          "familySwitches": 0,
+          "preferenceMisses": 0,
+          "deviationByDoctorScaled": {
+            "d1": 12,
+            "d2": 4,
+            "d3": 4,
+            "d4": 16
+          },
+          "steps": [
+            {
+              "stage": "hardSet",
+              "best": 0,
+              "kept": 6
+            },
+            {
+              "stage": "numbers",
+              "best": 0,
+              "kept": 6
+            },
+            {
+              "stage": "otherHardRules",
+              "best": 0,
+              "kept": 6
+            },
+            {
+              "stage": "largestDeviation",
+              "best": 7,
+              "kept": 6
+            },
+            {
+              "stage": "totalDeviation",
+              "best": 36,
+              "kept": 6
+            },
+            {
+              "stage": "gathering",
+              "best": 0,
+              "kept": 6
+            },
+            {
+              "stage": "preferences",
+              "best": 0,
+              "kept": 6
+            }
+          ]
+        },
+        "familySwitchTrace": {
+          "afterCover": 0,
+          "afterCoverMove": 0,
+          "afterSurplus": 0,
+          "afterSurplusFill": 0,
+          "afterSpread": 0,
+          "afterBalance": 0,
+          "afterGather": 0,
+          "afterFinal": 0
+        }
+      },
+      "terms": {
+        "numbers": {
+          "d1": 9,
+          "d2": 8,
+          "d3": 8,
+          "d4": 6
+        },
+        "settingsVersion": 1,
+        "takenAt": "2026-12-27T10:22:29.172039",
+        "settings": {
+          "id": "example-one-breach",
+          "owner": null,
+          "revision": 1,
+          "updatedAt": null,
+          "name": "Emergency Department",
+          "hospital": "Example Hospital",
+          "headName": "Dr. Salma Al-Rashid",
+          "headTitle": "Head of Department",
+          "chiefSignature": "Chief, A & E Dept",
+          "directorSignature": "Director, Medical Administration",
+          "directorName": "",
+          "coverage": {
+            "1": [
+              "A"
+            ],
+            "2": [
+              "A"
+            ],
+            "3": [
+              "A"
+            ],
+            "4": [
+              "A"
+            ],
+            "5": [
+              "A"
+            ],
+            "6": [
+              "A"
+            ],
+            "7": [
+              "A"
+            ]
+          },
+          "dayCover": {},
+          "shiftCodes": [
+            {
+              "code": "A",
+              "label": "Morning",
+              "start": "07:00",
+              "end": "15:00",
+              "distributable": true
+            }
+          ],
+          "rules": {
+            "maxConsecutiveShifts": 10,
+            "maxConsecutiveNights": 2,
+            "minRestHours": 11,
+            "noBackwardShiftWithoutDayOff": true,
+            "blockTarget": 0,
+            "nightStart": "18:00",
+            "nightWindowSet": false,
+            "lookBackDays": 5,
+            "blockMaxDays": null,
+            "maxBlocks": null,
+            "maxSingleDayBlocks": null,
+            "maxFamilySwitches": null,
+            "maxHoursPerDay": null,
+            "maxHoursPerWeek": null,
+            "maxHoursPerMonth": null,
+            "minHoursPerMonth": null,
+            "reviewDeadlineHours": 72,
+            "fairnessTolerance": 1,
+            "emptyPostPriority": [],
+            "searchBudgetMinutes": 2,
+            "searchBudgetAttempts": 200,
+            "fairnessWindow": 1,
+            "overtimeDays": [],
+            "overtimeAcceptPercent": null,
+            "surplusOrder": [],
+            "weekStart": 1,
+            "daysOffPerLongBlock": 2,
+            "daysOffPerShortBlock": 1,
+            "daysOffBlockThreshold": 3,
+            "maxDaysOffInRow": 17
+          },
+          "doctors": [
+            {
+              "id": "d1",
+              "name": "Dr. Layla Haddad",
+              "role": "Consultant",
+              "targetShifts": 9,
+              "allowedCodes": [
+                "A"
+              ],
+              "preferredCodes": [
+                "A"
+              ],
+              "unavailableDates": [],
+              "worksWeekends": true,
+              "pins": []
+            },
+            {
+              "id": "d2",
+              "name": "Dr. Omar Nasser",
+              "role": "Consultant",
+              "targetShifts": 8,
+              "allowedCodes": [
+                "A"
+              ],
+              "preferredCodes": [
+                "A"
+              ],
+              "unavailableDates": [],
+              "worksWeekends": true,
+              "pins": []
+            },
+            {
+              "id": "d3",
+              "name": "Dr. Rana Habib",
+              "role": "Consultant",
+              "targetShifts": 8,
+              "allowedCodes": [
+                "A"
+              ],
+              "preferredCodes": [
+                "A"
+              ],
+              "unavailableDates": [],
+              "worksWeekends": true,
+              "pins": []
+            },
+            {
+              "id": "d4",
+              "name": "Dr. Samir Khoury",
+              "role": "Consultant",
+              "targetShifts": 6,
+              "allowedCodes": [
+                "A"
+              ],
+              "preferredCodes": [
+                "A"
+              ],
+              "unavailableDates": [],
+              "worksWeekends": true,
+              "pins": []
+            }
+          ],
+          "weekendDays": [
+            5,
+            6
+          ],
+          "logoDataUri": null,
+          "logoPosition": "left",
+          "isStarter": false,
+          "paperSize": "A4",
+          "prorateTarget": true,
+          "holidays": [],
+          "settingsVersion": 1,
+          "reviewHours": 72,
+          "leaveTypes": []
+        }
+      }
+    }
+  },
+  "active": "example-one-breach"
+}
