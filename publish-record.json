@@ -1,0 +1,148 @@
+{
+ "publishing_target": "079a215-20261227T1255Z",
+ "items": [
+  {
+   "id": "43",
+   "sentence": "Month فيها الجدول زي ماهي و بس الروتا الجدول المعتمد اللي بيغرض ب ٥ حالات",
+   "rule_row": null,
+   "artifact": "Rota tab: Grid/Week/Day/Doctor/Code",
+   "head_sha": "ced6882",
+   "evidence_kind": "rendered",
+   "evidence_value": "5 views captured, each matching the plan paragraph",
+   "measured_on": "079a215-20261227T1255Z",
+   "stamp": "079a215-20261227T1255Z"
+  },
+  {
+   "id": "73",
+   "sentence": "الأوفرتايم مش بيتطبّق في المحرك المحلي/الويب — generator.dart بيسيب الأوفرتايم للسيرفر، والمحرك المنشور بيحطه",
+   "rule_row": null,
+   "artifact": "Month summary card + engine /solve",
+   "head_sha": "8158f9c",
+   "evidence_kind": "measured",
+   "evidence_value": "18 -> 21 core shifts with the 3-day card; 18 without",
+   "measured_on": "079a215-20261227T1255Z",
+   "stamp": "079a215-20261227T1255Z"
+  },
+  {
+   "id": "57",
+   "sentence": "المشكلة لما بضغط علي الزرار الصفحة بتهنج ثواني وبتجمد وبعد شويه بتيجي رسالة صغيرة تحت الشاشة ان الشهر تم توليدة، وقبل كدة كنت طالب منه حاجة توضح التوليد شغال",
+   "rule_row": null,
+   "artifact": "five view screenshots",
+   "head_sha": "ced6882",
+   "evidence_kind": "rendered",
+   "evidence_value": "5 PNGs with build stamp",
+   "measured_on": "079a215-20261227T1255Z",
+   "stamp": "079a215-20261227T1255Z"
+  },
+  {
+   "id": "29",
+   "sentence": "فين زرار الاستيراد  اعدادات القسم انت خفيتها جوة اعدادات الثيم خليها تاب يره لوحدة",
+   "rule_row": null,
+   "artifact": "Month screen import button; App settings",
+   "head_sha": "ced6882",
+   "evidence_kind": "rendered",
+   "evidence_value": "import button stands alone on Month; App settings holds language+theme only",
+   "measured_on": "079a215-20261227T1255Z",
+   "stamp": "079a215-20261227T1255Z"
+  },
+  {
+   "id": "31",
+   "sentence": "في حته مهمه في اعداد الاطباء او الستاف احيانا في عمالة مؤقته لوكم او بارت تايم ليهم تاريخ تعاقد وانتهاء  برضه لو في حد في القسم عقدة هيخلص وماشي نص الشهر  ماعملناش حسابها",
+   "rule_row": null,
+   "artifact": "Dept > Doctors > edit",
+   "head_sha": "ced6882",
+   "evidence_kind": "rendered",
+   "evidence_value": "Start date and Contract ends fields present",
+   "measured_on": "079a215-20261227T1255Z",
+   "stamp": "079a215-20261227T1255Z"
+  },
+  {
+   "id": "50",
+   "sentence": "يدخل القائمة: العربي والإنجليزي بقاعدة الأرقام والتواريخ",
+   "rule_row": null,
+   "artifact": "App settings > Language",
+   "head_sha": "ced6882",
+   "evidence_kind": "rendered",
+   "evidence_value": "switch to Arabic applied live, locale=ar, shift codes stay latin",
+   "measured_on": "079a215-20261227T1255Z",
+   "stamp": "079a215-20261227T1255Z"
+  },
+  {
+   "id": "36",
+   "sentence": "عايز توداي تبين اللي شغالين في الجدول المعتمد النهاردة والشفت المتناسق مع الوقت دلوقتي يكون مميز حواليه هالة نور بتتحرك اوي اي اقتراح يميزة بشياكة ان ده الوقت الحالي ويكون جمب كود الشفت اسم الطبيب ووقت الشفت نفس الفكرة مش لازم بالظبط بس لو بشكل عصري احترافي يكون افضل",
+   "rule_row": null,
+   "artifact": "Today > On duty",
+   "head_sha": "ced6882",
+   "evidence_kind": "rendered",
+   "evidence_value": "shift rows with 18:27 time line, current shift B marked, 4h32m left; no names because 27 Dec is 0/3",
+   "measured_on": "079a215-20261227T1255Z",
+   "stamp": "079a215-20261227T1255Z"
+  },
+  {
+   "id": "53",
+   "sentence": "يدخل القائمة: العدالة كمراحل مرتبة",
+   "rule_row": null,
+   "artifact": "Check tab",
+   "head_sha": "ced6882",
+   "evidence_kind": "rendered",
+   "evidence_value": "rule 20 (75 breaches) and rule 36 fairness section (1 breach) listed",
+   "measured_on": "079a215-20261227T1255Z",
+   "stamp": "079a215-20261227T1255Z"
+  },
+  {
+   "id": "66",
+   "sentence": "ايوه وبعدين الكرات الىي بيعرض ٧ ايام في توداي لما اضغط علي يوم منه بيفتح قايمة الشهر كله ومابيعملش فوكس علي اليوم اللي اخترته والشاشة لو صغيرة بيجيب علي جزء صغير من الشهر ممكن اللي اخترته مش فيهم",
+   "rule_row": null,
+   "artifact": "Today strip -> Month",
+   "head_sha": "ced6882",
+   "evidence_kind": "rendered",
+   "evidence_value": "1280: opens December 2026, day 28 marked. 390: opens December but the grid starts at 4 December and day 28 is off screen - DEFECT OPEN",
+   "measured_on": "079a215-20261227T1255Z",
+   "stamp": "079a215-20261227T1255Z"
+  },
+  {
+   "id": "79",
+   "sentence": "عرض Code بيقطع أسماء الأطباء على 390 (Test O. بدل الاسم الكامل)",
+   "rule_row": null,
+   "artifact": "lib/src/ui/rota.dart",
+   "head_sha": "7fb957e",
+   "evidence_kind": "test",
+   "evidence_value": "rota_departed_doctor +2; widget check not kept (day column overflows under Ahem)",
+   "measured_on": "tree",
+   "stamp": null
+  },
+  {
+   "id": "80",
+   "sentence": "خلايا العجز في صف CORE بتطبع day.missing.join() بدون فاصل، فـABC مش بتتفكّك — محتاج فاصل",
+   "rule_row": null,
+   "artifact": "lib/src/ui/month_table.dart",
+   "head_sha": "9a7d19d",
+   "evidence_kind": "test",
+   "evidence_value": "20 month-table tests pass; U+00B7 present in Tajawal",
+   "measured_on": "tree",
+   "stamp": null
+  },
+  {
+   "id": "61",
+   "sentence": "حماية النشر: الـdeploy job محتاج concurrency group وفحص إن الكوميت لسه رأس main قبل الترقية، والتخطي المقصود يفضل أخضر",
+   "rule_row": null,
+   "artifact": " .github/workflows/ci.yml",
+   "head_sha": "4656c83",
+   "evidence_kind": "grep",
+   "evidence_value": "concurrency group present, cancel-in-progress false on main, head-of-main check present; YAML parses",
+   "measured_on": "tree",
+   "stamp": null
+  },
+  {
+   "id": "22",
+   "sentence": "يبقى بريف DEPLOY محتاج قاعدة نشر، وهو أخطر بريف لأنه اللي بيطلع الشغل للناس. ضيف قاعدة عاشرة في السجل وفي بريف DEPLOY: مفيش نشر غير باستشهاد قبل التنفيذ بصف القرار اللي أذن بالنشر، وسطر المعتمدات للنسخة المنشورة، ونتيجة بوابة الهوية. التلاتة يتسموا قبل النشر مش بعده، ولو واحد ناقص النشر يقف ويتسمى الناقص.",
+   "rule_row": null,
+   "artifact": "Register of rules R136 + BRIEF-DEPLOY T13",
+   "head_sha": "19a5fd2",
+   "evidence_kind": "grep",
+   "evidence_value": "R136 row present, T13 present",
+   "measured_on": "tree",
+   "stamp": null
+  }
+ ]
+}
