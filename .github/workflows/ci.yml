@@ -24,7 +24,13 @@ on:
 # the newest tree.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # R151 (map row 61), deploy protection: a run on main is never cancelled by
+  # the next push. The deploy step is the only path to rota.resuspass.com, and a
+  # cancelled run can leave a version uploaded but never verified live - the
+  # half-finished deploy this rule exists to prevent. A branch or pull request
+  # still cancels its own superseded run, which is what cancel-in-progress is
+  # for and what keeps the queue short.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: write
@@ -40,6 +46,14 @@ jobs:
     # matches. Remove this guard if this repository is ever wired to build.
     if: github.repository_owner == 'resuspass-build'
     runs-on: ubuntu-latest
+    # R151 (map row 61): one deploy at a time, and never cancel one in flight.
+    # The group is per ref, so a main deploy queues behind the previous main
+    # deploy rather than replacing it. The head check further down still runs:
+    # queueing only says when this run starts, not that main has not moved on
+    # while it waited.
+    concurrency:
+      group: deploy-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
 
