@@ -456,6 +456,11 @@ class RosterRequest {
   /// Which rule stopped it, when it failed the rules after the head approved.
   final List<String> ruleFailures;
 
+  /// Rule 73 item 2: the doctor amended a returned request and sent it again.
+  /// When that happened, so the head can see the request he is reading now is
+  /// not the one he sent back.
+  final String? resubmittedAt;
+
   const RosterRequest({
     required this.id,
     required this.kind,
@@ -476,6 +481,7 @@ class RosterRequest {
     this.decisionNote,
     this.revision,
     this.ruleFailures = const [],
+    this.resubmittedAt,
   });
 
   bool get needsColleague =>
@@ -497,6 +503,9 @@ class RosterRequest {
     String? decisionNote,
     int? revision,
     List<String>? ruleFailures,
+    String? targetFrom,
+    String? targetTo,
+    String? resubmittedAt,
   }) =>
       RosterRequest(
         id: id,
@@ -507,8 +516,8 @@ class RosterRequest {
         againstDoctorId: againstDoctorId,
         legs: legs,
         targetDate: targetDate,
-        targetFrom: targetFrom,
-        targetTo: targetTo,
+        targetFrom: targetFrom ?? this.targetFrom,
+        targetTo: targetTo ?? this.targetTo,
         suggestion: suggestion,
         state: state ?? this.state,
         colleagueAt: colleagueAt ?? this.colleagueAt,
@@ -518,6 +527,7 @@ class RosterRequest {
         decisionNote: decisionNote ?? this.decisionNote,
         revision: revision ?? this.revision,
         ruleFailures: ruleFailures ?? this.ruleFailures,
+        resubmittedAt: resubmittedAt ?? this.resubmittedAt,
       );
 
   /// A doctor's own message, turned into a request the head can answer. What he
@@ -626,6 +636,7 @@ class RosterRequest {
           'decisionNote': decisionNote,
         if (revision != null) 'revision': revision,
         if (ruleFailures.isNotEmpty) 'ruleFailures': ruleFailures,
+        if (resubmittedAt != null) 'resubmittedAt': resubmittedAt,
       };
 
   static RosterRequest fromJson(Map<String, dynamic> j) => RosterRequest(
@@ -655,5 +666,6 @@ class RosterRequest {
         decisionNote: j['decisionNote'] as String?,
         revision: (j['revision'] as num?)?.toInt(),
         ruleFailures: (j['ruleFailures'] as List?)?.cast<String>() ?? const [],
+        resubmittedAt: j['resubmittedAt'] as String?,
       );
 }

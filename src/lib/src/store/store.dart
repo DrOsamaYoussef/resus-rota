@@ -11,6 +11,7 @@ import '../engine/background.dart';
 import '../engine/month_engine.dart';
 import '../engine/generator.dart';
 import '../engine/ledger.dart';
+import '../model/leave_flow.dart';
 import '../model/model.dart';
 import '../model/review.dart';
 import '../validation/validator.dart';
@@ -86,6 +87,7 @@ class AppStore extends ChangeNotifier implements RosterStore {
   static const _kActive = 'resusrota.active';
   static const _kMonths = 'resusrota.months';
   static const _kRequests = 'resusrota.requests';
+  static const _kLeaves = 'resusrota.leaves';
   static const _kLocale = 'resusrota.locale';
   static const _kTheme = 'resusrota.theme';
 
@@ -261,6 +263,18 @@ class AppStore extends ChangeNotifier implements RosterStore {
         }
       } catch (_) {
         _requests.clear();
+      }
+    }
+
+    final rawLeaves = prefs.getString(_kLeaves);
+    if (rawLeaves != null && rawLeaves.isNotEmpty) {
+      try {
+        for (final entry in jsonDecode(rawLeaves) as List) {
+          _leaves.add(
+              LeaveRecord.fromJson((entry as Map).cast<String, dynamic>()));
+        }
+      } catch (_) {
+        _leaves.clear();
       }
     }
 
@@ -606,6 +620,8 @@ class AppStore extends ChangeNotifier implements RosterStore {
         _kSettingsHistory, jsonEncode(_settingsHistory));
     await prefs.setString(_kRequests,
         jsonEncode(_requests.map((r) => r.toJson()).toList()));
+    await prefs.setString(_kLeaves,
+        jsonEncode(_leaves.map((r) => r.toJson()).toList()));
     if (_activeId != null) await prefs.setString(_kActive, _activeId!);
   }
 
@@ -651,6 +667,10 @@ class AppStore extends ChangeNotifier implements RosterStore {
         for (final entry in _ledgers.entries) entry.key: entry.value.toJson(),
       },
       'requests': [for (final r in _requests) r.toJson()],
+      // Rule 73: the leave decisions and their amendments travel with the rest.
+      // A backup that dropped them would restore the days on the doctors' rows
+      // with nothing saying who approved them or what was changed afterwards.
+      'leave_records_v1': [for (final r in _leaves) r.toJson()],
       // Rule 66: the settings versions are part of what this device holds, and
       // a reset backup is the file a head relies on at the worst moment. The
       // field is optional on the way in - files written before it existed are
@@ -701,6 +721,7 @@ class AppStore extends ChangeNotifier implements RosterStore {
     _months.clear();
     _ledgers.clear();
     _requests.clear();
+    _leaves.clear();
     _departments.clear();
     _activeId = null;
     preview = null;
@@ -716,6 +737,22 @@ class AppStore extends ChangeNotifier implements RosterStore {
     await prefs.remove(_kTheme);
     await prefs.remove(_kActive);
     await prefs.remove(_kLegacyConfig);
+  }
+
+  /// Rule 73: the leave decisions, oldest first. The doctor's row carries the
+  /// days; this carries who approved them, when, and every amendment since.
+  final List<LeaveRecord> _leaves = [];
+  List<LeaveRecord> get leaveRecords => List.unmodifiable(_leaves);
+
+  /// The record of the leave a doctor holds that covers [day], or null when he
+  /// is not on an approved leave that day.
+  LeaveRecord? leaveRecordOn(String doctorId, String day) {
+    for (final record in _leaves) {
+      if (record.doctorId == doctorId && record.dates.contains(day)) {
+        return record;
+      }
+    }
+    return null;
   }
 
   /// The head's inbox: what doctors sent him, kept until he answers it. Nothing
@@ -777,6 +814,182 @@ class AppStore extends ChangeNotifier implements RosterStore {
     notifyListeners();
     await _persist();
     return _requests[index];
+  }
+
+  /// Rule 73 item 2, second half: the doctor amends the request the head
+  /// returned and sends it again. The head's note stays in [decisionNote] where
+  /// he wrote it, the doctor's new dates replace the old ones, and the request
+  /// goes back to the inbox the head reads.
+  ///
+  /// A range whose end is before its start is not a leave (rule 25), so it is
+  /// not sent: the request comes back unchanged and the screen says why.
+  Future<RosterRequest?> resubmitRequest(String id,
+      {required String from, required String to, String note = ''}) async {
+    final index = _requests.indexWhere((r) => r.id == id);
+    if (index < 0) return null;
+    final request = _requests[index];
+    if (request.state != RequestState.returnedForAmendment) return request;
+    if (leaveRangeProblem(from, to) != null) return request;
+    _requests[index] = request.copyWith(
+      state: RequestState.awaitingHead,
+      targetFrom: from,
+      targetTo: to,
+      reason: note.isEmpty ? request.reason : note,
+      resubmittedAt: DateTime.now().toIso8601String(),
+    );
+    notifyListeners();
+    await _persist();
+    return _requests[index];
+  }
+
+  /// Rule 73 item 5: the head amends an approved leave. The change is a record
+  /// with its own date and his reason, the doctor's row is rewritten to the new
+  /// range, and the leave enters the months again.
+  ///
+  /// A day the amendment takes off the leave is not put back on the table: the
+  /// head can order the month rebuilt for that, and inventing a placement here
+  /// would be the app arranging a shift nobody asked it for.
+  ///
+  /// Returns null when the record is unknown, the range is not a leave, or the
+  /// reason is blank - an amendment without a reason is a silent change to a
+  /// signed record, which is the thing rule 73 item 5 is written against.
+  Future<LeaveEntry?> amendLeave(
+    String leaveId, {
+    required String from,
+    required String to,
+    required String reason,
+    String? type,
+  }) async {
+    final index = _leaves.indexWhere((r) => r.id == leaveId);
+    if (index < 0) return null;
+    if (reason.trim().isEmpty) return null;
+    if (leaveRangeProblem(from, to) != null) return null;
+    final department = config;
+    if (department == null) return null;
+    final record = _leaves[index];
+    final at = DateTime.now().toIso8601String();
+    final amended = record.copyWith(
+      from: from,
+      to: to,
+      type: type ?? record.type,
+      amendments: [
+        ...record.amendments,
+        LeaveAmendment(
+          at: at,
+          by: department.headSignature,
+          from: from,
+          to: to,
+          previousFrom: record.from,
+          previousTo: record.to,
+          reason: reason,
+        ),
+      ],
+    );
+    _leaves[index] = amended;
+
+    final doctor = department.doctorById(record.doctorId);
+    if (doctor != null) {
+      final kept = [
+        for (final range in doctor.leave)
+          if (!(range.from == record.from && range.to == record.to)) range,
+      ];
+      final days = <String>{for (final range in kept) ...range.dates};
+      final next = LeaveRange(from: from, to: to, type: amended.type);
+      final row = doctor.copyWith(
+        leave: [...kept, next],
+        unavailableDates: {...days, ...next.dates}.toList()..sort(),
+      );
+      await saveDepartment(department.copyWith(doctors: [
+        for (final d in department.doctors) if (d.id == row.id) row else d,
+      ]));
+    }
+
+    final entry = await _enterLeaveInMonths(amended);
+    if (entry.held.isNotEmpty) {
+      _leaves[index] = amended.copyWith(heldMonths: [
+        ...{...amended.heldMonths, ...entry.held.keys},
+      ]);
+    }
+    notifyListeners();
+    await _persist();
+    return entry;
+  }
+
+  /// Rule 73 items 3 and 6: the leave enters every month whose days it covers.
+  ///
+  /// A month that is not approved takes the leave itself: the doctor comes off
+  /// any shift he holds on those days, the month's revision moves, and every
+  /// day taken off him is an audit entry, so the change is on the record rather
+  /// than in the gap between two screens. His number for that month is the one
+  /// rule 68 already prorates for a leave - [Doctor.targetFor], not a second
+  /// arithmetic written here.
+  ///
+  /// A month that is approved, or out with the doctors for review, keeps every
+  /// shift it holds: the leave is reported in [LeaveEntry.held] and the head is
+  /// told, and ordering the month rebuilt stays his decision. A shift somebody
+  /// has worked does not move because a leave arrived after it.
+  Future<LeaveEntry> _enterLeaveInMonths(LeaveRecord record) async {
+    final department = config;
+    if (department == null) return const LeaveEntry();
+    final days = record.dates.toSet();
+    final at = DateTime.now().toIso8601String();
+    final cleared = <String, List<String>>{};
+    final held = <String, List<String>>{};
+    final doctor = department.doctorById(record.doctorId);
+    var changed = false;
+    for (final month in monthsFor(department.id)) {
+      final hit = [
+        for (final day in days)
+          if (month.orderedDates.contains(day)) day,
+      ]..sort();
+      if (hit.isEmpty) continue;
+      final key = monthKeyFor(department.id, month.year, month.month);
+      if (month.isApproved || month.state == MonthState.inReview) {
+        held[key] = hit;
+        continue;
+      }
+      final table = <String, List<Slot>>{
+        for (final entry in month.days.entries)
+          entry.key: [for (final slot in entry.value) slot.copy()],
+      };
+      final audit = <AuditEntry>[...month.audit];
+      final off = <String>[];
+      for (final day in hit) {
+        for (final slot in table[day] ?? const <Slot>[]) {
+          if (slot.doctorId != record.doctorId) continue;
+          audit.add(AuditEntry(
+            at: at,
+            by: record.approvedBy,
+            date: day,
+            code: slot.code,
+            fromCode: slot.code,
+            fromDoctorId: record.doctorId,
+          ));
+          slot.doctorId = null;
+          off.add(day);
+        }
+      }
+      final terms = doctor == null
+          ? month.terms
+          : month.terms.withNumber(
+              record.doctorId,
+              doctor.targetFor(month.year, month.month,
+                  prorate: department.prorateTarget));
+      _months[key] = month.copyWith(
+        days: table,
+        terms: terms,
+        revision: month.revision + 1,
+        updatedAt: at,
+        audit: audit,
+      );
+      changed = true;
+      if (off.isNotEmpty) cleared[key] = off;
+    }
+    if (changed) {
+      notifyListeners();
+      await _persist();
+    }
+    return LeaveEntry(cleared: cleared, held: held);
   }
 
   /// Applies an accepted swap to the month, through the validator. Returns null
@@ -922,6 +1135,35 @@ class AppStore extends ChangeNotifier implements RosterStore {
                 doc,
           ]);
           await saveDepartment(updated);
+          // Rule 73 items 3 and 6: the decision is a record of its own, and the
+          // leave enters the months it covers without anyone entering it by
+          // hand.
+          final record = LeaveRecord(
+            id: 'leave-${request.id}',
+            doctorId: doctor.id,
+            type: 'annual',
+            from: movable.first,
+            to: movable.last,
+            requestId: request.id,
+            approvedAt: at,
+            approvedBy: head,
+          );
+          _leaves.removeWhere((r) => r.id == record.id);
+          _leaves.add(record);
+          final entry = await _enterLeaveInMonths(record);
+          if (entry.held.isNotEmpty) {
+            final at2 = _leaves.indexWhere((r) => r.id == record.id);
+            if (at2 >= 0) {
+              _leaves[at2] =
+                  record.copyWith(heldMonths: entry.held.keys.toList()..sort());
+            }
+          }
+          leaveAnswer = LeaveAnswer(
+              moved: movable.length,
+              past: past,
+              from: from,
+              to: to,
+              entry: entry);
         }
       }
     }

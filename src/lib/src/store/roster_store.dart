@@ -1,3 +1,4 @@
+import '../model/leave_flow.dart';
 import '../model/model.dart';
 
 /// What the app needs from storage, and nothing about how it is stored.
@@ -76,11 +77,16 @@ class LeaveAnswer {
   final String from;
   final String to;
 
+  /// Rule 73 items 3 and 6: what the leave did to the months it covers. Null
+  /// when the answer applied no leave at all (a refusal, a return).
+  final LeaveEntry? entry;
+
   const LeaveAnswer({
     required this.moved,
     required this.past,
     required this.from,
     required this.to,
+    this.entry,
   });
 
   bool get allPast => moved == 0;
