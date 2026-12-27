@@ -1585,6 +1585,15 @@ class _Attempt {
     // report's number and the trace's number can be compared at the end rather
     // than at whichever pass the reader guessed was last.
     switchTrace['afterFinal'] = _switchCount();
+    // The numbers are the first clause of fairness, and the passes after
+    // [_balanceTargets] can put a doctor back over his own: a repair or a fill
+    // takes the doctor who can take the post, and "can take it" is not "is owed
+    // it". Measured on his department's shape on 27 December, two doctors on
+    // eight shifts came out on ten and nine. So the same pass runs last, on the
+    // month that is about to be handed over, and a post it cannot give to a
+    // doctor who is still owed one stays open rather than sitting on somebody
+    // above his number.
+    _balanceTargets();
     _audit();
   }
 
