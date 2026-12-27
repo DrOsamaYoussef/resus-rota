@@ -2350,6 +2350,22 @@ class _Attempt {
       return worst;
     }
 
+    // The five codes and the two night measures, each as its own number. The
+    // pass is not allowed to buy one of them with another: measured on his
+    // department's shape, a pass that only minimised the total moved A down to
+    // 3.01 and pushed A* up to 3.07 - an improvement in one code paid for by a
+    // worse one, which is not fairness. So the pass keeps the whole vector and
+    // refuses any exchange that makes any entry worse.
+    Map<String, double> codeOffsets(Map<String, Map<String, int>> c) {
+      final out = <String, double>{};
+      for (final code in config.shiftCodes) {
+        out[code.code] = shareDeviation(c, code.code, allowedFor(code.code));
+      }
+      out['#night'] = spread(c, '#night', ids).toDouble();
+      out['#rest'] = spread(c, '#rest', restIds).toDouble();
+      return out;
+    }
+
     int violation(Map<String, Map<String, int>> c) {
       var out = 0;
       for (final code in config.shiftCodes) {
@@ -2375,6 +2391,14 @@ class _Attempt {
       var bestCode = '';
       var bestOther = '';
       var bestViolation = floor;
+      final nowOffsets = codeOffsets(before);
+      // The ceiling for each code is the number the month arrived with. No
+      // exchange may leave any code worse than that, so the pass cannot buy one
+      // code with another; and the number it drives down is the worst of them,
+      // because that is the number the rule is judged on.
+      final startOffsets = {...nowOffsets};
+      var bestMax = nowOffsets.values.fold<double>(0, math.max);
+      var bestSumSq = nowOffsets.values.fold<double>(0, (a, b) => a + b * b);
       for (final shift in config.shiftCodes) {
         final code = shift.code;
         // The search follows the same reading as the verdict: a doctor's count
@@ -2399,16 +2423,14 @@ class _Attempt {
         final devs = {for (final id in allowed) id: deviation(id)};
         final worst = devs.values.fold<double>(0, (a, b) => math.max(a, b.abs()));
         if (worst <= tolerance) continue;
-        final highValue = devs.values.reduce(math.max);
-        final lowValue = devs.values.reduce(math.min);
-        final highs = [
-          for (final id in allowed)
-            if ((devs[id]! - highValue).abs() < 1e-9) id
-        ];
-        final lows = [
-          for (final id in allowed)
-            if ((devs[id]! - lowValue).abs() < 1e-9) id
-        ];
+        // The three furthest each way, not only the single extreme: on a code
+        // whose worst doctor is pinned by his own allowed set, the exchange
+        // that helps is the second or third one out, and a pass that only ever
+        // looked at the extremes could not reach it.
+        final byDev = [...allowed]
+          ..sort((a, b) => devs[b]!.compareTo(devs[a]!));
+        final highs = byDev.take(math.min(3, byDev.length)).toList();
+        final lows = byDev.reversed.take(math.min(3, byDev.length)).toList();
         for (final high in highs) {
           for (final low in lows) {
             if (high == low) continue;
@@ -2457,9 +2479,25 @@ class _Attempt {
                   move(high, '#rest', 1);
                   move(low, '#rest', -1);
                 }
-                final after = violation(trial);
-                if (after < bestViolation) {
-                  bestViolation = after;
+                final trialOffsets = codeOffsets(trial);
+                var worse = false;
+                for (final key in startOffsets.keys) {
+                  if ((trialOffsets[key] ?? 0) >
+                      (startOffsets[key] ?? 0) + 1e-9) {
+                    worse = true;
+                    break;
+                  }
+                }
+                if (worse) continue;
+                final trialMax = trialOffsets.values.fold<double>(0, math.max);
+                final trialSumSq =
+                    trialOffsets.values.fold<double>(0, (a, b) => a + b * b);
+                if (trialMax < bestMax - 1e-9 ||
+                    (trialMax <= bestMax + 1e-9 &&
+                        trialSumSq < bestSumSq - 1e-9)) {
+                  bestMax = trialMax;
+                  bestSumSq = trialSumSq;
+                  bestViolation = violation(trial);
                   bestX = x;
                   bestY = y;
                   bestHigh = high;
