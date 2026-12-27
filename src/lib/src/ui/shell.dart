@@ -235,13 +235,24 @@ class _HomeShellState extends State<HomeShell> {
         title: l.t('appTitle'),
         actions: [
           // The design's header carries the app's own doors in one row: the
-          // backup, the export, and settings. Each opens something real - an
+          // refresh, the export, and settings. Each opens something real - an
           // icon that opens nothing is the fault he named on the month.
+          //
+          // This was the backup icon (`settings_backup_restore`, which reads as
+          // a refresh arrow) and it opened Backup & restore: an icon that
+          // promised a refresh and delivered a page. Backup & restore is a door
+          // in Settings, where it belongs; this button now re-reads the device
+          // and says so (his decision, 27 December).
           IconButton(
-            tooltip: BackupRestorePage.title(context),
-            icon: const Icon(Icons.settings_backup_restore),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const BackupRestorePage())),
+            key: const Key('refresh'),
+            tooltip: l.t('refresh'),
+            icon: const Icon(Icons.refresh),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              await store.load();
+              messenger.showSnackBar(
+                  SnackBar(content: Text(l.t('refreshed'))));
+            },
           ),
           IconButton(
             tooltip: l.t('export'),
