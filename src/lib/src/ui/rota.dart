@@ -1047,11 +1047,21 @@ class _CodeView extends StatelessWidget {
                         .bodyMedium
                         ?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
                 const SizedBox(width: 4),
-                Text(l.weekdayShort(date.weekday),
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(fontSize: 10, color: p.muted)),
+                // The column keeps its width and whatever does not fit is cut
+                // with an ellipsis (map row 82, decided 27 December): the day
+                // cell is 78 wide, and a font wider than the one it was drawn
+                // with - Ahem in a test, or a device whose fallback font is
+                // wider - used to overflow the row by 7px. Cutting is the fix
+                // that holds for any font and leaves the sheet's shape alone.
+                Flexible(
+                  child: Text(l.weekdayShort(date.weekday),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(fontSize: 10, color: p.muted)),
+                ),
                 const Spacer(),
                 Text(l.digits('$worked'),
                     style: Theme.of(context)
