@@ -189,6 +189,21 @@ class AppStore extends ChangeNotifier implements RosterStore {
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
+    // Loading is a REPLACEMENT of what the store holds, not an addition to it.
+    // Every collection below is filled with `add` inside its own loop, and the
+    // maps are keyed so they overwrite - which made a second call to `load()`
+    // double the departments, the leave records and the requests while leaving
+    // the months alone. Measured on the published build on 27 December: the
+    // refresh button (which calls this) was pressed once, and Settings then
+    // listed every department twice; `_persist` writes the whole list, so the
+    // next save would have written the duplicates down. A reader that fills
+    // lists has to empty them first.
+    _departments.clear();
+    _months.clear();
+    _ledgers.clear();
+    _leaves.clear();
+    _requests.clear();
+    _settingsHistory.clear();
 
     final rawDepartments = prefs.getString(_kDepartments);
     if (rawDepartments != null && rawDepartments.isNotEmpty) {
