@@ -77,6 +77,34 @@ class GatherGuard {
     if (doctors <= 0) return 0;
     return (nights * doctors - totalNights).abs();
   }
+
+  /// Whether a move that shifts night counts by [delta] takes any doctor
+  /// further from the mean. The one decision the nights bound makes, in one
+  /// place, so a check can hand it a case that must be refused and read the
+  /// answer instead of waiting for a month to happen to produce one.
+  static bool nightStepWorse({
+    required Map<String, int> delta,
+    required Map<String, int> nights,
+    required int doctors,
+    required int totalNights,
+  }) {
+    if (doctors <= 0) return false;
+    for (final entry in delta.entries) {
+      if (entry.value == 0) continue;
+      final now = nightDistance(
+        nights: nights[entry.key] ?? 0,
+        doctors: doctors,
+        totalNights: totalNights,
+      );
+      final after = nightDistance(
+        nights: (nights[entry.key] ?? 0) + entry.value,
+        doctors: doctors,
+        totalNights: totalNights,
+      );
+      if (after > now) return true;
+    }
+    return false;
+  }
 }
 
 class RosterEngine {
@@ -4492,25 +4520,12 @@ class _Attempt {
   /// prove it is in the path. This asks the question the rule asks: after the
   /// proposed move, is any doctor further from the nights mean than he is now?
   /// [delta] is what each doctor's night count would change by.
-  bool _nightStepWorse(Map<String, int> delta) {
-    final doctors = config.doctors.length;
-    if (doctors == 0) return false;
-    for (final entry in delta.entries) {
-      if (entry.value == 0) continue;
-      final now = GatherGuard.nightDistance(
-        nights: nightShifts[entry.key] ?? 0,
-        doctors: doctors,
+  bool _nightStepWorse(Map<String, int> delta) => GatherGuard.nightStepWorse(
+        delta: delta,
+        nights: nightShifts,
+        doctors: config.doctors.length,
         totalNights: totalNightShifts,
       );
-      final after = GatherGuard.nightDistance(
-        nights: (nightShifts[entry.key] ?? 0) + entry.value,
-        doctors: doctors,
-        totalNights: totalNightShifts,
-      );
-      if (after > now) return true;
-    }
-    return false;
-  }
 
   int _nightDistance() {
     final doctors = config.doctors.length;

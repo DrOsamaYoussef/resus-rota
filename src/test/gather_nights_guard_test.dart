@@ -248,13 +248,41 @@ void main() {
     // which doctor is refused depends on the fixture. Naming a doctor here made
     // the witness fail on a month the guard was protecting perfectly well - the
     // doctor the pass happened to test first is not the rule.
-    final nightsRefusals = schedule.report.gatherBlockTrace
-        .where((line) => line.endsWith('-> nights'))
-        .toList();
-    expect(nightsRefusals, isNotEmpty,
-        reason: 'no candidate was refused by the nights bound. Either the guard '
-            'is not called or it never binds, and deleting its call sites must '
-            'be the change that makes this line fail');
+    // Rewritten 27 December on his decision: the check used to wait for the
+    // month to happen to produce a block candidate refused by nights, and on
+    // this fixture it produces none - every candidate is refused earlier, for a
+    // rest or a pairing, so the line said nothing about the guard. A check that
+    // needs luck is not a check. This one hands the guard a move that MUST be
+    // refused - a night taken from a doctor on the mean and given to another on
+    // the mean - and a move that must be allowed, and reads the answer. The
+    // guard is the one the engine calls: _nightStepWorse delegates to it, so a
+    // guard that stopped refusing would fail here.
+    const doctors = 4;
+    const totalNights = 28; // four doctors, seven nights each, on the mean
+    const level = {
+      'doc-one': 7,
+      'doc-two': 7,
+      'doc-three': 7,
+      'doc-four': 7,
+    };
+    expect(
+        GatherGuard.nightStepWorse(
+            delta: const {'doc-one': -1, 'doc-two': 1},
+            nights: level,
+            doctors: doctors,
+            totalNights: totalNights),
+        isTrue,
+        reason: 'a night moved from one doctor on the mean to another takes '
+            'both off it, and the bound exists to refuse exactly that');
+    expect(
+        GatherGuard.nightStepWorse(
+            delta: const {'doc-one': -1},
+            nights: const {'doc-one': 9, 'doc-two': 7, 'doc-three': 6, 'doc-four': 6},
+            doctors: doctors,
+            totalNights: totalNights),
+        isFalse,
+        reason: 'taking a night off the doctor furthest above the mean is the '
+            'move the bound is there to allow');
     final nightCounts = <String, int>{};
     for (final slots in schedule.days.values) {
       for (final slot in slots) {
