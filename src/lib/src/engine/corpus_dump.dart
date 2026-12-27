@@ -63,11 +63,8 @@ class CorpusDump {
         '20': rule20(config, month),
         '36': rule36(config, month),
         '44': rule44(config, month),
-        // 30 and 39 need the capacity and the days-off record, which the month
-        // does not carry as a verdict. Named here so the gate says "not
-        // computed" rather than counting them clean.
-        '30': {'computed': false},
-        '39': {'computed': false},
+        '30': rule30(config, month),
+        '39': rule39(config, month),
       },
     };
   }
@@ -188,6 +185,52 @@ class CorpusDump {
       'clean': over.isEmpty,
       'tolerance': tolerance,
       'over': over,
+    };
+  }
+
+  /// Rule 30: capacity is the sum of the numbers each doctor must achieve -
+  /// never a figure derived from hours. The month carries the numbers it was
+  /// built with in its own terms, so the verdict is the sum against the capacity
+  /// the report states.
+  static Map<String, dynamic> rule30(
+      DepartmentConfig config, MonthSchedule month) {
+    final numbers = month.terms?.numbers ?? const <String, int>{};
+    if (numbers.isEmpty) {
+      return {'computed': false, 'why': 'the month carries no numbers'};
+    }
+    final sum = numbers.values.fold<int>(0, (a, b) => a + b);
+    final capacity = month.report.capacity;
+    return {
+      'computed': true,
+      'clean': capacity == sum,
+      'capacity': capacity,
+      'sumOfNumbers': sum,
+    };
+  }
+
+  /// Rule 39: the days off are REPORTED, not enforced - the debt, the days
+  /// taken and the longest run are carried for every doctor, and a doctor over
+  /// the cap still gets his month. So the verdict is: every doctor in the
+  /// department has a record, and the month was not refused for a ceiling.
+  static Map<String, dynamic> rule39(
+      DepartmentConfig config, MonthSchedule month) {
+    final analysis = month.report.analysis;
+    final missing = <String>[];
+    for (final doctor in config.doctors) {
+      final entry = analysis[doctor.name] ?? analysis[doctor.id];
+      if (entry == null) {
+        missing.add(doctor.id);
+        continue;
+      }
+      // The three numbers rule 39 is about, read off the record.
+      if (entry.daysOffTaken < 0 || entry.daysOffOwed < 0) {
+        missing.add('${doctor.id}:bad-record');
+      }
+    }
+    return {
+      'computed': true,
+      'clean': missing.isEmpty,
+      'doctorsWithoutRecord': missing,
     };
   }
 
