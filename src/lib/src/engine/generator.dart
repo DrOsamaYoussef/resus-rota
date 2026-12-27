@@ -2362,6 +2362,12 @@ class _Attempt {
   void _balanceSpread() {
     _syncNeed();
     final tolerance = config.rules.fairnessTolerance;
+    // Rule 36's second clause is a different number from its third: "the counts
+    // of each code are balanced across doctors within the window the panel
+    // sets" is the per-code window, and the weekend/holiday clause is the
+    // tolerance. The window was stored, shown and read by nothing; the per-code
+    // gates below used the tolerance, so the panel's window changed no build.
+    final codeWindow = config.rules.fairnessWindow;
     if (config.doctors.length < 2) return;
     final keys = [for (final date in dates) dateKey(date)];
     final ids = [for (final doctor in config.doctors) doctor.id];
@@ -2504,8 +2510,8 @@ class _Attempt {
       var out = 0;
       for (final entry in codeOffsets(c).entries) {
         if (entry.key.startsWith('#')) continue;
-        if (entry.value > tolerance) {
-          out += ((entry.value - tolerance) * 10).ceil();
+        if (entry.value > codeWindow) {
+          out += ((entry.value - codeWindow) * 10).ceil();
         }
       }
       final nights = spread(c, '#night', ids) - tolerance;
@@ -2658,7 +2664,7 @@ class _Attempt {
 
         final devs = {for (final id in allowed) id: deviation(id)};
         final worst = devs.values.fold<double>(0, (a, b) => math.max(a, b.abs()));
-        if (worst <= tolerance) continue;
+        if (worst <= codeWindow) continue;
         // The three furthest each way, not only the single extreme: on a code
         // whose worst doctor is pinned by his own allowed set, the exchange
         // that helps is the second or third one out, and a pass that only ever
@@ -2784,7 +2790,7 @@ class _Attempt {
 
           final order = [...allowed]..sort((a, b) => dev(b).compareTo(dev(a)));
           final worst = dev(order.first).abs();
-          if (worst <= tolerance) continue;
+          if (worst <= codeWindow) continue;
           final highs = order.take(math.min(2, order.length)).toList();
           for (final high in highs) {
             if (rotX != null) break;
@@ -2929,7 +2935,7 @@ class _Attempt {
 
               final worstNow = allowed.fold<double>(
                   0, (a, id) => math.max(a, dev(id).abs()));
-              if (worstNow <= tolerance) continue;
+              if (worstNow <= codeWindow) continue;
               final order = [...allowed]
                 ..sort((a, b) => dev(b).compareTo(dev(a)));
               final highs = order.take(math.min(2, order.length)).toList();
