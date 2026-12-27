@@ -791,22 +791,6 @@ String ownDirection(String text, {required bool arabic}) {
 
 final RegExp _latin = RegExp(r'[A-Za-z]');
 
-/// A row built of parts reads in one order.
-///
-/// On an Arabic page a row that begins with a Latin part - a doctor's name, a
-/// code - takes the page's direction and its parts are laid out from the right,
-/// so the name the row starts with lands at the far end and the numbers on both
-/// sides of it stop meaning anything (his report, 27 December 2026). The row is
-/// laid out left to right instead, in the order it is built, and each part keeps
-/// its own direction inside it. A row that begins in Arabic is left with the
-/// page.
-String ownLine(List<String> parts, {required bool arabic}) {
-  final line = parts.where((p) => p.isNotEmpty).join(' - ');
-  if (!arabic || line.isEmpty) return line;
-  final first = parts.firstWhere((p) => p.isNotEmpty, orElse: () => '');
-  if (!_latin.hasMatch(first)) return line;
-  return '\u2066$line\u2069';
-}
 
 /// A doctor's name as a screen shows it. The head types "Dr.Osama", "Dr.Hashim",
 /// "Dr Eynas" and the sheet, the grid and the list printed it back raw. One form
