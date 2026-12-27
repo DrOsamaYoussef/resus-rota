@@ -137,23 +137,75 @@ class _MonthTableState extends State<MonthTable> {
   /// column instead of a half column past it.
   /// Brings the day the reader asked for into view: the column's own offset,
   /// clamped to what the table can scroll.
-  void _revealFocusDay() {
+  /// Returns true once the day asked for is where the table can put it: the
+  /// column is inside the visible window, or the table has no more room to
+  /// give. False means the table was laid out with less room than it will
+  /// have, and the reveal has to run again on the next frame - which is what
+  /// happened at 390 inside the Month page's list: the first frame knew a
+  /// viewport of a few pixels, so the clamp put the table at the start of the
+  /// month and the reader saw 4 December after pressing 28.
+  bool _revealFocusDay() {
     // No day asked for is the normal path now: Today's month card is a link,
     // and the link carries no day. Opening on the first of the month while the
     // reader is standing in the middle of it is a month that has to be scrolled
     // before it can be read. Nothing is marked in this case - the mark is for a
     // day that was asked for.
     final day = widget.focusDay ?? _todayInShownMonth();
-    if (day == null || !_body.hasClients) return;
+    if (day == null || !_body.hasClients) return true;
     final index = widget.dates.indexWhere((d) =>
         d.year == day.year && d.month == day.month && d.day == day.day);
-    if (index < 0) return;
-    final max = _body.position.maxScrollExtent;
+    if (index < 0) return true;
+    final position = _body.position;
+    final max = position.maxScrollExtent;
     var target = index * cell;
     if (target > max) target = max;
-    if (target < _body.position.minScrollExtent) target = _body.position.minScrollExtent;
-    if ((target - _body.offset).abs() < 0.5) return;
-    _body.jumpTo(target);
+    if (target < position.minScrollExtent) target = position.minScrollExtent;
+    if ((target - position.pixels).abs() >= 0.5) _body.jumpTo(target);
+    // The column starts at index * cell in the content; it is visible when
+    // that left edge is inside [offset, offset + viewport]. While the table
+    // still has less room than it is about to have, the edge is not yet in
+    // view and the reveal runs again.
+    final left = index * cell;
+    return left >= position.pixels - 0.5 &&
+        left <= position.pixels + position.viewportDimension;
+  }
+
+  /// Reveals the day asked for as soon as the body can be scrolled, and gives
+  /// up trying only once it has been revealed.
+  bool _revealDone = false;
+
+  int _revealTries = 0;
+
+  void _scheduleReveal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _revealDone) return;
+      if (_body.hasClients && _body.position.hasContentDimensions) {
+        // Sixty frames is a second of layout: far more than a list needs to
+        // give its child a viewport, and few enough that a table which can
+        // never fit the column stops asking.
+        if (_revealFocusDay() || _revealTries++ > 60) {
+          _revealDone = true;
+          return;
+        }
+      }
+      _scheduleReveal();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant MonthTable old) {
+    super.didUpdateWidget(old);
+    // A new day asked for, or a different month under the same table, is a new
+    // reveal: the column that was in view says nothing about the one wanted.
+    final dayChanged = old.focusDay != widget.focusDay;
+    final monthChanged = old.dates.length != widget.dates.length ||
+        (old.dates.isNotEmpty &&
+            widget.dates.isNotEmpty &&
+            old.dates.first != widget.dates.first);
+    if (dayChanged || monthChanged) {
+      _revealDone = false;
+      _scheduleReveal();
+    }
   }
 
   /// Today, when today is one of the columns this table draws; otherwise null,
@@ -185,8 +237,12 @@ class _MonthTableState extends State<MonthTable> {
     super.initState();
     _body.addListener(_follow);
     // The day the reader asked for is revealed once the table has a size to
-    // scroll in.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _revealFocusDay());
+    // scroll in. One frame is not always enough: on a phone the first frame
+    // can run before the body has clients, and the reveal then returned
+    // without scrolling - which is how 28 December opened a December that
+    // started at the 4th. The attempt is repeated until the body can be
+    // scrolled, then it stops.
+    _scheduleReveal();
   }
 
   @override
@@ -349,6 +405,10 @@ class _MonthTableState extends State<MonthTable> {
                       return false;
                     },
                     child: SingleChildScrollView(
+                    // Named so a check can say which of the three sideways
+                    // scroll views it means: the header and the CORE row
+                    // follow this one and carry their own controllers.
+                    key: const ValueKey('month-body'),
                     controller: _body,
                     scrollDirection: Axis.horizontal,
                     child: Column(

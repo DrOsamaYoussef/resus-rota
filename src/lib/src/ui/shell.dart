@@ -273,6 +273,16 @@ class _HomeShellState extends State<HomeShell> {
               // a phone could leave the chosen day off the screen entirely.
               onOpenDay: (day) => setState(() {
                 _focusDay = day;
+                // The month the day lives in, not the month that happened to
+                // be under the bar. The strip reaches past the end of the
+                // month in hand, and on 27 December it opened February while
+                // the reader had pressed 28 December: an answer that ignored
+                // the tap. If the department has no month there, the month
+                // screen says so in its own words - "has not been generated
+                // yet" - instead of showing another month's grid and letting
+                // it pass for a response.
+                year = day.year;
+                month = day.month;
                 _tab = 3;
               }),
               // The Department card's chevron opens the department's room - the
