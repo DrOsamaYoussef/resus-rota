@@ -541,9 +541,9 @@ class _CheckTab extends StatelessWidget {
                 // The count sits on its own line under the list, never inside
                 // a sentence: a number in the middle of a sentence is read as
                 // part of it, and this one is about the list.
-                if (r.breaches.length > 1)
-                  Text(l.digits('${r.breaches.length}'),
-                      style: base?.copyWith(color: p.muted)),
+                BreachCountLine(
+                    count: r.breaches.length,
+                    style: base?.copyWith(color: p.muted)),
               ],
             ),
           ),
@@ -551,6 +551,23 @@ class _CheckTab extends StatelessWidget {
       if (failing.isEmpty)
         Text(l.t('checkNothing'), style: base?.copyWith(color: p.muted)),
     ]);
+  }
+}
+
+/// The count under a rule's list. A number on its own says nothing about what
+/// it counts, so the number carries its word - "5 breaches", "1 breach",
+/// and in Arabic the same two shapes - and a list with nothing in it shows no
+/// count at all (his rule, 27 December 2026).
+class BreachCountLine extends StatelessWidget {
+  const BreachCountLine({super.key, required this.count, this.style});
+
+  final int count;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    if (count <= 0) return const SizedBox.shrink();
+    return Text(L10n.of(context).breachCount(count), style: style);
   }
 }
 

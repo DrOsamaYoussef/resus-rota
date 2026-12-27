@@ -26,6 +26,13 @@ document states rather than one it has proved.
 
 - `flutter build web --release`: succeeds (23s). The app runs in a browser from
   `build/web`; the screenshot of the running app is the empty state.
+- `flutter build web --release --no-wasm-dry-run`: succeeds (47s). The flag is
+  named here because the build without it does not finish in this environment:
+  the release build's wasm dry run kept it running past the 115s a single build
+  call is given, and the call was killed before the output was written. The dry
+  run is a Dart-to-wasm compile check this build does not ship - the app is
+  built as JavaScript - so skipping it changes nothing in `build/web`, only how
+  long the build takes. 47s with the flag, killed at 115s without it.
 - Android project scaffolded, application id `com.resusrota.app` (not
   `com.example.*`). `flutter doctor` here has no Android toolchain and no Linux
   toolchain, so no APK has been built and none exists.

@@ -1,4 +1,5 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:resus_rota/src/l10n/l10n.dart';
@@ -99,6 +100,52 @@ void main() {
     final lines = breachLines(en, [day('04', doctor: 'Dr One')]);
     expect(lines.single,
         'Dr One - ${en.dateKeyLabel('2026-01-04')} - $sentence');
+  });
+
+  test('the count carries its word: 5 breaches, 1 breach', () {
+    // His rule, 27 December 2026: the number under the list said nothing about
+    // what it counted. It reads as a phrase now, in both numbers.
+    expect(en.breachCount(5), '5 breaches');
+    expect(en.breachCount(1), '1 breach');
+    // The Arabic shapes, written out: the plural for a count that is not one,
+    // and the singular phrase for one, with the number isolated like every
+    // other number the app prints.
+    expect(ar.breachCount(5), '${ar.isolateDigits('5')} مخالفات');
+    expect(ar.breachCount(1), 'مخالفة واحدة');
+  });
+
+  testWidgets('the count line hides at zero and shows at one and five',
+      (tester) async {
+    Future<List<String>> shown(int count, Locale locale) async {
+      await tester.pumpWidget(MaterialApp(
+        locale: locale,
+        // The same four delegates the app registers: L10nDelegate alone leaves
+        // no MaterialLocalizations under an Arabic locale, and Scaffold throws
+        // before the assertion runs.
+        localizationsDelegates: const [
+          L10nDelegate(),
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [Locale('en'), Locale('ar')],
+        home: Scaffold(body: BreachCountLine(count: count)),
+      ));
+      await tester.pumpAndSettle();
+      return tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data ?? '')
+          .where((t) => t.isNotEmpty)
+          .toList();
+    }
+
+    expect(await shown(0, const Locale('en')), isEmpty,
+        reason: 'a count of nothing is not a line');
+    expect(await shown(1, const Locale('en')), ['1 breach']);
+    expect(await shown(5, const Locale('en')), ['5 breaches']);
+    final arabic = await shown(5, const Locale('ar'));
+    expect(arabic, hasLength(1));
+    expect(arabic.single, contains(ar.isolateDigits('5')));
   });
 
   test('the cover sentence is the map\'s own, and the day sits before it', () {

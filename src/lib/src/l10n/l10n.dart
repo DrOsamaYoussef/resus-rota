@@ -43,6 +43,18 @@ class L10n {
     return isolateDigits(sentence);
   }
 
+  /// The count under a rule's list. A number on its own says nothing about
+  /// what it counts, so the number carries its word: "5 breaches", "1 breach",
+  /// "5 mokhalafat", "one breach" (his rule, 27 December 2026).
+  String breachCount(int count) {
+    if (isArabic) {
+      return count == 1
+          ? 'مخالفة واحدة'
+          : '${isolateDigits('$count')} مخالفات';
+    }
+    return isolateDigits(count == 1 ? '1 breach' : '$count breaches');
+  }
+
   /// Every run of digits in [text], each run isolated on its own.
   ///
   /// A whole sentence is never wrapped: isolating an Arabic sentence would make
