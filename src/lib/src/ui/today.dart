@@ -295,7 +295,15 @@ class _OnDutyCard extends StatelessWidget {
     // A local, so the draft month promotes to non-null where its name is read.
     final draft = draftMonth;
 
-    return SectionCard(
+    // The card opens the day: every shift, who holds it and the time it runs.
+    // Before this it was a card with no door, and a head who wanted the rest of
+    // the day had to go to the month and find the column (his decision, 27
+    // December).
+    return InkWell(
+      key: const Key('on-duty-open'),
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => _showDaySheet(context, l, config, schedule, now, todayKey),
+      child: SectionCard(
       title: l.t('onDuty'),
       gap: 2,
       trailing: Text(
@@ -323,8 +331,72 @@ class _OnDutyCard extends StatelessWidget {
                   slots: slots,
                   now: now,
                 ),
+      ),
     );
   }
+}
+
+/// The day, as a sheet: every post of today, who holds it, and the clock it
+/// runs. Read from the same month the card reads, so the two cannot disagree.
+void _showDaySheet(BuildContext context, L10n l, DepartmentConfig? config,
+    MonthSchedule? schedule, DateTime now, String todayKey) {
+  final p = paletteOf(context);
+  final slots = schedule?.days[todayKey] ?? const <Slot>[];
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${l.weekdayShort(now.weekday)} ${l.dayDate(now)}',
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 10),
+            if (schedule == null)
+              Text(l.t('todayNoMonth'),
+                  style: Theme.of(context).textTheme.bodyMedium)
+            else if (slots.isEmpty)
+              Text(l.t('todayNoPosts'),
+                  style: Theme.of(context).textTheme.bodyMedium)
+            else
+              for (final slot in slots)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    key: ValueKey('day-sheet-${slot.code}-${slot.doctorId}'),
+                    children: [
+                      SizedBox(
+                        width: 44,
+                        child: Text(slot.code,
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700, color: p.accent)),
+                      ),
+                      Expanded(
+                        child: Text(_doctorName(config, slot.doctorId) ?? '',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                            overflow: TextOverflow.ellipsis),
+                      ),
+                      Text(
+                        config?.shiftByCode(slot.code) == null
+                            ? ''
+                            : '${_hhmm(config!.shiftByCode(slot.code)!.startMin)}'
+                                '–${_hhmm(config.shiftByCode(slot.code)!.endMin)}',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: p.muted),
+                      ),
+                    ],
+                  ),
+                ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _OnDutyRows extends StatelessWidget {
