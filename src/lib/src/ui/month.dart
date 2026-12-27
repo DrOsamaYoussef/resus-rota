@@ -13,6 +13,7 @@ import 'week_grid.dart';
 import '../store/store.dart';
 import '../validation/validator.dart';
 import 'month_table.dart';
+import 'export_actions.dart';
 import 'widgets.dart';
 
 /// Every word the exported sheet prints, taken from the app's own language.
@@ -169,93 +170,12 @@ class _MonthPageState extends State<MonthPage> {
 
   /// Rule 50: say how many pages before anything prints.
   Future<void> _print(BuildContext context, AppStore store, L10n l,
-      MonthSchedule month) async {
-    final pages = Exporter.pageCount(store.config!,
-        month,
-        paperSize: store.config?.paperSize ?? 'A4');
-    final proceed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l.t('pageCountTitle')),
-        content: Text(pages == 1
-            ? l.t('onePage')
-            : '${l.t('pagesBefore')} $pages ${l.t('pages')}'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l.t('cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(l.t('export'))),
-        ],
-      ),
-    );
-    if (proceed == true && context.mounted) {
-      await _export(context, store, false);
-    }
-  }
+          MonthSchedule month) =>
+      printMonth(context, store, l, month);
 
-  Future<void> _export(
-      BuildContext context, AppStore store, bool csv,
-      {bool summary = false}) async {
-    final l = L10n.of(context);
-    final config = store.config;
-    if (config == null) return;
-    final stem = Exporter.fileStem(config, schedule);
-    final labels = exportLabelsFor(l, config);
-    // An export that dies must say what died. A silent failure here looks like
-    // a dead button, and the head has no way to tell it from a slow one.
-    try {
-      // `print: !csv` is the whole difference between a saved file and a print
-      // job: without it a CSV went down the print path and the browser was
-      // handed HTML instead of a spreadsheet.
-      // The totals are their own file with their own shape: four columns, one
-      // row per doctor, nothing else in it.
-      final contents = summary
-          ? Exporter.csvSummary(config, schedule, labels: labels)
-          : csv
-              ? Exporter.csv(config, schedule, labels: labels)
-              : Exporter.html(config, schedule,
-                  labels: labels,
-                  summaryLine: l.t('appTitle'),
-                  paperSize: config.paperSize);
-      // A print job on a phone goes to the platform's print sheet; in a browser
-      // and for every file, it goes to the browser's own delivery.
-      final String? path;
-      if (!csv && !summary && canPrintNatively) {
-        await printSheetNative(contents, name: stem);
-        path = null;
-      } else {
-        path = await deliverSheet(
-          summary
-              ? '$stem-totals.csv'
-              : csv
-                  ? '$stem.csv'
-                  : '$stem.html',
-          contents,
-          print: !csv && !summary,
-        );
-      }
-      await store.markExportedActive(schedule);
-      if (!context.mounted) return;
-      // A download names the file it saved; a print job says it went to the
-      // printer, because on the web there is no file to name.
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(path == null
-              ? l.t('sentToPrinter')
-              : '${l.t('downloaded')}: $path')));
-    } catch (error, stack) {
-      // ignore: avoid_print
-      print('export failed: $error\n$stack');
-      if (!context.mounted) return;
-      final said = error is Error && error.toString().isEmpty
-          ? error.runtimeType.toString()
-          : error.toString();
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('${l.t('exportFailed')}: $said'),
-          duration: const Duration(seconds: 8)));
-    }
-  }
+  Future<void> _export(BuildContext context, AppStore store, bool csv,
+          {bool summary = false}) =>
+      exportMonth(context, store, schedule, csv, summary: summary);
 
   @override
   Widget build(BuildContext context) {

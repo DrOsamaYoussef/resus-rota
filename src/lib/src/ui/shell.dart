@@ -7,6 +7,7 @@ import '../validation/validator.dart';
 import 'import_month.dart';
 import 'backup_restore.dart';
 import 'month.dart';
+import 'export_actions.dart';
 import 'rule_titles.dart';
 import 'setup.dart';
 import 'settings.dart';
@@ -964,13 +965,42 @@ class _ExportTab extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted),
             ),
             const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: s.canExport
-                  ? () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => MonthPage(schedule: s)))
-                  : null,
-              icon: const Icon(Icons.ios_share, size: 18),
-              label: Text(l.t('export')),
+            // The button exported nothing: it opened the month page and left
+            // the reader to find the menu. It exports now - the same three
+            // files the month's menu offers, from the same code - because a tab
+            // called Export that opens a screen is the fault he named (his
+            // decision, 27 December).
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  key: const Key('export-csv'),
+                  onPressed: s.canExport
+                      ? () => exportMonth(context, AppScope.of(context), s, true)
+                      : null,
+                  icon: const Icon(Icons.table_chart_outlined, size: 18),
+                  label: Text(l.t('exportCsv')),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('export-totals'),
+                  onPressed: s.canExport
+                      ? () => exportMonth(context, AppScope.of(context), s, true,
+                          summary: true)
+                      : null,
+                  icon: const Icon(Icons.summarize_outlined, size: 18),
+                  label: Text(l.t('totalsCsv')),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('export-print'),
+                  onPressed: s.canExport
+                      ? () => printMonth(
+                          context, AppScope.of(context), l, s)
+                      : null,
+                  icon: const Icon(Icons.print_outlined, size: 18),
+                  label: Text(l.t('exportHtml')),
+                ),
+              ],
             ),
           ],
         ),
