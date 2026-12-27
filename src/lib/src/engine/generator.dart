@@ -2323,11 +2323,39 @@ class _Attempt {
               doctor.id,
         ];
 
+    // The share reading, 27 December: what is compared is not a doctor's count
+    // of a code but how far that count sits from the share his own number earns
+    // him. A doctor on eight shifts cannot hold as many A's as one on eighteen;
+    // measured in posts the rule is impossible on a department that has both,
+    // and measured against the share it is the same rule applied to the roster
+    // he actually has. The tolerance is untouched: it is still one, and it is
+    // still a number of posts.
+    double shareDeviation(Map<String, Map<String, int>> c, String code,
+        List<String> over) {
+      if (over.length < 2) return 0;
+      final posts = over.fold<int>(0, (a, id) => a + (c[id]?[code] ?? 0));
+      final numbers = over.fold<int>(0, (a, id) {
+        final doctor = config.doctorById(id);
+        return a + (doctor?.targetShifts ?? 0);
+      });
+      if (numbers == 0) return 0;
+      var worst = 0.0;
+      for (final id in over) {
+        final doctor = config.doctorById(id);
+        final expected = posts * ((doctor?.targetShifts ?? 0) / numbers);
+        final actual = (c[id]?[code] ?? 0).toDouble();
+        final off = (actual - expected).abs();
+        if (off > worst) worst = off;
+      }
+      return worst;
+    }
+
     int violation(Map<String, Map<String, int>> c) {
       var out = 0;
       for (final code in config.shiftCodes) {
-        final over = spread(c, code.code, allowedFor(code.code)) - tolerance;
-        if (over > 0) out += over;
+        final allowed = allowedFor(code.code);
+        final off = shareDeviation(c, code.code, allowed);
+        if (off > tolerance) out += ((off - tolerance) * 10).ceil();
       }
       final nights = spread(c, '#night', ids) - tolerance;
       if (nights > 0) out += nights;
@@ -2336,7 +2364,7 @@ class _Attempt {
       return out;
     }
 
-    for (var pass = 0; pass < 40; pass++) {
+    for (var pass = 0; pass < 200; pass++) {
       final before = counts();
       final floor = violation(before);
       if (floor == 0) return;
@@ -2349,19 +2377,37 @@ class _Attempt {
       var bestViolation = floor;
       for (final shift in config.shiftCodes) {
         final code = shift.code;
-        final spreadNow = spread(before, code, ids);
-        if (spreadNow <= tolerance) continue;
+        // The search follows the same reading as the verdict: a doctor's count
+        // against the share his own number earns him, over the doctors allowed
+        // that code. The old search looked for the widest absolute spread over
+        // every doctor, which is why changing only the verdict moved nothing -
+        // the pass never considered the swap the share reading wants.
+        final allowed = allowedFor(code);
+        if (allowed.length < 2) continue;
+        final posts = allowed.fold<int>(0, (a, id) => a + (before[id]?[code] ?? 0));
+        final numbers = allowed.fold<int>(0, (a, id) {
+          final doctor = config.doctorById(id);
+          return a + (doctor?.targetShifts ?? 0);
+        });
+        if (numbers == 0) continue;
+        double deviation(String id) {
+          final doctor = config.doctorById(id);
+          final expected = posts * ((doctor?.targetShifts ?? 0) / numbers);
+          return (before[id]?[code] ?? 0) - expected;
+        }
+
+        final devs = {for (final id in allowed) id: deviation(id)};
+        final worst = devs.values.fold<double>(0, (a, b) => math.max(a, b.abs()));
+        if (worst <= tolerance) continue;
+        final highValue = devs.values.reduce(math.max);
+        final lowValue = devs.values.reduce(math.min);
         final highs = [
-          for (final id in ids)
-            if ((before[id]![code] ?? 0) ==
-                ids.map((x) => before[x]![code] ?? 0).reduce(math.max))
-              id
+          for (final id in allowed)
+            if ((devs[id]! - highValue).abs() < 1e-9) id
         ];
         final lows = [
-          for (final id in ids)
-            if ((before[id]![code] ?? 0) ==
-                ids.map((x) => before[x]![code] ?? 0).reduce(math.min))
-              id
+          for (final id in allowed)
+            if ((devs[id]! - lowValue).abs() < 1e-9) id
         ];
         for (final high in highs) {
           for (final low in lows) {
