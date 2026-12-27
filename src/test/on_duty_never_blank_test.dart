@@ -32,7 +32,7 @@ void main() {
           ShiftCode(code: 'A', startMin: 8 * 60, endMin: 16 * 60, label: 'Day'),
         ],
         doctors: [
-          Doctor(id: 'doc-named', name: 'Dr Named', targetShifts: 10),
+          Doctor(id: 'doc-named', name: 'Dr One', targetShifts: 10),
           Doctor(id: 'doc-nameless', name: '', targetShifts: 10),
         ],
       );
