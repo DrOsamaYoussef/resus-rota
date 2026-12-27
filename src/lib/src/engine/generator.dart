@@ -2390,7 +2390,6 @@ class _Attempt {
       String? bestLow;
       var bestCode = '';
       var bestOther = '';
-      var bestViolation = floor;
       final nowOffsets = codeOffsets(before);
       // The ceiling for each code is the number the month arrived with. No
       // exchange may leave any code worse than that, so the pass cannot buy one
@@ -2497,7 +2496,6 @@ class _Attempt {
                         trialSumSq < bestSumSq - 1e-9)) {
                   bestMax = trialMax;
                   bestSumSq = trialSumSq;
-                  bestViolation = violation(trial);
                   bestX = x;
                   bestY = y;
                   bestHigh = high;
@@ -2514,7 +2512,194 @@ class _Attempt {
           bestY == null ||
           bestHigh == null ||
           bestLow == null) {
-        return;
+        // A rotation of three, 27 December. A pair exchange needs two doctors
+        // who are each allowed what the other holds, and on his department that
+        // is where it stops: the doctor on eight shifts is on A and A* only, so
+        // the A he is over on can only leave him for another A or A*, and the
+        // doctor on B, B*, C cannot take it at all. Three doctors break that:
+        // one gives the over-held code down the line, the next passes on a code
+        // the first cannot hold, and the last hands back a code the first can.
+        // Nothing here relaxes the rule: the same ceiling and the same minimax
+        // objective decide whether the rotation is taken.
+        String? rotX;
+        String? rotY;
+        String? rotZ;
+        String? rotH;
+        String? rotL;
+        String? rotM;
+        var rotCode = '';
+        var rotO1 = '';
+        var rotO2 = '';
+        for (final shift in config.shiftCodes) {
+          if (rotX != null) break;
+          final code = shift.code;
+          final allowed = allowedFor(code);
+          if (allowed.length < 2) continue;
+          final posts =
+              allowed.fold<int>(0, (a, id) => a + (before[id]?[code] ?? 0));
+          final numbers = allowed.fold<int>(0, (a, id) {
+            final doctor = config.doctorById(id);
+            return a + (doctor?.targetShifts ?? 0);
+          });
+          if (numbers == 0) continue;
+          double dev(String id) {
+            final doctor = config.doctorById(id);
+            final expected = posts * ((doctor?.targetShifts ?? 0) / numbers);
+            return (before[id]?[code] ?? 0) - expected;
+          }
+
+          final order = [...allowed]..sort((a, b) => dev(b).compareTo(dev(a)));
+          final worst = dev(order.first).abs();
+          if (worst <= tolerance) continue;
+          final highs = order.take(math.min(2, order.length)).toList();
+          for (final high in highs) {
+            if (rotX != null) break;
+            final highShifts = [
+              for (final x in keys)
+                if (worked[x]?[high] == code) x
+            ];
+            if (highShifts.isEmpty) continue;
+            for (final low in allowed) {
+              if (rotX != null) break;
+              if (low == high) continue;
+              if (dev(low) >= dev(high) - 1e-9) continue;
+              for (final mid in ids) {
+                if (rotX != null) break;
+                if (mid == high || mid == low) continue;
+                for (final y in keys) {
+                  if (rotX != null) break;
+                  final o1 = worked[y]?[low];
+                  if (o1 == null || o1 == code) continue;
+                  if (!_mayTake(config.doctorById(mid)!, dateByKey[y]!, o1)) {
+                    continue;
+                  }
+                  if (worked[y]!.containsKey(mid)) continue;
+                  for (final z in keys) {
+                    if (rotX != null) break;
+                    final o2 = worked[z]?[mid];
+                    if (o2 == null || o2 == o1 || o2 == code) continue;
+                    if (!_mayTake(config.doctorById(high)!, dateByKey[z]!, o2)) {
+                      continue;
+                    }
+                    if (worked[z]!.containsKey(high)) continue;
+                    for (final x in highShifts) {
+                      if (x == y || x == z || y == z) continue;
+                      if (!_mayTake(
+                          config.doctorById(low)!, dateByKey[x]!, code)) {
+                        continue;
+                      }
+                      if (worked[x]!.containsKey(low)) continue;
+                      final trial = <String, Map<String, int>>{
+                        for (final id in ids) id: {...before[id]!},
+                      };
+                      void move(String id, String measure, int by) {
+                        trial[id]![measure] = (trial[id]![measure] ?? 0) + by;
+                      }
+
+                      void relocate(String id, String from, String to,
+                          String fromKey, String toKey) {
+                        move(id, from, -1);
+                        move(id, to, 1);
+                        if (config.isNightShift(from)) move(id, '#night', -1);
+                        if (config.isNightShift(to)) move(id, '#night', 1);
+                        final fromDate = dateByKey[fromKey];
+                        final toDate = dateByKey[toKey];
+                        if (fromDate != null && _isRestDay(fromDate)) {
+                          move(id, '#rest', -1);
+                        }
+                        if (toDate != null && _isRestDay(toDate)) {
+                          move(id, '#rest', 1);
+                        }
+                      }
+
+                      // high gives the over-held code away and takes o2;
+                      // low takes it and passes o1 on; mid takes o1 and
+                      // hands o2 back. Each of the three gives one shift and
+                      // takes one, so the counts stay where they were.
+                      relocate(high, code, o2, x, z);
+                      relocate(low, o1, code, y, x);
+                      relocate(mid, o2, o1, z, y);
+                      final trialOffsets = codeOffsets(trial);
+                      var worse = false;
+                      for (final key in startOffsets.keys) {
+                        if ((trialOffsets[key] ?? 0) >
+                            (startOffsets[key] ?? 0) + 1e-9) {
+                          worse = true;
+                          break;
+                        }
+                      }
+                      if (worse) continue;
+                      final trialMax =
+                          trialOffsets.values.fold<double>(0, math.max);
+                      final trialSumSq = trialOffsets.values
+                          .fold<double>(0, (a, b) => a + b * b);
+                      if (trialMax < bestMax - 1e-9 ||
+                          (trialMax <= bestMax + 1e-9 &&
+                              trialSumSq < bestSumSq - 1e-9)) {
+                        bestMax = trialMax;
+                        bestSumSq = trialSumSq;
+                        rotX = x;
+                        rotY = y;
+                        rotZ = z;
+                        rotH = high;
+                        rotL = low;
+                        rotM = mid;
+                        rotCode = code;
+                        rotO1 = o1;
+                        rotO2 = o2;
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        if (rotX == null ||
+            rotY == null ||
+            rotZ == null ||
+            rotH == null ||
+            rotL == null ||
+            rotM == null) {
+          return;
+        }
+        final slotX = _slotFor(rotX, rotCode, rotH);
+        final slotY = _slotFor(rotY, rotO1, rotL);
+        final slotZ = _slotFor(rotZ, rotO2, rotM);
+        if (slotX == null || slotY == null || slotZ == null) return;
+        // Clear all three before placing any, so no doctor is booked twice
+        // while the rotation is half done.
+        void release(String key, String doctor, String code) {
+          final slot = _slotFor(key, code, doctor);
+          slot?.doctorId = null;
+          worked[key]!.remove(doctor);
+          need[doctor] = (need[doctor] ?? 0) + 1;
+          _uncountPlacement(key, doctor, code);
+        }
+
+        release(rotX, rotH, rotCode);
+        release(rotY, rotL, rotO1);
+        release(rotZ, rotM, rotO2);
+        _assign(rotX, rotL, slotX);
+        _assign(rotY, rotM, slotY);
+        _assign(rotZ, rotH, slotZ);
+        final okX =
+            _restAllows(config.doctorById(rotL)!, dateByKey[rotX]!, rotCode);
+        final okY =
+            _restAllows(config.doctorById(rotM)!, dateByKey[rotY]!, rotO1);
+        final okZ =
+            _restAllows(config.doctorById(rotH)!, dateByKey[rotZ]!, rotO2);
+        if (!okX || !okY || !okZ) {
+          // Undo, back the way it came.
+          release(rotX, rotL, rotCode);
+          release(rotY, rotM, rotO1);
+          release(rotZ, rotH, rotO2);
+          _assign(rotX, rotH, slotX);
+          _assign(rotY, rotL, slotY);
+          _assign(rotZ, rotM, slotZ);
+          return;
+        }
+        continue;
       }
       final slotX = _slotFor(bestX, bestCode, bestHigh);
       final slotY = _slotFor(bestY, bestOther, bestLow);
