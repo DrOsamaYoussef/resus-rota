@@ -2404,8 +2404,18 @@ class _DoctorsTab extends StatelessWidget {
     // is said out loud at the moment it is saved rather than redrawn in silence.
     final first = DateTime(today.year - 2, today.month, today.day);
     final last = DateTime(today.year + 2, today.month, today.day);
-    DateTime from = first;
-    DateTime to = today;
+    // The range starts as ONE day, today, at both ends. It started as "two
+    // years ago" at `from` and "today" at `to`, so a head who opened this
+    // dialog and pressed Save without touching the second picker recorded a
+    // leave from two years ago to today - and a head who moved only `from`
+    // recorded from that day to today. Measured on the published build, 27
+    // December: one leave day was recorded as 27 days, the doctor's number fell
+    // from 18 to 2 by the rule-67 proration (18 x 4 / 31), and four nights were
+    // left uncovered. The pickers still reach two years each way; the default
+    // is the day he is recording.
+    final start = leaveDialogDefault(today);
+    DateTime from = start.$1;
+    DateTime to = start.$2;
     final typeField = TextEditingController();
     String? problem;
     return showDialog<LeaveRange>(
@@ -3018,3 +3028,10 @@ class _GuidedSetupPageState extends State<GuidedSetupPage> {
 /// no doctors. Rule 2: a new department inherits nothing, so the settings page
 /// opens this one through the guided path rather than copying the one on screen.
 DepartmentConfig starterDepartmentConfig() => _SetupPageState._starterConfig();
+
+/// The range the leave dialog opens on: one day, today, at both ends.
+///
+/// Its own function so a test can hold the default without driving two date
+/// pickers. It was `from = two years ago`, which recorded a two-year leave for
+/// a head who pressed Save without touching the second picker.
+(DateTime, DateTime) leaveDialogDefault(DateTime today) => (today, today);
