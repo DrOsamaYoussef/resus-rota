@@ -1595,6 +1595,7 @@ class _Attempt {
     // the switch count, so a month can never report a count no pass counted.
     _handoverForOpenPosts();
     _balanceSpread();
+    _balanceWeekendAndHolidayDays();
     switchTrace['afterSpread'] = _switchCount();
     // Rule 44, and rule 12's order: gathering comes after fairness, so it is
     // handed the month the spread pass left - a month whose codes are already
@@ -1627,6 +1628,7 @@ class _Attempt {
     // Fairness is stage 1 and gathering stage 3, so the window is enforced on
     // the month the later passes left, not only on the one they were handed.
     _balanceSpread();
+    _balanceWeekendAndHolidayDays();
     // Rule 45: the cover comes before everything else, and before the surplus.
     // A cover post left open because one of a doctor's other posts would push
     // his run one day over the cap is closed by handing that other post to a
@@ -3039,6 +3041,101 @@ class _Attempt {
           bestX!, bestY!, bestHigh!, bestLow!, bestCode, bestOther)) {
         return;
       }
+    }
+  }
+
+  /// Rule 36's third clause in his words of 24 November and 19 December:
+  /// "weekend and holiday days are spread so that no doctor is more than
+  /// fairness_tolerance ahead of another". The count is the days a doctor
+  /// WORKS that are a weekend day or a holiday - not the rest days he holds,
+  /// which is what [_balanceSpread] balances. On the test fixture the two
+  /// disagree: every rest count came out level while one doctor held two
+  /// weekend days against five, a spread of three against a tolerance of one,
+  /// and the pass above had no measure that could see it.
+  ///
+  /// The move is the plain one: a weekend day the over-held doctor works and a
+  /// weekday the under-held doctor works are exchanged, which moves one weekend
+  /// day from one to the other and leaves every total where it was. Both posts
+  /// are released before either is placed, so no doctor is booked twice while
+  /// the exchange is half done, and the rest rule is asked before it is kept.
+  void _balanceWeekendAndHolidayDays() {
+    final tolerance = config.rules.fairnessTolerance;
+    final ids = [for (final doctor in config.doctors) doctor.id];
+    if (ids.length < 2) return;
+    final keys = [for (final date in dates) dateKey(date)];
+
+    bool offDay(String key) {
+      final date = dateByKey[key];
+      if (date == null) return false;
+      return config.weekendDays.contains(date.weekday) ||
+          config.holidays.contains(key);
+    }
+
+    int held(String id) {
+      var n = 0;
+      for (final key in keys) {
+        if (!offDay(key)) continue;
+        if (worked[key]?[id] != null) n++;
+      }
+      return n;
+    }
+
+    for (var step = 0; step < 400; step++) {
+      final counts = <String, int>{for (final id in ids) id: held(id)};
+      final order = [...ids]..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+      final high = order.first;
+      final low = order.last;
+      if (counts[high]! - counts[low]! <= tolerance) return;
+      var moved = false;
+      for (final x in keys) {
+        if (moved) break;
+        if (!offDay(x)) continue;
+        final code = worked[x]?[high];
+        if (code == null) continue;
+        final slotX = _slotFor(x, code, high);
+        if (slotX == null) continue;
+        for (final y in keys) {
+          if (offDay(y)) continue;
+          final other = worked[y]?[low];
+          if (other == null) continue;
+          final slotY = _slotFor(y, other, low);
+          if (slotY == null) continue;
+          if (worked[x]!.containsKey(low)) continue;
+          if (worked[y]!.containsKey(high)) continue;
+          final highDoctor = config.doctorById(high);
+          final lowDoctor = config.doctorById(low);
+          final dateX = dateByKey[x];
+          final dateY = dateByKey[y];
+          if (highDoctor == null || lowDoctor == null) continue;
+          if (dateX == null || dateY == null) continue;
+          if (!_mayTake(lowDoctor, dateX, code)) continue;
+          if (!_mayTake(highDoctor, dateY, other)) continue;
+
+          void release(String key, String doctor, String held, Slot slot) {
+            slot.doctorId = null;
+            worked[key]!.remove(doctor);
+            need[doctor] = (need[doctor] ?? 0) + 1;
+            _uncountPlacement(key, doctor, held);
+          }
+
+          release(x, high, code, slotX);
+          release(y, low, other, slotY);
+          _assign(x, low, slotX);
+          _assign(y, high, slotY);
+          if (!_restAllows(lowDoctor, dateX, code) ||
+              !_restAllows(highDoctor, dateY, other)) {
+            // Back the way it came: a weekend balance is not worth a rest rule.
+            release(x, low, code, slotX);
+            release(y, high, other, slotY);
+            _assign(x, high, slotX);
+            _assign(y, low, slotY);
+            continue;
+          }
+          moved = true;
+          break;
+        }
+      }
+      if (!moved) return;
     }
   }
 
