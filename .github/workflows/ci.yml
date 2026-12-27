@@ -695,6 +695,15 @@ jobs:
           if [ "$ok" -ne 1 ]; then echo "::error::the live main.dart.js is not the bundle this run built"; exit 1; fi
           LIVE_STAMP=$(grep -oE '[0-9a-f]{7}-[0-9]{8}T[0-9]{4}Z' /tmp/live.js | head -1)
           echo "live stamp: $LIVE_STAMP"
+          # A live bundle with no stamp cannot say which tree it is, and on
+          # 27 December that is exactly what was serving. The hash check above
+          # only says the bytes are the ones this run built; this says the
+          # bundle can name itself. A deploy that leaves an unstamped bundle
+          # live is a red run, not a note in the summary.
+          if [ -z "$LIVE_STAMP" ]; then
+            echo "::error::the live main.dart.js carries no build stamp - it cannot say which build it is"
+            exit 1
+          fi
 
           {
             echo "### deployed to rota.resuspass.com"
