@@ -9,6 +9,7 @@ library;
 import 'dart:math' as math;
 
 import '../model/model.dart';
+import 'corpus_dump.dart';
 import 'fairness_stages.dart';
 import 'feasibility.dart';
 import 'ledger.dart';
@@ -355,7 +356,7 @@ class RosterEngine {
         selection: selection,
         carriedSurplus: surplus,
         monthConfig: config);
-    return MonthSchedule(
+    final built = MonthSchedule(
       year: year,
       month: month,
       days: chosen.days,
@@ -385,6 +386,10 @@ class RosterEngine {
         joins: _joinRecords(chosen, dates, startDates, monthAbsences),
       ),
     );
+    // The corpus gate reads the month the engine just built, in the engine's own
+    // words. A run with no ROTA_DUMP_DIR set writes nothing.
+    CorpusDump.writeIfAsked(config, built);
+    return built;
   }
 
   GenerationReport _report(_Attempt a, List<DateTime> dates,
