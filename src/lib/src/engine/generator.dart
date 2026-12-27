@@ -2306,10 +2306,22 @@ class _Attempt {
       return high < low ? 0 : high - low;
     }
 
+    // Rule 36, as he defined it on 26 December at 15:54: «لكل كود، العدالة
+    // تتحسب على الدكاترة المسموح لهم بالكود ده بس» - for each code, fairness is
+    // measured over the doctors allowed that code, and over nobody else. A code
+    // two of eight doctors may hold can never balance across all eight: the six
+    // who may not hold it sit at zero for ever, and the spread is their six.
+    // That is the reading that made the rule impossible by design.
+    List<String> allowedFor(String code) => [
+          for (final doctor in config.doctors)
+            if (doctor.allowedCodes.isEmpty || doctor.allowedCodes.contains(code))
+              doctor.id,
+        ];
+
     int violation(Map<String, Map<String, int>> c) {
       var out = 0;
       for (final code in config.shiftCodes) {
-        final over = spread(c, code.code, ids) - tolerance;
+        final over = spread(c, code.code, allowedFor(code.code)) - tolerance;
         if (over > 0) out += over;
       }
       final nights = spread(c, '#night', ids) - tolerance;
