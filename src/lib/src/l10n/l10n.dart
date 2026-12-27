@@ -570,7 +570,7 @@ const Map<String, String> _en = {
   // The month is named: the bar above this card shows the month in hand,
   // which is not always the month today falls in, and "this month" read as
   // the one in the bar. The sentence is about the month that holds today.
-  'todayDraftMonth': '{month} is a draft. Approve it to see today\'s shifts.',
+  'todayDraftMonth': '{month} is a draft.',
   'todayNoPosts': 'No shift is set for today.',
   'editSavedRecorded': 'Saved. Approval will record this: ',
   'draft': 'Draft',
@@ -1406,7 +1406,7 @@ const Map<String, String> _ar = {
   'saved': 'تم الحفظ',
   'today': 'اليوم',
   'todayNoMonth': 'لم يُبنَ شهر اليوم بعد.',
-  'todayDraftMonth': '{month} مسودة. اعتمده عشان تشوف شفتات النهارده.',
+  'todayDraftMonth': '{month} مسودة.',
   'todayNoPosts': 'لا شيفتات لهذا اليوم.',
   'editSavedRecorded': 'تم الحفظ. سيُسجَّل هذا عند الاعتماد: ',
   'draft': 'مسودة',
