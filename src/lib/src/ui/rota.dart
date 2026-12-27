@@ -1006,6 +1006,17 @@ class _CodeView extends StatelessWidget {
   /// A name short enough for a cell: the department's own shortening when the
   /// department is in hand, the plain name otherwise. A doctor the month still
   /// holds after he left is named from the month's record, not dropped.
+  /// The doctor's name as the department spells it. The Code view is a record
+  /// of who is on what, and a name cut to "Test O." is not that record - so
+  /// this view prints the whole name and lets it take the two lines it needs,
+  /// instead of shortening it to fit one (map row 79, measured at 390).
+  String _fullName(String id) {
+    final cfg = config;
+    final doctor = cfg?.doctorById(id);
+    if (doctor != null) return doctor.name;
+    return schedule.departedNames[id] ?? displayName(id);
+  }
+
   String _shortName(String id) {
     final cfg = config;
     if (cfg != null && cfg.doctorById(id) != null) return doctorShortName(cfg, id);
@@ -1064,11 +1075,16 @@ class _CodeView extends StatelessWidget {
                 children: [
                   for (final s in slots)
                     if (s.code == code.code && s.doctorId != null)
-                      Text(_shortName(s.doctorId!),
+                      Text(_fullName(s.doctorId!),
+                          maxLines: 2,
+                          softWrap: true,
                           style: Theme.of(context)
                               .textTheme
                               .bodySmall
-                              ?.copyWith(fontSize: 11.5, color: p.text)),
+                              ?.copyWith(
+                                  fontSize: 11.5,
+                                  height: 1.15,
+                                  color: p.text)),
                 ],
               ),
             ),
