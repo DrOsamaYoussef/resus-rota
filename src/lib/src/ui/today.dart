@@ -250,7 +250,7 @@ class _RequestsCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 9, 18, 9),
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
           child: Row(
             children: [
               Expanded(
@@ -1006,7 +1006,7 @@ class _SevenDaysCard extends StatelessWidget {
         child: InkWell(
           onTap: onOpenDay == null ? null : () => onOpenDay!(day),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
             decoration: BoxDecoration(
               // A short day carries the same cream ground and amber edge the
               // month screen gives it; today keeps the navy frame.
@@ -1027,7 +1027,7 @@ class _SevenDaysCard extends StatelessWidget {
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
-                      ?.copyWith(color: p.muted, fontSize: 9),
+                      ?.copyWith(color: p.muted, fontSize: 10),
                 ),
                 Text(
                   l.digits('${day.day}'),
@@ -1037,7 +1037,7 @@ class _SevenDaysCard extends StatelessWidget {
                       ?.copyWith(
                           color: numberColour,
                           fontWeight: FontWeight.w600,
-                          fontSize: 14),
+                          fontSize: 15),
                 ),
                 Text(
                   // No rota, no ratio: one dash in the quiet ink, so the strip
@@ -1048,9 +1048,9 @@ class _SevenDaysCard extends StatelessWidget {
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
-                      ?.copyWith(color: ratioColour, fontSize: 9),
+                      ?.copyWith(color: ratioColour, fontSize: 10),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 // The bar is the ratio: a track the width of the cell, and the
                 // covered part of it filled. A bar that only changes colour
                 // cannot be read at a glance from across a desk.
@@ -1058,7 +1058,7 @@ class _SevenDaysCard extends StatelessWidget {
                 // included: the grey margin is what makes the fill read as a
                 // proportion rather than as a rule.
                 Container(
-                  height: 3,
+                  height: 4,
                   padding: const EdgeInsets.symmetric(horizontal: 7),
                   decoration: BoxDecoration(
                     color: short
@@ -1087,7 +1087,7 @@ class _SevenDaysCard extends StatelessWidget {
 
     return SectionCard(
       title: l.t('nextSevenDays'),
-      gap: 6,
+      gap: 9,
       trailing: Text(
         l.t('coveredNeeded'),
         style: Theme.of(context)
