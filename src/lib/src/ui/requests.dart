@@ -164,6 +164,33 @@ class RequestsPage extends StatelessWidget {
                                 ),
                               ],
                             ),
+                          ] else if (request.state == RequestState.approved &&
+                              request.kind == RequestKind.leave) ...[
+                            // Rule 73 item 5: the head may amend an approved
+                            // leave afterwards. The amendment is a record with
+                            // its own date and his reason, not a quiet rewrite
+                            // of a signed leave - so it needs a door on the
+                            // approved row, which it did not have.
+                            const SizedBox(height: 10),
+                            OutlinedButton(
+                              key: Key('amend-${request.id}'),
+                              onPressed: () =>
+                                  _amend(context, l, store, request),
+                              child: Text(l.t('amendLeave')),
+                            ),
+                          ] else if (request.state ==
+                              RequestState.returnedForAmendment) ...[
+                            // Rule 73: a returned request stays open. The
+                            // doctor changes it and sends it again; without
+                            // this the only way forward was a new request, and
+                            // the head's note was left hanging on a dead one.
+                            const SizedBox(height: 10),
+                            OutlinedButton(
+                              key: Key('resend-${request.id}'),
+                              onPressed: () =>
+                                  _resend(context, l, store, request),
+                              child: Text(l.t('editAndResend')),
+                            ),
                           ] else if (request.canHeadDecide) ...[
                             const SizedBox(height: 10),
                             Wrap(
@@ -437,6 +464,139 @@ class RequestsPage extends StatelessWidget {
   /// not a refusal: the request stays open and the note is what the doctor has
   /// to change. Without a note he is told to try again with nothing to go on,
   /// so the button waits for one.
+  /// Rule 73 item 5: the head amends an approved leave. Two dates and a
+  /// reason; the store refuses an empty reason, a bad range, or a leave it
+  /// cannot find, and the screen says so rather than pretending it saved.
+  Future<void> _amend(BuildContext context, L10n l, AppStore store,
+      RosterRequest request) async {
+    final from = TextEditingController(text: request.targetFrom ?? '');
+    final to = TextEditingController(text: request.targetTo ?? '');
+    final reason = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(l.t('amendLeave')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l.t('amendLeaveHint'),
+                  style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 10),
+              TextField(
+                controller: from,
+                decoration: InputDecoration(
+                    labelText: l.t('fromDate'),
+                    border: const OutlineInputBorder()),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: to,
+                decoration: InputDecoration(
+                    labelText: l.t('toDate'),
+                    border: const OutlineInputBorder()),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: reason,
+                decoration: InputDecoration(
+                    labelText: l.t('amendReason'),
+                    border: const OutlineInputBorder()),
+                onChanged: (_) => setState(() {}),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(l.t('cancel'))),
+            FilledButton(
+              key: const Key('amend-save'),
+              onPressed: from.text.trim().isEmpty ||
+                      to.text.trim().isEmpty ||
+                      reason.text.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(context, true),
+              child: Text(l.t('save')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved != true || !context.mounted) return;
+    final entry = await store.amendLeave('leave-${request.id}',
+        from: from.text.trim(), to: to.text.trim(), reason: reason.text.trim());
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(entry == null ? l.t('amendRefused') : l.t('amendSaved'))));
+  }
+
+  /// Rule 73: the doctor changes a returned request and sends it again.
+  Future<void> _resend(BuildContext context, L10n l, AppStore store,
+      RosterRequest request) async {
+    final from = TextEditingController(text: request.targetFrom ?? '');
+    final to = TextEditingController(text: request.targetTo ?? '');
+    final note = TextEditingController();
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(l.t('editAndResend')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l.t('resendHint'),
+                  style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 10),
+              TextField(
+                controller: from,
+                decoration: InputDecoration(
+                    labelText: l.t('fromDate'),
+                    border: const OutlineInputBorder()),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: to,
+                decoration: InputDecoration(
+                    labelText: l.t('toDate'),
+                    border: const OutlineInputBorder()),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: note,
+                decoration: InputDecoration(
+                    labelText: l.t('yourAnswer'),
+                    border: const OutlineInputBorder()),
+                onChanged: (_) => setState(() {}),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(l.t('cancel'))),
+            FilledButton(
+              key: const Key('resend-send'),
+              onPressed: from.text.trim().isEmpty || to.text.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(context, true),
+              child: Text(l.t('send')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (send != true || !context.mounted) return;
+    await store.resubmitRequest(request.id,
+        from: from.text.trim(), to: to.text.trim(), note: note.text.trim());
+  }
+
   Future<void> _return(BuildContext context, L10n l, AppStore store,
       RosterRequest request) async {
     final note = TextEditingController();

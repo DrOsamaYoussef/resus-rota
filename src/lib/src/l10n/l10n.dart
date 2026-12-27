@@ -1126,6 +1126,18 @@ const Map<String, String> _en = {
   'blockerBlocks': 'blocks',
   'blockerNoDay': 'no eligible day',
   'blockerFree': 'an eligible doctor was free',
+  // Rule 73: the head's amendment of an approved leave, and the doctor sending
+  // a returned request again. Both were store methods with no door on screen.
+  'amendLeave': 'Amend the leave',
+  'amendLeaveHint':
+      'The leave was approved. Changing it keeps the old range and writes this change as its own record, with its date and your reason.',
+  'fromDate': 'From (yyyy-mm-dd)',
+  'toDate': 'To (yyyy-mm-dd)',
+  'amendReason': 'Why it changed',
+  'amendSaved': 'The leave was amended and the months it covers were updated.',
+  'amendRefused': 'Not saved: the range or the reason was refused.',
+  'editAndResend': 'Change it and send again',
+  'resendHint': 'Change the dates, say what changed, and send it back to the head.',
   // 26 December 2026: the figure counts CORE posts, and the bare word
   // "placed" read as every shift in the month. The line says core.
   'rotaCoreFilledLine':
@@ -1936,6 +1948,16 @@ const Map<String, String> _ar = {
   'blockerBlocks': 'البلوكات',
   'blockerNoDay': 'غياب يوم صالح',
   'blockerFree': 'دكتور كان فاضي والبوست فضل مفتوح',
+  'amendLeave': 'تعديل الإجازة',
+  'amendLeaveHint':
+      'الإجازة معتمدة. التعديل بيحفظ المدى القديم ويسجّل التغيير كسجل لوحده بتاريخه وسببك.',
+  'fromDate': 'من (سنة-شهر-يوم)',
+  'toDate': 'إلى (سنة-شهر-يوم)',
+  'amendReason': 'سبب التغيير',
+  'amendSaved': 'الإجازة اتعدّلت والشهور اللي بتغطيها اتحدّثت.',
+  'amendRefused': 'ماتحفظش: المدى أو السبب مرفوض.',
+  'editAndResend': 'عدّل وابعت تاني',
+  'resendHint': 'عدّل التواريخ، قول اللي اتغير، وابعتها تاني للرئيس.',
   'rotaCoreFilledLine':
       '{filled} شيفت أساسي متغطي · الغطاء محتاج {needed}',
   'rotaShortOn': 'ناقص {detail}',
