@@ -44,6 +44,76 @@
   <title>Resus-Rota</title>
   <link rel="manifest" href="manifest.json">
   <script>
+    // A new build must reach the phone that is already open.
+    //
+    // On 27 December he photographed a Today screen that still had a control
+    // the live build no longer carries: his tab had been open since before the
+    // deploy, and nothing in the app ever asks the site whether it is still the
+    // build it started as. A Flutter tab does not reload itself, and a build
+    // that only reaches a device after a manual reload is a build he cannot
+    // judge.
+    //
+    // So the page asks version.json (written after the build by
+    // tool/stamp_version.py) which build the site is serving, and reloads once
+    // when that differs from the build this tab started on. The guard is a
+    // sessionStorage key: one automatic reload per build per tab, never a loop.
+    (function () {
+      var KEY_SEEN = 'rota.build.seen';
+      var KEY_RELOADED = 'rota.build.reloadedFor';
+      var polling = false;
+
+      function storage(store, key, value) {
+        try {
+          if (value === undefined) return window[store].getItem(key);
+          window[store].setItem(key, value);
+        } catch (e) {
+          return null;
+        }
+        return value;
+      }
+
+      function check() {
+        if (polling) return Promise.resolve();
+        polling = true;
+        return fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (doc) {
+            polling = false;
+            var served = doc && doc.build_id ? String(doc.build_id) : '';
+            // An unstamped site says nothing: never reload on a guess.
+            if (!served || served.indexOf('unstamped') === 0) return;
+            var seen = storage('localStorage', KEY_SEEN);
+            if (!seen) {
+              storage('localStorage', KEY_SEEN, served);
+              return;
+            }
+            if (seen === served) return;
+            if (storage('sessionStorage', KEY_RELOADED) === served) {
+              // The reload for this build already happened and the tab is still
+              // on the old one: stop here rather than loop.
+              storage('localStorage', KEY_SEEN, served);
+              return;
+            }
+            storage('sessionStorage', KEY_RELOADED, served);
+            storage('localStorage', KEY_SEEN, served);
+            window.location.reload();
+          })
+          .catch(function () { polling = false; });
+      }
+
+      // Once the app is up, and again whenever the tab comes back to the front:
+      // a doctor who opens his phone at eight in the morning gets the build that
+      // is serving then, not the one from the night before.
+      window.addEventListener('load', check);
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') check();
+      });
+      setInterval(function () {
+        if (document.visibilityState === 'visible') check();
+      }, 60000);
+    })();
+  </script>
+  <script>
     // A doctor's link lives in the fragment of the address, and the framework
     // rewrites the address as it starts up: the fragment is gone a moment after
     // document start, before the app's own code runs. That is how a doctor's
