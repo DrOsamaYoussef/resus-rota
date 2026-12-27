@@ -1623,6 +1623,7 @@ class _Attempt {
     // the switch count, so a month can never report a count no pass counted.
     _handoverForOpenPosts();
     _balanceSpread();
+    _balanceTotals();
     _balanceWeekendAndHolidayDays();
     switchTrace['afterSpread'] = _switchCount();
     // Rule 44, and rule 12's order: gathering comes after fairness, so it is
@@ -1656,6 +1657,7 @@ class _Attempt {
     // Fairness is stage 1 and gathering stage 3, so the window is enforced on
     // the month the later passes left, not only on the one they were handed.
     _balanceSpread();
+    _balanceTotals();
     _balanceWeekendAndHolidayDays();
     // Rule 45: the cover comes before everything else, and before the surplus.
     // A cover post left open because one of a doctor's other posts would push
@@ -3092,6 +3094,64 @@ class _Attempt {
   /// day from one to the other and leaves every total where it was. Both posts
   /// are released before either is placed, so no doctor is booked twice while
   /// the exchange is half done, and the rest rule is asked before it is kept.
+  /// Rule 36's first clause when the cover cannot carry the numbers.
+  ///
+  /// The doctors' numbers can ask for more shifts than the cover has posts - six
+  /// doctors owed 18 against a cover of 62 - and the fill then fills some to
+  /// their number and leaves others short. Nothing used to look at that: the
+  /// month came out 12, 11, 9, 12, 9, 9, a spread of three, while 62 posts over
+  /// six doctors is ten or eleven each - a spread of one. The per-code pass and
+  /// the weekend pass each balance their own measure and neither balances the
+  /// count of shifts a doctor actually works.
+  ///
+  /// This pass moves a shift from the doctor with the most to the doctor with
+  /// the least, on a day the second is free, may take that code, and where the
+  /// rest rules allow it. The post does not move: the cover is untouched. When
+  /// no such move exists it stops, and the month reports the spread it has -
+  /// the constraint that stopped it is what rule 51's sentence is for.
+  void _balanceTotals() {
+    final tolerance = config.rules.fairnessTolerance;
+    final ids = [for (final doctor in config.doctors) doctor.id];
+    if (ids.length < 2) return;
+    final keys = [for (final date in dates) dateKey(date)];
+
+    int held(String id) {
+      var n = 0;
+      for (final key in keys) {
+        if (worked[key]?[id] != null) n++;
+      }
+      return n;
+    }
+
+    for (var step = 0; step < 400; step++) {
+      final counts = <String, int>{for (final id in ids) id: held(id)};
+      final order = [...ids]..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+      final high = order.first;
+      final low = order.last;
+      if (counts[high]! - counts[low]! <= tolerance) return;
+      final lowDoctor = config.doctorById(low);
+      if (lowDoctor == null) return;
+      var moved = false;
+      for (final key in keys) {
+        if (moved) break;
+        final code = worked[key]?[high];
+        if (code == null) continue;
+        if (!lowDoctor.allows(code)) continue;
+        if (worked[key]?[low] != null) continue;
+        final date = dateByKey[key];
+        if (date == null) continue;
+        final slot = _slotFor(key, code, high);
+        if (slot == null) continue;
+        if (_restBlock(lowDoctor, date, code) != null) continue;
+        slot.doctorId = low;
+        worked[key]![low] = code;
+        worked[key]!.remove(high);
+        moved = true;
+      }
+      if (!moved) return;
+    }
+  }
+
   void _balanceWeekendAndHolidayDays() {
     final tolerance = config.rules.fairnessTolerance;
     final ids = [for (final doctor in config.doctors) doctor.id];
