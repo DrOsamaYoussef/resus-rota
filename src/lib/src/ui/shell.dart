@@ -577,6 +577,14 @@ class BreachCountLine extends StatelessWidget {
   }
 }
 
+/// A part of a line, isolated when it carries Latin letters inside an Arabic
+/// page. A part that is already Arabic is left to the page's direction.
+String _ownPart(String text, bool arabic) {
+  if (!arabic || text.isEmpty) return text;
+  if (!RegExp(r'[A-Za-z]').hasMatch(text)) return text;
+  return '\u2066$text\u2069';
+}
+
 /// One line per distinct sentence. A rule that fires the same words for
 /// several days states a fact about those days, not several facts: the days
 /// are gathered into runs and the line carries them.
@@ -611,11 +619,15 @@ List<String> breachLines(L10n l, List<RuleBreach> breaches) {
     // not enough: in an Arabic page the line's base direction is Arabic, and a
     // Latin sentence inside it is drawn with its weak pieces moved -
     // "off by 1.65" comes out "off 1 by 1.65", which is another sentence.
-    lines.add(ownLine([
-      if (doctor != null && doctor.isNotEmpty) doctor,
-      if (days.isNotEmpty) days,
-      text,
-    ], arabic: l.isArabic));
+    // Each part keeps its own direction, and the isolate goes around the part
+    // that needs it rather than around the line: an Arabic line holding a Latin
+    // sentence would otherwise draw that sentence with its weak pieces moved -
+    // "off by 1.65" comes out "off 1 by 1.65", which is another sentence.
+    lines.add([
+      if (doctor != null && doctor.isNotEmpty) _ownPart(doctor, l.isArabic),
+      if (days.isNotEmpty) _ownPart(days, l.isArabic),
+      _ownPart(text, l.isArabic),
+    ].join(' - '));
   }
   return lines;
 }
