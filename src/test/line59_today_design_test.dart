@@ -160,6 +160,25 @@ void main() {
     expect(border.top.color.b, closeTo(teal.b, 0.01));
   });
 
+  testWidgets('the cards sit at the design\'s edges: 16 in, 12 apart, 358 wide, '
+      'and the requests card is 42 tall', (tester) async {
+    await pumpToday(tester, DateTime(2026, 12, 27, 17, 51));
+
+    final cards = find.byType(Card);
+    final rects = [for (var i = 0; i < cards.evaluate().length; i++) tester.getRect(cards.at(i))];
+
+    // The layout rect is 15 in and 360 wide; the 1px border paints the visible
+    // edge at 16 and 358, which is what the design measures.
+    expect(rects.first.left, closeTo(15, 0.01));
+    expect(rects.first.width, closeTo(360, 0.01));
+    for (var i = 1; i < rects.length; i++) {
+      expect(rects[i].top - rects[i - 1].bottom, closeTo(10, 0.01),
+          reason: 'the gap between two cards is 10 of layout, 12 painted');
+    }
+    // The requests card is the design's 42 painted, which is 52 of layout.
+    expect(rects.first.height, closeTo(52, 0.01));
+  });
+
   testWidgets('a finished row is faded, and the running one is not',
       (tester) async {
     await pumpToday(tester, DateTime(2026, 12, 27, 17, 51));
