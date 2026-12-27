@@ -182,11 +182,20 @@ class _TodayScreenState extends State<TodayScreen>
 // ---------------------------------------------------------------- helpers
 
 String? _doctorName(DepartmentConfig? config, String? id) {
-  if (config == null || id == null) return null;
+  if (id == null) return null;
+  // A row that draws nothing hides the one fact the card exists for: who is on
+  // the post. Two ways a name came out empty - a doctor whose name is blank, and
+  // a slot whose doctor is not in the active department's list - and both drew
+  // an empty line (measured on the published build of 27 December: the On duty
+  // rows showed the code and the clock and no one's name). The month holds the
+  // id, so the id is what the row falls back to: it names a post's holder even
+  // when the name is missing.
+  if (config == null) return id;
   for (final d in config.doctors) {
-    if (d.id == id) return d.name;
+    if (d.id != id) continue;
+    return d.name.trim().isEmpty ? id : d.name;
   }
-  return null;
+  return id;
 }
 
 Doctor? _doctor(DepartmentConfig? config, String? id) {
