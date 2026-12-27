@@ -1130,6 +1130,8 @@ const Map<String, String> _en = {
   // a returned request again. Both were store methods with no door on screen.
   'monthCardExpand': 'Show the month\'s numbers',
   'monthCardCollapse': 'Fold the month\'s numbers',
+  'checkReportedOnly':
+      'Reported, not refused: rule 37\'s ceilings are measured and said, and a month is never made short for them.',
   'refresh': 'Refresh',
   'refreshed': 'Read again from this device.',
   'approveWhyClosed':
@@ -1956,6 +1958,8 @@ const Map<String, String> _ar = {
   'blockerFree': 'دكتور كان فاضي والبوست فضل مفتوح',
   'monthCardExpand': 'اعرض أرقام الشهر',
   'monthCardCollapse': 'اقفل أرقام الشهر',
+  'checkReportedOnly':
+      'مُبلَّغ مش مرفوض: سقوف القاعدة 37 بتتقاس وتتقال، والشهر مايتقصّرش عشانها.',
   'refresh': 'تحديث',
   'refreshed': 'اتقرأ تاني من الجهاز.',
   'approveWhyClosed':

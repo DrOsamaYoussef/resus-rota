@@ -619,9 +619,20 @@ class _CheckTab extends StatelessWidget {
                 // The count sits on its own line under the list, never inside
                 // a sentence: a number in the middle of a sentence is read as
                 // part of it, and this one is about the list.
-                BreachCountLine(
-                    count: r.breaches.length,
-                    style: base?.copyWith(color: p.muted)),
+                //
+                // A soft rule is not a breach and is not counted as one. Rule
+                // 37 says its four ceilings are "reported, not enforced" and
+                // that the department's own months sit past them; counting them
+                // as breaches told a head his build had broken its own rules
+                // when it had done exactly what the rule asks (his test of 27
+                // December: five rule-37 ceilings read as five breaches).
+                if (r.kind == RuleKind.soft)
+                  Text(l.t('checkReportedOnly'),
+                      style: base?.copyWith(color: p.muted))
+                else
+                  BreachCountLine(
+                      count: r.breaches.length,
+                      style: base?.copyWith(color: p.muted)),
               ],
             ),
           ),
