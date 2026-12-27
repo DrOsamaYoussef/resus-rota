@@ -522,7 +522,10 @@ class _CheckTab extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: SectionCard(
-            title: l.isolateDigits('${r.rule}. ${r.title}'),
+            // The rule number leads the title in both languages: an
+            // unisolated title takes the page's direction and the number
+            // travels to the end of the line (his report, 27 December 2026).
+            title: l.isolateDigits(ownDirection('${r.rule}. ${r.title}', arabic: l.isArabic)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -601,10 +604,14 @@ List<String> breachLines(L10n l, List<RuleBreach> breaches) {
       for (final b in group)
         if (b.date != null && b.date!.isNotEmpty) b.date!
     ]);
+    // Each part keeps its own direction. One isolate around the whole line is
+    // not enough: in an Arabic page the line's base direction is Arabic, and a
+    // Latin sentence inside it is drawn with its weak pieces moved -
+    // "off by 1.65" comes out "off 1 by 1.65", which is another sentence.
     lines.add([
-      if (doctor != null && doctor.isNotEmpty) doctor,
-      if (days.isNotEmpty) days,
-      text,
+      if (doctor != null && doctor.isNotEmpty) ownDirection(doctor, arabic: l.isArabic),
+      if (days.isNotEmpty) ownDirection(days, arabic: l.isArabic),
+      ownDirection(text, arabic: l.isArabic),
     ].join(' - '));
   }
   return lines;

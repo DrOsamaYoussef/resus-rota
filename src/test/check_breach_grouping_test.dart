@@ -162,4 +162,20 @@ void main() {
     ]).single;
     expect(line, '${en.dateKeyLabel('2026-01-06')} - $text');
   });
+
+  test('in Arabic, the Latin parts keep their own direction', () {
+    final line = breachLines(ar, [day('04', doctor: 'Dr One')]).single;
+    for (final part in line.split(' - ')) {
+      final latin = RegExp(r'[A-Za-z]').hasMatch(part);
+      expect(part.startsWith('\u2066') && part.endsWith('\u2069'), latin,
+          reason: 'a Latin part inside an Arabic page is drawn in the page\'s '
+              'direction without its own isolate, and "off by 1.65" comes out '
+              '"off 1 by 1.65"; an Arabic part is left with the page');
+    }
+  });
+
+  test('an English page is untouched', () {
+    final line = breachLines(en, [day('04', doctor: 'Dr One')]).single;
+    expect(line.contains('\u2066'), isFalse);
+  });
 }

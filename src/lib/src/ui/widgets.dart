@@ -772,6 +772,25 @@ class BrandMark extends StatelessWidget {
   }
 }
 
+/// A Latin run inside an Arabic page keeps its own direction.
+///
+/// An unisolated Latin run takes the page's direction, and the bidi algorithm
+/// then moves its weak pieces: "off by 1.65" is drawn "off 1 by 1.65", and a
+/// rule title's number travels from the front of the line to its end. Neither
+/// is a translation problem - both are the same English text read backwards
+/// (his report, 27 December 2026).
+///
+/// One door for every screen: a part of a line that carries Latin letters, on
+/// an Arabic page, is wrapped in a left-to-right isolate. Arabic text is left
+/// alone (it already runs with the page), and an English page is untouched.
+String ownDirection(String text, {required bool arabic}) {
+  if (!arabic || text.isEmpty) return text;
+  if (!_latin.hasMatch(text)) return text;
+  return '\u2066$text\u2069';
+}
+
+final RegExp _latin = RegExp(r'[A-Za-z]');
+
 /// A doctor's name as a screen shows it. The head types "Dr.Osama", "Dr.Hashim",
 /// "Dr Eynas" and the sheet, the grid and the list printed it back raw. One form
 /// everywhere: a title, a space, then the name.
