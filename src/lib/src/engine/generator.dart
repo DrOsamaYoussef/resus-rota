@@ -2358,8 +2358,46 @@ class _Attempt {
     // refuses any exchange that makes any entry worse.
     Map<String, double> codeOffsets(Map<String, Map<String, int>> c) {
       final out = <String, double>{};
+      // The free doctors, each code, against the share that doctor's own number
+      // earns him over the free doctors who may take that code. His decision of
+      // 27 December: the free are compared with the free.
+      final free = [
+        for (final id in ids)
+          if (config.doctorById(id)?.allowedCodes.isEmpty ?? false) id
+      ];
       for (final code in config.shiftCodes) {
-        out[code.code] = shareDeviation(c, code.code, allowedFor(code.code));
+        final eligible = [
+          for (final id in free)
+            if (config.doctorById(id)!.allows(code.code)) id
+        ];
+        out[code.code] =
+            eligible.length < 2 ? 0 : shareDeviation(c, code.code, eligible);
+      }
+      // A restricted doctor is compared with himself: the split of his own
+      // shifts over the codes he may take, against the posts available to him.
+      for (final id in ids) {
+        final doctor = config.doctorById(id);
+        if (doctor == null || doctor.allowedCodes.isEmpty) continue;
+        final own = [
+          for (final code in config.shiftCodes)
+            if (doctor.allows(code.code)) code.code
+        ];
+        if (own.length < 2) continue;
+        final ownPosts =
+            own.fold<int>(0, (a, code) => a + allowedFor(code)
+                .fold<int>(0, (b, other) => b + (c[other]?[code] ?? 0)));
+        if (ownPosts == 0) continue;
+        final got = own.fold<int>(0, (a, code) => a + (c[id]?[code] ?? 0));
+        var worst = 0.0;
+        for (final code in own) {
+          final posts = allowedFor(code)
+              .fold<int>(0, (b, other) => b + (c[other]?[code] ?? 0));
+          final expected = got * (posts / ownPosts);
+          final actual = (c[id]?[code] ?? 0).toDouble();
+          final off = (actual - expected).abs();
+          if (off > worst) worst = off;
+        }
+        out['own:$id'] = worst;
       }
       out['#night'] = spread(c, '#night', ids).toDouble();
       out['#rest'] = spread(c, '#rest', restIds).toDouble();
@@ -2368,16 +2406,118 @@ class _Attempt {
 
     int violation(Map<String, Map<String, int>> c) {
       var out = 0;
-      for (final code in config.shiftCodes) {
-        final allowed = allowedFor(code.code);
-        final off = shareDeviation(c, code.code, allowed);
-        if (off > tolerance) out += ((off - tolerance) * 10).ceil();
+      for (final entry in codeOffsets(c).entries) {
+        if (entry.key.startsWith('#')) continue;
+        if (entry.value > tolerance) {
+          out += ((entry.value - tolerance) * 10).ceil();
+        }
       }
       final nights = spread(c, '#night', ids) - tolerance;
       if (nights > 0) out += nights;
       final rest = spread(c, '#rest', restIds) - tolerance;
       if (rest > 0) out += rest;
       return out;
+    }
+
+    /// The table as it stands, so a walk that is allowed to get worse for a
+    /// while can hand over the best table it saw rather than the last one.
+    Map<String, List<String?>> snapshotTable() => {
+          for (final key in keys)
+            key: [for (final slot in days[key]!) slot.doctorId],
+        };
+
+    void restoreTable(Map<String, List<String?>> snapshot) {
+      for (final key in keys) {
+        final slots = days[key]!;
+        final want = snapshot[key]!;
+        for (var i = 0; i < slots.length; i++) {
+          final slot = slots[i];
+          if (slot.doctorId == want[i]) continue;
+          final leaving = slot.doctorId;
+          if (leaving != null) {
+            slot.doctorId = null;
+            worked[key]!.remove(leaving);
+            need[leaving] = (need[leaving] ?? 0) + 1;
+            _uncountPlacement(key, leaving, slot.code);
+          }
+          final entering = want[i];
+          if (entering != null) _assign(key, entering, slot);
+        }
+      }
+    }
+
+    /// One exchange of two doctors on two days, through the same primitives the
+    /// rest of the engine uses so the counters move with the placements.
+    bool applyExchange(String x, String y, String high, String low, String code,
+        String other) {
+      final slotX = _slotFor(x, code, high);
+      final slotY = _slotFor(y, other, low);
+      if (slotX == null || slotY == null) return false;
+      slotX.doctorId = null;
+      worked[x]!.remove(high);
+      need[high] = (need[high] ?? 0) + 1;
+      _uncountPlacement(x, high, code);
+      _assign(x, low, slotX);
+      slotY.doctorId = null;
+      worked[y]!.remove(low);
+      need[low] = (need[low] ?? 0) + 1;
+      _uncountPlacement(y, low, other);
+      _assign(y, high, slotY);
+      final dateX = dateByKey[x];
+      final dateY = dateByKey[y];
+      final okX =
+          dateX != null && _restAllows(config.doctorById(low)!, dateX, code);
+      final okY =
+          dateY != null && _restAllows(config.doctorById(high)!, dateY, other);
+      if (!okX || !okY) {
+        slotX.doctorId = null;
+        worked[x]!.remove(low);
+        need[low] = (need[low] ?? 0) + 1;
+        _uncountPlacement(x, low, code);
+        _assign(x, high, slotX);
+        slotY.doctorId = null;
+        worked[y]!.remove(high);
+        need[high] = (need[high] ?? 0) + 1;
+        _uncountPlacement(y, high, other);
+        _assign(y, low, slotY);
+        return false;
+      }
+      return true;
+    }
+
+    /// The number the rule is judged on is the worst of the five codes, so the
+    /// objective is read over the codes only. Night and rest stay in the map as
+    /// ceilings - an exchange may not leave them worse than the month arrived
+    /// with them - but their raw spread is a count, not a share, and folding it
+    /// into the objective would have made the pass optimise the wrong number.
+    double codeWorst(Map<String, double> offsets) {
+      var worst = 0.0;
+      for (final entry in offsets.entries) {
+        if (entry.key.startsWith('#')) continue;
+        if (entry.value > worst) worst = entry.value;
+      }
+      return worst;
+    }
+
+    double codeSumSq(Map<String, double> offsets) {
+      var sum = 0.0;
+      for (final entry in offsets.entries) {
+        if (entry.key.startsWith('#')) continue;
+        sum += entry.value * entry.value;
+      }
+      return sum;
+    }
+
+    /// Lexicographic on (worst deviation, sum of squares): the number the rule
+    /// is judged on first, the shape of the rest second.
+    bool better(Map<String, double> a, Map<String, double> b) {
+      final aMax = codeWorst(a);
+      final bMax = codeWorst(b);
+      if (aMax < bMax - 1e-9) return true;
+      if (aMax > bMax + 1e-9) return false;
+      final aSum = codeSumSq(a);
+      final bSum = codeSumSq(b);
+      return aSum < bSum - 1e-9;
     }
 
     for (var pass = 0; pass < 200; pass++) {
@@ -2396,8 +2536,8 @@ class _Attempt {
       // code with another; and the number it drives down is the worst of them,
       // because that is the number the rule is judged on.
       final startOffsets = {...nowOffsets};
-      var bestMax = nowOffsets.values.fold<double>(0, math.max);
-      var bestSumSq = nowOffsets.values.fold<double>(0, (a, b) => a + b * b);
+      var bestMax = codeWorst(nowOffsets);
+      var bestSumSq = codeSumSq(nowOffsets);
       for (final shift in config.shiftCodes) {
         final code = shift.code;
         // The search follows the same reading as the verdict: a doctor's count
@@ -2488,9 +2628,8 @@ class _Attempt {
                   }
                 }
                 if (worse) continue;
-                final trialMax = trialOffsets.values.fold<double>(0, math.max);
-                final trialSumSq =
-                    trialOffsets.values.fold<double>(0, (a, b) => a + b * b);
+                final trialMax = codeWorst(trialOffsets);
+                final trialSumSq = codeSumSq(trialOffsets);
                 if (trialMax < bestMax - 1e-9 ||
                     (trialMax <= bestMax + 1e-9 &&
                         trialSumSq < bestSumSq - 1e-9)) {
@@ -2629,10 +2768,8 @@ class _Attempt {
                         }
                       }
                       if (worse) continue;
-                      final trialMax =
-                          trialOffsets.values.fold<double>(0, math.max);
-                      final trialSumSq = trialOffsets.values
-                          .fold<double>(0, (a, b) => a + b * b);
+                      final trialMax = codeWorst(trialOffsets);
+                      final trialSumSq = codeSumSq(trialOffsets);
                       if (trialMax < bestMax - 1e-9 ||
                           (trialMax <= bestMax + 1e-9 &&
                               trialSumSq < bestSumSq - 1e-9)) {
@@ -2661,6 +2798,147 @@ class _Attempt {
             rotH == null ||
             rotL == null ||
             rotM == null) {
+          // The tabu walk, 27 December. Both the strict pass and the rotation
+          // stop at the first point where no single move lowers the worst
+          // deviation. His ceiling is on the state handed over, not on every
+          // step, so the walk is allowed to accept a move that is worse for a
+          // while: it remembers the best table it has seen and hands that one
+          // over, and it refuses to move the same two doctors again for a few
+          // steps so it does not walk in a circle. The budget is his: sixty
+          // steps and five seconds, and the step count is reported.
+          final walk = Stopwatch()..start();
+          var bestTable = snapshotTable();
+          var bestSeenMax = bestMax;
+          var bestSeenSumSq = bestSumSq;
+          final tabuUntil = <String, int>{};
+          for (var step = 0; step < 60; step++) {
+            if (walk.elapsedMilliseconds > 5000) break;
+            final now = counts();
+            Map<String, double>? pickOffsets;
+            String? px;
+            String? py;
+            String? ph;
+            String? pl;
+            var pcode = '';
+            var pother = '';
+            for (final shift in config.shiftCodes) {
+              final code = shift.code;
+              final allowed = allowedFor(code);
+              if (allowed.length < 2) continue;
+              final posts =
+                  allowed.fold<int>(0, (a, id) => a + (now[id]?[code] ?? 0));
+              final numbers = allowed.fold<int>(0, (a, id) {
+                final doctor = config.doctorById(id);
+                return a + (doctor?.targetShifts ?? 0);
+              });
+              if (numbers == 0) continue;
+              double dev(String id) {
+                final doctor = config.doctorById(id);
+                final expected = posts * ((doctor?.targetShifts ?? 0) / numbers);
+                return (now[id]?[code] ?? 0) - expected;
+              }
+
+              final worstNow = allowed.fold<double>(
+                  0, (a, id) => math.max(a, dev(id).abs()));
+              if (worstNow <= tolerance) continue;
+              final order = [...allowed]
+                ..sort((a, b) => dev(b).compareTo(dev(a)));
+              final highs = order.take(math.min(2, order.length)).toList();
+              final lows =
+                  order.reversed.take(math.min(2, order.length)).toList();
+              for (final high in highs) {
+                for (final low in lows) {
+                  if (high == low) continue;
+                  if ((tabuUntil[high] ?? -1) > step) continue;
+                  if ((tabuUntil[low] ?? -1) > step) continue;
+                  for (final x in keys) {
+                    if (worked[x]?[high] != code) continue;
+                    if (_slotFor(x, code, high) == null) continue;
+                    for (final y in keys) {
+                      final other = worked[y]?[low];
+                      if (other == null || other == code) continue;
+                      if (_slotFor(y, other, low) == null) continue;
+                      if (worked[x]!.containsKey(low)) continue;
+                      if (worked[y]!.containsKey(high)) continue;
+                      if (!_mayTake(
+                          config.doctorById(low)!, dateByKey[x]!, code)) {
+                        continue;
+                      }
+                      if (!_mayTake(
+                          config.doctorById(high)!, dateByKey[y]!, other)) {
+                        continue;
+                      }
+                      final trial = <String, Map<String, int>>{
+                        for (final id in ids) id: {...now[id]!},
+                      };
+                      void move(String id, String measure, int by) {
+                        trial[id]![measure] = (trial[id]![measure] ?? 0) + by;
+                      }
+
+                      move(high, code, -1);
+                      move(high, other, 1);
+                      move(low, code, 1);
+                      move(low, other, -1);
+                      if (config.isNightShift(code)) {
+                        move(high, '#night', -1);
+                        move(low, '#night', 1);
+                      }
+                      if (config.isNightShift(other)) {
+                        move(high, '#night', 1);
+                        move(low, '#night', -1);
+                      }
+                      final restX = dateByKey[x];
+                      final restY = dateByKey[y];
+                      if (restX != null && _isRestDay(restX)) {
+                        move(high, '#rest', -1);
+                        move(low, '#rest', 1);
+                      }
+                      if (restY != null && _isRestDay(restY)) {
+                        move(high, '#rest', 1);
+                        move(low, '#rest', -1);
+                      }
+                      final trialOffsets = codeOffsets(trial);
+                      var over = false;
+                      for (final key in startOffsets.keys) {
+                        if ((trialOffsets[key] ?? 0) >
+                            (startOffsets[key] ?? 0) + 1e-9) {
+                          over = true;
+                          break;
+                        }
+                      }
+                      if (over) continue;
+                      if (pickOffsets != null &&
+                          !better(trialOffsets, pickOffsets)) {
+                        continue;
+                      }
+                      pickOffsets = trialOffsets;
+                      px = x;
+                      py = y;
+                      ph = high;
+                      pl = low;
+                      pcode = code;
+                      pother = other;
+                    }
+                  }
+                }
+              }
+            }
+            if (pickOffsets == null) break;
+            if (!applyExchange(px!, py!, ph!, pl!, pcode, pother)) break;
+            tabuUntil[ph!] = step + 7;
+            tabuUntil[pl!] = step + 7;
+            final after = codeOffsets(counts());
+            final afterMax = codeWorst(after);
+            final afterSumSq = codeSumSq(after);
+            if (afterMax < bestSeenMax - 1e-9 ||
+                (afterMax <= bestSeenMax + 1e-9 &&
+                    afterSumSq < bestSeenSumSq - 1e-9)) {
+              bestSeenMax = afterMax;
+              bestSeenSumSq = afterSumSq;
+              bestTable = snapshotTable();
+            }
+          }
+          restoreTable(bestTable);
           return;
         }
         final slotX = _slotFor(rotX, rotCode, rotH);
@@ -2701,40 +2979,8 @@ class _Attempt {
         }
         continue;
       }
-      final slotX = _slotFor(bestX, bestCode, bestHigh);
-      final slotY = _slotFor(bestY, bestOther, bestLow);
-      if (slotX == null || slotY == null) return;
-      // The exchange, done with the same two primitives the rest of the engine
-      // uses, so the counters move with the placements.
-      slotX.doctorId = null;
-      worked[bestX]!.remove(bestHigh);
-      need[bestHigh] = (need[bestHigh] ?? 0) + 1;
-      _uncountPlacement(bestX, bestHigh, bestCode);
-      _assign(bestX, bestLow, slotX);
-      slotY.doctorId = null;
-      worked[bestY]!.remove(bestLow);
-      need[bestLow] = (need[bestLow] ?? 0) + 1;
-      _uncountPlacement(bestY, bestLow, bestOther);
-      _assign(bestY, bestHigh, slotY);
-      // The rest and run limits are read off the table, so the exchange is
-      // checked again on the table it produced rather than only on the one it
-      // was chosen from.
-      final okX = _restAllows(config.doctorById(bestLow)!, dateByKey[bestX]!,
-          bestCode);
-      final okY = _restAllows(config.doctorById(bestHigh)!, dateByKey[bestY]!,
-          bestOther);
-      if (!okX || !okY) {
-        // Undo, in the same order.
-        slotX.doctorId = null;
-        worked[bestX]!.remove(bestLow);
-        need[bestLow] = (need[bestLow] ?? 0) + 1;
-        _uncountPlacement(bestX, bestLow, bestCode);
-        _assign(bestX, bestHigh, slotX);
-        slotY.doctorId = null;
-        worked[bestY]!.remove(bestHigh);
-        need[bestHigh] = (need[bestHigh] ?? 0) + 1;
-        _uncountPlacement(bestY, bestHigh, bestOther);
-        _assign(bestY, bestLow, slotY);
+      if (!applyExchange(
+          bestX!, bestY!, bestHigh!, bestLow!, bestCode, bestOther)) {
         return;
       }
     }

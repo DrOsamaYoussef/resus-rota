@@ -1095,55 +1095,115 @@ class Validator {
             }));
       }
     }
-    // Rule 36's second clause: "the counts of each code are balanced across
-    // doctors within the window the panel sets". Read per code, not on the
-    // total: four doctors level on fourteen each can still be four apart on one
-    // code, and the total would call that fair. Only the doctors who may take
-    // the code are compared - a doctor who cannot work it holds none by rule.
+    // Rule 36's second clause, read the way he decided on 27 December: the
+    // free doctors are compared with each other on each code as the deviation
+    // from the share that doctor's own number earns him, and a doctor whose
+    // codes are restricted is compared with himself - the split of his own
+    // shifts over the codes he may take, against the posts available to him.
+    //
+    // Two reasons, both measured. A doctor on eight shifts cannot hold as many
+    // A's as one on eighteen, so comparing counts makes the rule impossible on
+    // a department that has both. And a doctor restricted to two codes is
+    // compared with a doctor who may take five, which is not a comparison at
+    // all: his number is checked by the clause above, and his fairness is the
+    // shape of his own split. Mixing the two groups was the reading that made
+    // every month dirty for a difference the department itself asked for.
+    final tolerance = config.rules.fairnessTolerance;
     final codes = <String>{
       for (final slots in schedule.days.values)
         for (final slot in slots) slot.code
     };
-    for (final code in codes.toList()..sort()) {
-      final counts = <String, int>{};
+    final postsOf = <String, int>{};
+    final holdersOf = <String, Map<String, int>>{};
+    for (final code in codes) {
+      final holders = <String, int>{};
+      var posts = 0;
       for (final slots in schedule.days.values) {
         for (final slot in slots) {
           if (slot.code != code) continue;
+          posts++;
           final id = slot.doctorId;
           if (id == null) continue;
-          counts[id] = (counts[id] ?? 0) + 1;
+          holders[id] = (holders[id] ?? 0) + 1;
         }
       }
-      final comparedCodes = [
-        for (final doctor in config.doctors)
-          if (doctor.allows(code)) counts[doctor.id] ?? 0
+      postsOf[code] = posts;
+      holdersOf[code] = holders;
+    }
+
+    final free = [
+      for (final doctor in config.doctors)
+        if (doctor.allowedCodes.isEmpty) doctor
+    ];
+    for (final code in codes.toList()..sort()) {
+      final eligible = [
+        for (final doctor in free)
+          if (doctor.allows(code)) doctor
       ];
-      if (comparedCodes.length < 2) continue;
+      if (eligible.length < 2) continue;
+      final numbers =
+          eligible.fold<int>(0, (a, d) => a + d.targetShifts);
+      if (numbers == 0) continue;
+      final posts = postsOf[code] ?? 0;
       fairnessEvaluated++;
-      final most = comparedCodes.reduce((a, b) => a > b ? a : b);
-      final fewest = comparedCodes.reduce((a, b) => a < b ? a : b);
-      if (most - fewest > config.rules.fairnessTolerance) {
-        final high = [
-          for (final doctor in config.doctors)
-            if (doctor.allows(code) && (counts[doctor.id] ?? 0) == most)
-              '${doctor.name} $most'
-        ];
-        final low = [
-          for (final doctor in config.doctors)
-            if (doctor.allows(code) && (counts[doctor.id] ?? 0) == fewest)
-              '${doctor.name} $fewest'
-        ];
+      var worst = 0.0;
+      String worstName = '';
+      for (final doctor in eligible) {
+        final expected = posts * (doctor.targetShifts / numbers);
+        final got = (holdersOf[code]?[doctor.id] ?? 0).toDouble();
+        final off = (got - expected).abs();
+        if (off > worst + 1e-9) {
+          worst = off;
+          worstName = '${doctor.name} $got against ${expected.toStringAsFixed(2)}';
+        }
+      }
+      if (worst > tolerance + 1e-9) {
         fairnessBreaches.add(RuleBreach(
-            'code $code runs from $fewest to $most, spread ${most - fewest}, '
-            'the window is ${config.rules.fairnessTolerance}; widest holder '
-            '${high.join(", ")} against ${low.join(", ")}',
-            key: 'codeSpreadOverTolerance',
+            'code $code: $worstName, off the share by '
+            '${worst.toStringAsFixed(2)}, the window is $tolerance',
+            key: 'codeShareOverTolerance',
             args: {
               'code': code,
-              'spread': '${most - fewest}',
-              'window': '${config.rules.fairnessTolerance}',
-              'most': high.join(","),
-              'fewest': low.join(","),
+              'off': worst.toStringAsFixed(2),
+              'window': '$tolerance',
+              'worst': worstName,
+            }));
+      }
+    }
+
+    for (final doctor in config.doctors) {
+      if (doctor.allowedCodes.isEmpty) continue;
+      final own = [
+        for (final code in codes)
+          if (doctor.allows(code)) code
+      ];
+      if (own.length < 2) continue;
+      final ownPosts = own.fold<int>(0, (a, c) => a + (postsOf[c] ?? 0));
+      if (ownPosts == 0) continue;
+      final got = schedule.report.perDoctor[doctor.id] ?? 0;
+      if (got == 0) continue;
+      fairnessEvaluated++;
+      var worst = 0.0;
+      String worstCode = '';
+      for (final code in own) {
+        final expected = got * ((postsOf[code] ?? 0) / ownPosts);
+        final actual = (holdersOf[code]?[doctor.id] ?? 0).toDouble();
+        final off = (actual - expected).abs();
+        if (off > worst + 1e-9) {
+          worst = off;
+          worstCode = '$code $actual against ${expected.toStringAsFixed(2)}';
+        }
+      }
+      if (worst > tolerance + 1e-9) {
+        fairnessBreaches.add(RuleBreach(
+            '${doctor.name} on his own codes: $worstCode, off by '
+            '${worst.toStringAsFixed(2)}, the window is $tolerance',
+            key: 'ownCodesOverTolerance',
+            args: {
+              'doctor': doctor.name,
+              'off': worst.toStringAsFixed(2),
+              'window': '$tolerance',
+              'worst': worstCode,
             }));
       }
     }
