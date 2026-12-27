@@ -2027,6 +2027,10 @@ class _Attempt {
       if ((need[doctor.id] ?? 0) <= 0) continue;
       if (worked[key]!.containsKey(doctor.id)) continue;
       if (!doctor.allows(open.code)) continue;
+      // Rules 67, 68 and the weekend: a post he is not there for is not a post
+      // a move can hand him. The cover is answered by whoever may work the day;
+      // when nobody may, the post stays open and the audit names it.
+      if (!_mayTakeDay(doctor, date)) continue;
       final blocked = _restBlock(doctor, date, open.code);
       // The block that a move can answer: a run one day too long, a backward
       // shift, or a rest gap with a post the move can take away. A boundary
@@ -2308,6 +2312,7 @@ class _Attempt {
               if (hisSlot == null) continue;
               if (worked[hisKey]!.containsKey(holder)) continue;
               if (!_mayTake(taker, hisDate, hisCode)) continue;
+              if (!_mayTakeDay(doctor, date)) continue;
               // The exchange.
               hisSlot.doctorId = null;
               worked[hisKey]!.remove(doctor.id);
@@ -3140,6 +3145,9 @@ class _Attempt {
         if (worked[key]?[low] != null) continue;
         final date = dateByKey[key];
         if (date == null) continue;
+        // The day is not his to work: fairness never moves a post onto a day
+        // he is away, before his start, or a weekend he does not work.
+        if (!_mayTakeDay(lowDoctor, date)) continue;
         final slot = _slotFor(key, code, high);
         if (slot == null) continue;
         if (_restBlock(lowDoctor, date, code) != null) continue;
