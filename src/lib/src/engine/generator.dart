@@ -2545,6 +2545,7 @@ class _Attempt {
       // code with another; and the number it drives down is the worst of them,
       // because that is the number the rule is judged on.
       final startOffsets = {...nowOffsets};
+      final startWorst = codeWorst(startOffsets);
       var bestMax = codeWorst(nowOffsets);
       var bestSumSq = codeSumSq(nowOffsets);
       for (final shift in config.shiftCodes) {
@@ -2628,15 +2629,13 @@ class _Attempt {
                   move(low, '#rest', -1);
                 }
                 final trialOffsets = codeOffsets(trial);
-                var worse = false;
-                for (final key in startOffsets.keys) {
-                  if ((trialOffsets[key] ?? 0) >
-                      (startOffsets[key] ?? 0) + 1e-9) {
-                    worse = true;
-                    break;
-                  }
-                }
-                if (worse) continue;
+                // His ceiling, 27 December: the worst deviation in the state
+                // handed over may not be above the worst the month arrived
+                // with. A single code may go over its own starting line when
+                // the worst comes down - that is minimax, and the stricter
+                // reading (no code worse than its own start) is what stalled
+                // every move at 1.26.
+                if (codeWorst(trialOffsets) > startWorst + 1e-9) continue;
                 final trialMax = codeWorst(trialOffsets);
                 final trialSumSq = codeSumSq(trialOffsets);
                 if (trialMax < bestMax - 1e-9 ||
@@ -2768,15 +2767,7 @@ class _Attempt {
                       relocate(low, o1, code, y, x);
                       relocate(mid, o2, o1, z, y);
                       final trialOffsets = codeOffsets(trial);
-                      var worse = false;
-                      for (final key in startOffsets.keys) {
-                        if ((trialOffsets[key] ?? 0) >
-                            (startOffsets[key] ?? 0) + 1e-9) {
-                          worse = true;
-                          break;
-                        }
-                      }
-                      if (worse) continue;
+                      if (codeWorst(trialOffsets) > startWorst + 1e-9) continue;
                       final trialMax = codeWorst(trialOffsets);
                       final trialSumSq = codeSumSq(trialOffsets);
                       if (trialMax < bestMax - 1e-9 ||
@@ -2909,15 +2900,7 @@ class _Attempt {
                         move(low, '#rest', -1);
                       }
                       final trialOffsets = codeOffsets(trial);
-                      var over = false;
-                      for (final key in startOffsets.keys) {
-                        if ((trialOffsets[key] ?? 0) >
-                            (startOffsets[key] ?? 0) + 1e-9) {
-                          over = true;
-                          break;
-                        }
-                      }
-                      if (over) continue;
+                      if (codeWorst(trialOffsets) > startWorst + 1e-9) continue;
                       admissible++;
                       if (pickOffsets != null &&
                           !better(trialOffsets, pickOffsets)) {
