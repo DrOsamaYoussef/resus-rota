@@ -5,7 +5,7 @@ import 'package:resus_rota/src/model/model.dart';
 /// Rule 68: a doctor's number is his own number prorated over the days he is
 /// in the month, and the record keeps the number he was given.
 ///
-/// His case, 26 December 2026: Dr Amir, 20 shifts, joined 20 December 2026,
+/// His case, 26 December 2026 - carried here by an invented doctor, Dr. Theta, 20 shifts, joined 20 December 2026,
 /// last day 18 January 2027. January must be 12 and December 8. A number
 /// written back into the record is then prorated again, and the month is built
 /// on a smaller number than the doctor was ever given - which is how a real
@@ -13,7 +13,7 @@ import 'package:resus_rota/src/model/model.dart';
 void main() {
   Doctor amir() => Doctor.fromJson({
         'id': 'doctor-9',
-        'name': 'Dr. Amir',
+        'name': 'Dr. Theta',
         'role': 'Registrar',
         'targetShifts': 20,
         'startDate': '2026-12-20',
@@ -43,7 +43,7 @@ void main() {
     final once = amir().targetFor(2027, 1); // 12
     final writtenBack = Doctor.fromJson({
       'id': 'doctor-9',
-      'name': 'Dr. Amir',
+      'name': 'Dr. Theta',
       'role': 'Registrar',
       'targetShifts': once,
       'startDate': '2026-12-20',
@@ -70,7 +70,7 @@ void main() {
     // dates. January leaves 18-31 free, so 18 over 14 of 31 days is 8.
     final eynas = Doctor.fromJson({
       'id': 'doctor-6',
-      'name': 'Dr Eynas',
+      'name': 'Dr Epsilon',
       'role': '',
       'targetShifts': 18,
       'unavailableDates': [

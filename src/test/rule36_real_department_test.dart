@@ -48,9 +48,9 @@ DepartmentConfig _department() => const DepartmentConfig(
       ],
       doctors: [
         // Eight shifts, A or A* only: the case his decision was about.
-        Doctor(id: 'd1', name: 'Dr Inas', targetShifts: 8, allowedCodes: ['A', 'A*']),
+        Doctor(id: 'd1', name: 'Dr Alpha', targetShifts: 8, allowedCodes: ['A', 'A*']),
         // Eight shifts, restricted too, but to the other side of the day.
-        Doctor(id: 'd2', name: 'Dr Hala', targetShifts: 8, allowedCodes: ['B', 'B*', 'C']),
+        Doctor(id: 'd2', name: 'Dr Beta', targetShifts: 8, allowedCodes: ['B', 'B*', 'C']),
         Doctor(id: 'd3', name: 'Dr One', targetShifts: 19),
         Doctor(id: 'd4', name: 'Dr Two', targetShifts: 19),
         Doctor(id: 'd5', name: 'Dr Three', targetShifts: 19),

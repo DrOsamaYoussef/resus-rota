@@ -16,7 +16,7 @@ void main() {
       'Dr. Rana Habib',
       'Dr. Yusuf Barakat',
       'Dr. Dina Saleh',
-      'Dr. Hala Nassar',
+      'Dr. Maya Rahal',
     ];
     final doctors = [
       for (var i = 0; i < names.length; i++)

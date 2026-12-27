@@ -95,7 +95,7 @@
         },
         {
           "id": "d2",
-          "name": "Dr. Omar Nasser",
+          "name": "Dr. Fadi Qasim",
           "role": "Consultant",
           "targetShifts": 8,
           "allowedCodes": [
@@ -655,7 +655,7 @@
             },
             {
               "id": "d2",
-              "name": "Dr. Omar Nasser",
+              "name": "Dr. Fadi Qasim",
               "role": "Consultant",
               "targetShifts": 8,
               "allowedCodes": [

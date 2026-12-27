@@ -35,7 +35,7 @@ DepartmentConfig config(int offCeiling) => DepartmentConfig.fromJson({
       'doctors': [
         for (final d in [
           ('d1', 'Dr. Layla Haddad', 9),
-          ('d2', 'Dr. Omar Nasser', 8),
+          ('d2', 'Dr. Fadi Qasim', 8),
           ('d3', 'Dr. Rana Habib', 8),
           ('d4', 'Dr. Samir Khoury', 6),
         ])

@@ -7,7 +7,7 @@ void main() {
   test('the server month for eight doctors at eighteen', () async {
     final names = [
       'Dr. Omar Farouk', 'Dr. Samir Khoury', 'Dr. Nadia Aziz', 'Dr. Karim Mansour',
-      'Dr. Rana Habib', 'Dr. Yusuf Barakat', 'Dr. Dina Saleh', 'Dr. Hala Nassar',
+      'Dr. Rana Habib', 'Dr. Yusuf Barakat', 'Dr. Dina Saleh', 'Dr. Tarek Nassif',
     ];
     final doctors = [
       for (var i = 0; i < names.length; i++)
@@ -59,7 +59,7 @@ void main() {
   test('February: the same department over 28 days', () async {
     final names = [
       'Dr. Omar Farouk', 'Dr. Samir Khoury', 'Dr. Nadia Aziz', 'Dr. Karim Mansour',
-      'Dr. Rana Habib', 'Dr. Yusuf Barakat', 'Dr. Dina Saleh', 'Dr. Hala Nassar',
+      'Dr. Rana Habib', 'Dr. Yusuf Barakat', 'Dr. Dina Saleh', 'Dr. Tarek Nassif',
     ];
     final doctors = [
       for (var i = 0; i < names.length; i++)

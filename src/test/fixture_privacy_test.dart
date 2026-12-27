@@ -125,6 +125,18 @@ const Set<String> inventedPeople = {
   // zero, and the send is what must leave him out of the review. He is a case
   // label for that rule, not a person. Listed deliberately.
   'Dr Zero',
+  // Added 27 December 2026, at the review this test exists to force: five case
+  // labels, not people. 'Dr Nights', 'Dr Days' and 'Dr Any' name the doctor in
+  // rule_24_doctor_record_test.dart whose row is what the rule is about (one
+  // allowed a night code only, one days only, one unrestricted), and
+  // 'Dr Clinical' and 'Dr Admin' name the two halves of a capacity split in
+  // rule_30_capacity_test.dart. All five are invented case labels, the list was
+  // the short half again, and nothing was renamed to satisfy the check.
+  'Dr Nights',
+  'Dr Days',
+  'Dr Any',
+  'Dr Clinical',
+  'Dr Admin',
 };
 
 /// A value that is built at run time (it interpolates something) cannot be
