@@ -105,5 +105,32 @@ void main() {
       print('REAL SHAPE code ${code.code}: allowed=${allowed.length} '
           'spread=$spread ${spread > tolerance ? "OVER" : "ok"}');
     }
+
+    // The two readings of the rule, both measured and neither chosen:
+    //   absolute - each doctor's count of the code, compared as counts (above);
+    //   share    - each doctor's count against the share his own number earns
+    //              him, so the doctor on eight shifts is compared with the one
+    //              on eighteen in proportion and not in posts.
+    for (final code in config.shiftCodes) {
+      final allowed = config.doctors
+          .where((d) => d.allowedCodes.isEmpty || d.allowedCodes.contains(code.code))
+          .toList();
+      if (allowed.length < 2) continue;
+      final posts =
+          allowed.fold<int>(0, (a, d) => a + (counts[d.id]?[code.code] ?? 0));
+      final allowedNumbers = allowed.fold<int>(0, (a, d) => a + d.targetShifts);
+      var worst = 0.0;
+      for (final d in allowed) {
+        final share = allowedNumbers == 0 ? 0.0 : d.targetShifts / allowedNumbers;
+        final expected = posts * share;
+        final actual = (counts[d.id]?[code.code] ?? 0).toDouble();
+        final off = (actual - expected).abs();
+        if (off > worst) worst = off;
+      }
+      // ignore: avoid_print
+      print('REAL SHAPE share ${code.code}: posts=$posts '
+          'worstOff=${worst.toStringAsFixed(2)} '
+          '${worst > tolerance ? "OVER" : "ok"}');
+    }
   });
 }
