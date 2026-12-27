@@ -316,10 +316,12 @@ class _MonthPageState extends State<MonthPage> {
         itemCount: asList ? dates.length + 2 : 2,
         separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
-          // The approve row REPLACES the header row when the screen is
-          // embedded - it does not add a row - so every index below means the
-          // same thing in both layouts and no offset arithmetic is needed.
-          if (!asList && index == 1) {
+          // The month is the first thing on the tab and Approve is the last:
+          // he reads the grid and the numbers, then signs. Embedded, the two
+          // rows are the grid then the approve row, and the header row is the
+          // one the approve row replaced - so the index that holds the grid is
+          // 0 embedded and 1 otherwise, and nothing else moves.
+          if (!asList && index == (widget.embedded ? 0 : 1)) {
             // The month's own table, and under it the month's own numbers.
             // Rota's Grid draws this same widget, so the two cannot disagree
             // about a row height, a column or the CORE row.
@@ -370,10 +372,13 @@ class _MonthPageState extends State<MonthPage> {
               ],
             );
           }
-          if (index == 0 && widget.embedded) {
-            // Approve is the screen's one action and it sits where the design
-            // puts it: at the top, full width, with the month's other doors
-            // behind the chevron beside it.
+          if (index == 1 && widget.embedded) {
+            // Approve is the screen's one action and it sits where he reads for
+            // it: under the grid and the month's numbers, full width, with the
+            // month's other doors behind the chevron beside it. It was at the
+            // top of the tab, which is where a header row sits, and a head who
+            // has just read the month should not have to scroll back up to
+            // sign it.
             final approved = month.state == MonthState.approved;
             return Padding(
               padding: const EdgeInsets.only(top: 4, bottom: 6),
