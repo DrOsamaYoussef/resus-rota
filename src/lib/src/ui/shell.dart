@@ -199,6 +199,22 @@ class _HomeShellState extends State<HomeShell> {
     return m;
   }
 
+  /// The approved month that holds today, whatever month the bar is on. Today
+  /// is about the shift happening now: reading the month in hand made the two
+  /// cards that answer that question - On duty and the seven days - go blank the
+  /// moment the bar sat on another month, which is the state the app opens in
+  /// after a month is built (the bar opens on the last month stored). Measured
+  /// on the published build at 390 on 27 December: the bar read February 2027
+  /// and On duty said "No shift is set for today" while December 2026 was
+  /// approved and had the shift. The bar still moves the month; this only
+  /// decides what Today reads.
+  MonthSchedule? _approvedMonthHoldingToday(AppStore store) {
+    final now = DateTime.now();
+    final m = store.monthFor(now.year, now.month);
+    if (m == null || !m.isApproved) return null;
+    return m;
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
@@ -259,7 +275,7 @@ class _HomeShellState extends State<HomeShell> {
               // Today reads the approved rota, not the month in hand: what is
               // happening now is what the department has approved, and a draft
               // is not that. Rota reads the same record; Month keeps the draft.
-              schedule: _approvedMonth(store),
+              schedule: _approvedMonthHoldingToday(store),
               // The month in hand, so the month card's button builds this one
               // and no other.
               month: DateTime(year, month),
