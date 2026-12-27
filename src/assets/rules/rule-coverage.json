@@ -1,19 +1,17 @@
 {
-  "note": "Rules that no test names, and why. Every rule number NOT listed here has a test that names it and that fails when the behaviour it measures is removed. Written 26 December 2026 at his direction: the coverage statement lives beside the rules text, never inside it - the shipped text has to stay byte-for-byte the document's text, and the stamp proves it.",
+  "note": "Rules that no test names, and why. Every rule number NOT listed here has a test that names it and that fails when the behaviour it measures is removed. Written 26 December 2026 at his direction: the coverage statement lives beside the rules text, never inside it - the shipped text has to stay byte-for-byte the document's text, and the stamp proves it. Corrected 27 December 2026: 63 and 73 left this file because tests now name them, and they moved to partial with what is still unmeasured; 64's reason was wrong, because the suite does carry widget tests; the not_built section is gone because nothing is left in it.",
   "none_by_design": {
     "47": "none by design: what he sees is a visual judgement; the evidence is a render, not a test",
-    "65": "none by design: 'simple' is a design judgement, not a number a test can assert"
+    "65": "none by design: 'simple' is a design judgement, not a number a test can assert. A sentence on the Today card that told him to approve was a defect, and the evidence for it is a render, not this rule"
   },
   "superseded": {
     "46": "superseded 21 December 2026 by rules 67 and 68 - kept as the record, not to be built. The rule's own text says so."
   },
-  "not_built": {
-    "63": "not built, feature: a sheet may suggest the numbers, shown with the count it came from and applied only when accepted. There is no suggestion API in the build; the work is a feature of its own, not a repair.",
-    "73": "not built, owned by the doctor-side lane (todo-01MABW3TE6P6A0VZKKAGE00V85): the leave request, the head's decision and the automatic entry into every month the leave covers. The build carries LeaveRange and LeaveAnswer - a leave applied to a month - but no request and no decision."
-  },
   "partial": {
     "50": "partly built: the workbook and its one sheet per month are tested; the year in one file (a second month joining the first) and the list of assumptions the month was built on are not built, so no test can name them",
-    "64": "UI only: the guided path is widget state in ui/setup.dart and the suite carries no widget test at all, so nothing here is a test that fails when the behaviour is removed",
+    "63": "partly built: reading a sheet suggests a number for every doctor it maps, writes none of them, and the month it produces is a draft - measured by test/rule_63_sheet_suggests_test.dart, 27 December 2026. Not built: the screen that shows each suggestion beside the number it came from, with the count it came from, and applies it only when accepted; that needs a widget test of the import screen, which the suite does not have",
+    "64": "UI only: the guided path is widget state in ui/setup.dart. Two widget tests open it and type into it (test/two_paths_one_store_test.dart, 27 December 2026), so the door and the write are measured. What is not measured is the rule's own claim that each step opens the next and that the build stays disabled until the path is complete",
+    "73": "partly built: a DoctorMessage of kind leave becomes a RosterRequest in the head's inbox and the answer is a record of its own - a refusal and a return keep their reason, an approval lands on the doctor, and a month built afterwards leaves those days (test/rule_73_leave_request_test.dart, 4 tests, 27 December 2026). Not built: the head's notification, and the rebuild of an already-approved month that the leave covers",
     "75": "split: the approval lock is built and tested - an approved month refuses a direct change from the hand exactly as it refuses a repair. The rule's 'primary account alone' half waits on the account model, which the build does not carry; it is owned by the doctor-side lane (todo-01MABW3TE6P6A0VZKKAGE00V85), not missing by oversight."
   }
 }
