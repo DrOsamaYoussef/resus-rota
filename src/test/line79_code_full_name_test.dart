@@ -26,7 +26,7 @@ void main() {
           ShiftCode(code: 'A', startMin: 8 * 60, endMin: 16 * 60, label: 'Day'),
         ],
         doctors: [
-          Doctor(id: 'doc-long', name: 'Dr Mohammed Al-Harbi', targetShifts: 20),
+          Doctor(id: 'doc-long', name: 'Dr. Maya Rahal', targetShifts: 20),
         ],
       );
 
@@ -65,7 +65,7 @@ void main() {
     await tester.tap(find.text('Code'));
     await tester.pumpAndSettle();
 
-    final names = tester.widgetList<Text>(find.text('Dr Mohammed Al-Harbi'));
+    final names = tester.widgetList<Text>(find.text('Dr. Maya Rahal'));
     expect(names, isNotEmpty, reason: 'the record names the doctor in full');
     expect(names.every((t) => t.maxLines == 2 && (t.softWrap ?? true)), isTrue,
         reason: 'the name is allowed the second line instead of being cut');
