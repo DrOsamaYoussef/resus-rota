@@ -2819,9 +2819,11 @@ class _Attempt {
           var bestTable = snapshotTable();
           var bestSeenMax = bestMax;
           var bestSeenSumSq = bestSumSq;
+          var steps = 0;
+          var admissible = 0;
           final tabuUntil = <String, int>{};
-          for (var step = 0; step < 60; step++) {
-            if (walk.elapsedMilliseconds > 5000) break;
+          for (var step = 0; step < 300; step++) {
+            if (walk.elapsedMilliseconds > 20000) break;
             final now = counts();
             Map<String, double>? pickOffsets;
             String? px;
@@ -2916,6 +2918,7 @@ class _Attempt {
                         }
                       }
                       if (over) continue;
+                      admissible++;
                       if (pickOffsets != null &&
                           !better(trialOffsets, pickOffsets)) {
                         continue;
@@ -2934,6 +2937,7 @@ class _Attempt {
             }
             if (pickOffsets == null) break;
             if (!applyExchange(px!, py!, ph!, pl!, pcode, pother)) break;
+            steps++;
             tabuUntil[ph!] = step + 7;
             tabuUntil[pl!] = step + 7;
             final after = codeOffsets(counts());
@@ -2948,6 +2952,9 @@ class _Attempt {
             }
           }
           restoreTable(bestTable);
+          // ignore: avoid_print
+          print('TABU steps=$steps admissible=$admissible '
+              'worst=${bestSeenMax.toStringAsFixed(2)}');
           return;
         }
         final slotX = _slotFor(rotX, rotCode, rotH);
