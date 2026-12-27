@@ -405,14 +405,6 @@ bool canBuild(DepartmentConfig? config, {int? year, int? month}) {
   return true;
 }
 
-String? _doctorName(DepartmentConfig? config, String? id) {
-  if (config == null || id == null) return null;
-  for (final d in config.doctors) {
-    if (d.id == id) return d.name;
-  }
-  return null;
-}
-
 /// Shared frame for a tab: one scroll view, one padding, one place for the
 /// month under the content.
 class _TabBody extends StatelessWidget {
@@ -534,26 +526,23 @@ class _CheckTab extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final b in r.breaches.take(6))
+                // His rule, 27 December 2026: one fact is one line. A
+                // sentence a rule repeats over several days is a fact about
+                // those days, so the days are gathered into runs and the line
+                // carries them - and no "+25", because every breach is shown.
+                for (final line in breachLines(l, r.breaches))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     // The date in a breach is read, not printed: a stored
                     // 2026-12-06 is the record's form, and the head reads the
                     // day the app writes everywhere else (item 50).
-                    child: Text(
-                      l.isolateDigits([
-                        if (b.doctor != null && b.doctor!.isNotEmpty) b.doctor!,
-                        if (b.date != null && b.date!.isNotEmpty)
-                          l.dateKeyLabel(b.date!),
-                        b.key == null
-                            ? b.detail
-                            : l.breachText(b.key, b.args, b.detail),
-                      ].join(' - ')),
-                      style: base,
-                    ),
+                    child: Text(l.isolateDigits(line), style: base),
                   ),
-                if (r.breaches.length > 6)
-                  Text(l.digits('+${r.breaches.length - 6}'),
+                // The count sits on its own line under the list, never inside
+                // a sentence: a number in the middle of a sentence is read as
+                // part of it, and this one is about the list.
+                if (r.breaches.length > 1)
+                  Text(l.digits('${r.breaches.length}'),
                       style: base?.copyWith(color: p.muted)),
               ],
             ),
@@ -564,6 +553,97 @@ class _CheckTab extends StatelessWidget {
     ]);
   }
 }
+
+/// One line per distinct sentence. A rule that fires the same words for
+/// several days states a fact about those days, not several facts: the days
+/// are gathered into runs and the line carries them.
+///
+/// The line always has the same shape - doctor, then the days, then the
+/// sentence - so a reader's eye finds the day in the same place on every row,
+/// whether the row is one day or thirty-one. A row with no day has no gap
+/// where the day would be.
+List<String> breachLines(L10n l, List<RuleBreach> breaches) {
+  final order = <String>[];
+  final groups = <String, List<RuleBreach>>{};
+  for (final b in breaches) {
+    final text =
+        b.key == null ? b.detail : l.breachText(b.key, b.args, b.detail);
+    final key = '${b.doctor ?? ''}\u0000$text';
+    final group = groups.putIfAbsent(key, () {
+      order.add(key);
+      return <RuleBreach>[];
+    });
+    group.add(b);
+  }
+  final lines = <String>[];
+  for (final key in order) {
+    final group = groups[key]!;
+    final doctor = group.first.doctor;
+    final text = key.substring(key.indexOf('\u0000') + 1);
+    final days = dayRuns(l, [
+      for (final b in group)
+        if (b.date != null && b.date!.isNotEmpty) b.date!
+    ]);
+    lines.add([
+      if (doctor != null && doctor.isNotEmpty) doctor,
+      if (days.isNotEmpty) days,
+      text,
+    ].join(' - '));
+  }
+  return lines;
+}
+
+/// The days one line covers, in the reader's language. One day is that day;
+/// several are their runs, joined with a middle dot, so 1-31 January reads as
+/// the whole month and 1-6, 12-14 and 22 read as three runs.
+///
+/// A day is counted once however many times it is reported. A date that is not
+/// yyyy-MM-dd is printed as it came rather than dropped: a day this function
+/// cannot read is still a day the reader has to see.
+String dayRuns(L10n l, List<String> keys) {
+  final seen = <String>{};
+  final dates = <DateTime>[];
+  final odd = <String>[];
+  for (final k in keys) {
+    if (!seen.add(k)) continue;
+    final d = _dayOf(k);
+    if (d == null) {
+      odd.add(k);
+    } else {
+      dates.add(d);
+    }
+  }
+  dates.sort();
+  final runs = <List<DateTime>>[];
+  for (final d in dates) {
+    if (runs.isNotEmpty && d.difference(runs.last[1]).inDays == 1) {
+      runs.last[1] = d;
+    } else {
+      runs.add([d, d]);
+    }
+  }
+  String label(DateTime d) => l.dateKeyLabel(_dayKey(d));
+  return [
+    for (final run in runs)
+      run[0] == run[1] ? label(run[0]) : '${label(run[0])}-${label(run[1])}',
+    ...odd,
+  ].join(' \u00b7 ');
+}
+
+DateTime? _dayOf(String key) {
+  final parts = key.split('-');
+  if (parts.length != 3) return null;
+  final y = int.tryParse(parts[0]);
+  final m = int.tryParse(parts[1]);
+  final d = int.tryParse(parts[2]);
+  if (y == null || m == null || d == null) return null;
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return DateTime(y, m, d);
+}
+
+String _dayKey(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
 
 /// The month: the numbers and the cover.
 class _MonthTab extends StatelessWidget {

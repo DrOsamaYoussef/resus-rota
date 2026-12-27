@@ -273,6 +273,13 @@ class L10n {
       final clause = shortWhyEn(args);
       return clause.isEmpty ? fallback : '$fallback - $clause';
     }
+    // The day a breach falls on is carried by the line that shows it, not by
+    // the sentence: a sentence with the day inside it cannot be gathered with
+    // the other days of the same breach, which is how one fact became thirty-one
+    // rows (his rule, 27 December 2026).
+    if (key == 'awayShift' && !isArabic) {
+      return 'on the rota on a day of his absence';
+    }
     if (key == 'coverNoOneAllowed') {
       return isArabic
           ? '${args['code'] ?? ''} في التغطية ولا يوجد طبيب مسموح له بالعمل عليه، '
@@ -295,7 +302,7 @@ class L10n {
         return '${count('shift', n('got'))} مقابل رقم ${a('target')}'
             '${clause.isEmpty ? '' : ' - $clause'}';
       case 'awayShift':
-        return 'على الجدول في يوم ${dateKeyLabel(a('date'))} وهو غائب';
+        return 'على الجدول وهو غائب';
       case 'beforeStart':
         return 'على الجدول قبل بداية عقده في ${dateKeyLabel(a('start'))}';
       case 'leaveOnLeave':
