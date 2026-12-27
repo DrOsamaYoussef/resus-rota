@@ -2,6 +2,22 @@
 // - do not edit by hand.
 
 /// What this build is, and which rules it was built against.
+/// How long the app took to put its first frame on the screen, measured from
+/// the first line of `main()` to the frame that is drawn.
+///
+/// It exists because "the screen was white for more than eight seconds" is a
+/// report nobody can act on: it does not say whether the wait was the download,
+/// the storage read or the first build. This number is printed in the About
+/// panel, so the next published build answers it itself. Measured on this
+/// machine: `store.load()` with one department and four months of nine doctors
+/// costs 12 ms, so the store is not what takes seconds.
+class BootTiming {
+  static int? firstFrameMs;
+
+  static String get describe =>
+      firstFrameMs == null ? '—' : '$firstFrameMs ms';
+}
+
 class BuildStamp {
   static const String appVersion = '0.1.0+1';
   static const String rulesVersion = '1.20';

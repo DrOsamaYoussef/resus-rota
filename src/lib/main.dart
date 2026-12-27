@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'src/accounts/accounts_session.dart';
 import 'src/app.dart';
+import 'src/build_stamp.dart';
 import 'src/crash.dart';
 import 'src/model/model.dart';
 import 'src/store/store.dart';
@@ -46,6 +47,9 @@ Future<void> seedFixture(AppStore store) async {
 }
 
 Future<void> main() async {
+  // From here to the first frame is the number the About panel prints: the wait
+  // a head sees as a blank screen, split from everything else.
+  final boot = Stopwatch()..start();
   // Everything runs inside one guarded zone, the binding included: a binding
   // made in a different zone than the one that runs the app is its own fault,
   // and this file is about removing faults rather than adding them.
@@ -98,6 +102,10 @@ Future<void> main() async {
       localeOverride:
           appLocale.isEmpty ? null : Locale(appLocale),
     ));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      boot.stop();
+      BootTiming.firstFrameMs = boot.elapsedMilliseconds;
+    });
   }, (error, stack) {
     unawaited(recordCrash(error, stack, context: 'zone'));
   });

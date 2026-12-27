@@ -460,6 +460,9 @@ class _AboutPanel extends StatelessWidget {
         row(l.t('appVersion'), BuildStamp.appVersion),
         row(l.t('rulesVersion'), BuildStamp.rulesVersion),
         row(l.t('builtOn'), BuildStamp.builtAt),
+        // The wait a head sees as a blank screen, as a number: from the first
+        // line of main() to the first frame drawn.
+        row(l.t('bootToFirstFrame'), BootTiming.describe),
         // The build names the rule text it was built against, hash and all, so
         // a head can compare it with the document he holds. The two hashes are
         // the text as recomputed from the shipped block and the exact file this
