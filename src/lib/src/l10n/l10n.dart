@@ -2069,6 +2069,11 @@ const List<String> inlineProse = [
   // The honorifics a name may begin with, in both scripts. They are read, not
   // written: the parser strips a title off a name.
   'src/ui/widgets.dart',
+  // The rules document's titles in Arabic. The document's titles are English and
+  // a heading is the first thing read on the Check tab, so an Arabic screen that
+  // printed one was showing a sentence the doctor cannot read (his report,
+  // 27 December 2026). One place, beside their rule numbers.
+  'src/ui/rule_titles.dart',
   // The Arabic list separator, the one punctuation mark that differs. It is
   // written where a list is joined, not read from a sentence.
   'src/ui/today.dart',

@@ -7,6 +7,7 @@ import '../validation/validator.dart';
 import 'import_month.dart';
 import 'backup_restore.dart';
 import 'month.dart';
+import 'rule_titles.dart';
 import 'setup.dart';
 import 'settings.dart';
 import 'today.dart';
@@ -525,7 +526,9 @@ class _CheckTab extends StatelessWidget {
             // The rule number leads the title in both languages: an
             // unisolated title takes the page's direction and the number
             // travels to the end of the line (his report, 27 December 2026).
-            title: l.isolateDigits(ownDirection('${r.rule}. ${r.title}', arabic: l.isArabic)),
+            title: l.isolateDigits(ownDirection(
+                '${r.rule}. ${ruleTitle(r.rule, r.title, arabic: l.isArabic)}',
+                arabic: l.isArabic)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -608,11 +611,11 @@ List<String> breachLines(L10n l, List<RuleBreach> breaches) {
     // not enough: in an Arabic page the line's base direction is Arabic, and a
     // Latin sentence inside it is drawn with its weak pieces moved -
     // "off by 1.65" comes out "off 1 by 1.65", which is another sentence.
-    lines.add([
-      if (doctor != null && doctor.isNotEmpty) ownDirection(doctor, arabic: l.isArabic),
-      if (days.isNotEmpty) ownDirection(days, arabic: l.isArabic),
-      ownDirection(text, arabic: l.isArabic),
-    ].join(' - '));
+    lines.add(ownLine([
+      if (doctor != null && doctor.isNotEmpty) doctor,
+      if (days.isNotEmpty) days,
+      text,
+    ], arabic: l.isArabic));
   }
   return lines;
 }
