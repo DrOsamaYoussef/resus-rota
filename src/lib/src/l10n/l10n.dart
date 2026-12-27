@@ -2058,6 +2058,10 @@ const List<String> inlineProse = [
   // edits by hand and takes a warning"). A record of a decision, kept where
   // the decision is enforced; nothing here is a sentence the app shows.
   'src/store/store.dart',
+  // Rule 36's decision of 26 December, quoted in the balance pass so the
+  // reading of the rule travels with the code that applies it. A record of a
+  // decision, not a sentence the app shows.
+  'src/engine/generator.dart',
   // The import vocabularies: the words a department's own workbook uses for a
   // month, a leave, a name column or a notes sheet. They are matched, never
   // shown, and they belong to the reader's file rather than to the app.

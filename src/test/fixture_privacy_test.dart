@@ -75,6 +75,10 @@ const Set<String> inventedDepartments = {
 
 /// Invented people: heads of department and doctors.
 const Set<String> inventedPeople = {
+  // Added 27 Dec 2026 for rule36_allowed_set_test.dart, which invents an
+  // eight-doctor cast. Invented, and the list was the incomplete half again:
+  // nothing was renamed to satisfy the check.
+  'Dr Six', 'Dr Seven', 'Dr Eight',
   'Dr Alpha',
   'Dr Beta',
   'Dr Gamma',
