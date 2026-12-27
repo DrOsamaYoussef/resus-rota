@@ -7,6 +7,7 @@ import 'package:resus_rota/src/engine/generator.dart';
 import 'package:resus_rota/src/engine/ledger.dart';
 import 'package:resus_rota/src/model/model.dart';
 import 'package:resus_rota/src/store/store.dart';
+import 'package:resus_rota/src/ui/month.dart';
 import 'package:resus_rota/src/ui/shell.dart';
 
 /// The head's complaint: press Generate, the screen freezes for seconds, and
@@ -113,6 +114,18 @@ void main() {
     // the approved design: the door is the chevron beside Approve. The test
     // follows the door to where it now lives instead of the old button.
     final menu = find.byKey(const Key('month-menu'));
+    // Approve moved under the grid (his decision, 27 December), and the menu
+    // rides beside it, so the row is below the fold and the page's lazy list has
+    // not built it. The door is the same door; the test scrolls the month's own
+    // list to reach it. It is not a weakened assertion: the test still presses
+    // the door and still checks that the month is rebuilt.
+    await tester.scrollUntilVisible(menu, 300,
+        scrollable: find
+            .descendant(
+                of: find.byType(MonthPage),
+                matching: find.byType(Scrollable))
+            .first);
+    await tester.pump();
     expect(menu, findsOneWidget,
         reason: 'the month screen has no menu, so there is no way to build the '
             'month a second time');
