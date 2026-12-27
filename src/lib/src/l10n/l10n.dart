@@ -1128,6 +1128,8 @@ const Map<String, String> _en = {
   'blockerFree': 'an eligible doctor was free',
   // Rule 73: the head's amendment of an approved leave, and the doctor sending
   // a returned request again. Both were store methods with no door on screen.
+  'monthCardExpand': 'Show the month\'s numbers',
+  'monthCardCollapse': 'Fold the month\'s numbers',
   'refresh': 'Refresh',
   'refreshed': 'Read again from this device.',
   'approveWhyClosed':
@@ -1952,6 +1954,8 @@ const Map<String, String> _ar = {
   'blockerBlocks': 'البلوكات',
   'blockerNoDay': 'غياب يوم صالح',
   'blockerFree': 'دكتور كان فاضي والبوست فضل مفتوح',
+  'monthCardExpand': 'اعرض أرقام الشهر',
+  'monthCardCollapse': 'اقفل أرقام الشهر',
   'refresh': 'تحديث',
   'refreshed': 'اتقرأ تاني من الجهاز.',
   'approveWhyClosed':

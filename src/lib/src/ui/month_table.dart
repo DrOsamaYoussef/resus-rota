@@ -822,13 +822,27 @@ Color codeColour(
 /// The card under the month's table: the month's own numbers, counted per code
 /// exactly as the table's CORE row counts them, and naming the rule it counts
 /// against.
-class MonthSummaryCard extends StatelessWidget {
+class MonthSummaryCard extends StatefulWidget {
   final MonthSchedule schedule;
   final DepartmentConfig? config;
   const MonthSummaryCard({super.key, required this.schedule, this.config});
 
   @override
+  State<MonthSummaryCard> createState() => _MonthSummaryCardState();
+}
+
+class _MonthSummaryCardState extends State<MonthSummaryCard> {
+  /// The card is three blocks deep and sits under the grid, so a head reading
+  /// the month scrolls past it every time. It opens closed-open by itself: it
+  /// starts open, and the chevron folds it to the one line that says how short
+  /// the month is. A chevron that does nothing is the fault he named on 27
+  /// December; the card had none at all, so the toggle is new, not repaired.
+  bool _expanded = true;
+
+  @override
   Widget build(BuildContext context) {
+    final schedule = widget.schedule;
+    final config = widget.config;
     final l = L10n.of(context);
     final p = paletteOf(context);
     final core = CoreCoverage.of(config, schedule);
@@ -886,6 +900,18 @@ class MonthSummaryCard extends StatelessWidget {
                           .bodySmall
                           ?.copyWith(color: p.muted)),
                 ),
+                IconButton(
+                  key: const Key('month-card-toggle'),
+                  tooltip: _expanded
+                      ? l.t('monthCardCollapse')
+                      : l.t('monthCardExpand'),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                      _expanded ? Icons.expand_less : Icons.expand_more,
+                      size: 20,
+                      color: p.muted),
+                  onPressed: () => setState(() => _expanded = !_expanded),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -899,6 +925,7 @@ class MonthSummaryCard extends StatelessWidget {
                     : '$filledLine · ${l.t('rotaShortOn').replaceAll('{detail}', shortByCode)}',
                 style:
                     Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted)),
+            if (_expanded) ...[
             Divider(height: 24, color: p.border),
             _big(context, l.digits('${under.length}'),
                 under.length == 1 ? l.t('rotaDoctorUnderOne') : l.t('rotaDoctorsUnder'),
@@ -922,6 +949,7 @@ class MonthSummaryCard extends StatelessWidget {
             Text(l.t('rotaEachAt'),
                 style:
                     Theme.of(context).textTheme.bodySmall?.copyWith(color: p.muted)),
+            ],
             // v1.12 (main, 22 Dec 21:41): THE PULL-UP SENTENCE IS OUT until there
             // is a capacity sheet behind it. It told the head to pull up a thing
             // that has no screen, and a gesture opening nothing would be the same
