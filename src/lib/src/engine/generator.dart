@@ -733,6 +733,51 @@ class RosterEngine {
           {'value': excess, 'doctors': overByEngine}));
     }
 
+    // Rule 33 stage 4, and rule 36: every axis of fairness carries its number,
+    // and an axis whose doctors are further apart than S41 allows is a LINE,
+    // not only a figure in the record. «محور من غير رقم انحراف = فشل» and
+    // «انحراف فوق السماحية من غير سطر = فشل». The four axes are the count, each
+    // kind of shift, the weekend and holiday days, and the nights.
+    final fairnessCounts = monthCounts(config, dates, a.worked);
+    final axes = <String>{
+      for (final per in fairnessCounts.values) ...per.keys
+    };
+    for (final axis in axes.toList()..sort()) {
+      String? highDoctor, lowDoctor;
+      var high = 0, low = 0;
+      var first = true;
+      for (final entry in fairnessCounts.entries) {
+        final v = entry.value[axis] ?? 0;
+        if (first) {
+          high = v;
+          low = v;
+          highDoctor = entry.key;
+          lowDoctor = entry.key;
+          first = false;
+          continue;
+        }
+        if (v > high) {
+          high = v;
+          highDoctor = entry.key;
+        }
+        if (v < low) {
+          low = v;
+          lowDoctor = entry.key;
+        }
+      }
+      if (first) continue;
+      if (high - low <= config.rules.fairnessTolerance) continue;
+      notes.add(ReportNote('axisDeviation', {
+        'axis': axis,
+        'high': highDoctor,
+        'highCount': high,
+        'low': lowDoctor,
+        'lowCount': low,
+        'gap': high - low,
+        'tolerance': config.rules.fairnessTolerance,
+      }));
+    }
+
     // Rule 58: a doctor still off his number is named with the reason. The
     // reasons are the repair's own vocabulary and the repair's own calculation
     // (repair.dart), asked here for a month that was generated rather than
