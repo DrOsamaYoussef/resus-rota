@@ -46,6 +46,7 @@ Future<void> _setMonthNumber(BuildContext context, AppStore store,
   final asked = await showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
+        scrollable: true,
       title: Text(displayName(doctor.name)),
       content: TextField(
         controller: field,
@@ -541,6 +542,7 @@ class _MonthPageState extends State<MonthPage> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+        scrollable: true,
           title: Text(l.t('recordAbsence')),
           content: SingleChildScrollView(
             child: Column(
@@ -648,6 +650,7 @@ class _MonthPageState extends State<MonthPage> {
     final apply = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(l.t('repairTitle')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -804,6 +807,7 @@ class _MonthPageState extends State<MonthPage> {
     final go = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(l.t('approve')),
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -886,6 +890,7 @@ class _MonthPageState extends State<MonthPage> {
       context: context,
       builder: (context) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
+        scrollable: true,
         title: Text(l.t('headIdentityTitle')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -971,6 +976,7 @@ class _MonthPageState extends State<MonthPage> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
+        scrollable: true,
         title: Text(l.t('approvalRefused')),
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1186,6 +1192,7 @@ class _MonthHeader extends StatelessWidget {
     final save = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(l.t('monthNumbers')),
         content: SizedBox(
           width: 320,
@@ -1524,6 +1531,7 @@ Future<String?> askForceReason(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setDialogState) => AlertDialog(
+        scrollable: true,
         title: Text(l.t('forceTitle')),
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

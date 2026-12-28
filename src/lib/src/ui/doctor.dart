@@ -52,6 +52,7 @@ class _DoctorPageState extends State<DoctorPage> {
     final text = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(l.t('pasteAnswer')),
         content: TextField(
           controller: controller,
@@ -355,6 +356,7 @@ class _AskButton extends StatelessWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
+        scrollable: true,
           title: Text(label),
           content: SingleChildScrollView(
             child: Column(
@@ -487,6 +489,7 @@ class _AskButton extends StatelessWidget {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(l.t('yourCode')),
         content: SelectableText(made.encode(),
             style: Theme.of(context).textTheme.bodySmall),

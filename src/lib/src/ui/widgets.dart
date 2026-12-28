@@ -623,6 +623,7 @@ class PlanLine extends StatelessWidget {
         onTap: () => showDialog<void>(
           context: context,
           builder: (_) => AlertDialog(
+        scrollable: true,
             title: Text(l.t('theArithmetic')),
             content: Column(
               mainAxisSize: MainAxisSize.min,

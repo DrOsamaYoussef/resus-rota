@@ -295,6 +295,7 @@ class _DataCard extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(l.t('clearRosters')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -335,6 +336,7 @@ class _DataCard extends StatelessWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
+        scrollable: true,
           title: Text(l.t('factoryReset')),
           content: Column(
             mainAxisSize: MainAxisSize.min,

@@ -111,6 +111,7 @@ Future<void> openDoctorLinkDialog(BuildContext context) async {
   final invite = await showDialog<DoctorInvite>(
     context: context,
     builder: (context) => AlertDialog(
+        scrollable: true,
       title: Text(l.t('openDoctorLink')),
       content: Column(
         mainAxisSize: MainAxisSize.min,

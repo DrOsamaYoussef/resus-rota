@@ -308,6 +308,7 @@ class RequestsPage extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(accepted ? l.t('accept') : l.t('refuse')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -372,6 +373,7 @@ class RequestsPage extends StatelessWidget {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(l.t('answerCode')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -425,6 +427,7 @@ class RequestsPage extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(accepted
             ? l.t('colleagueAgreedAction')
             : l.t('colleagueRefusedAction')),
@@ -476,6 +479,7 @@ class RequestsPage extends StatelessWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
+        scrollable: true,
           title: Text(l.t('amendLeave')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -544,6 +548,7 @@ class RequestsPage extends StatelessWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
+        scrollable: true,
           title: Text(l.t('editAndResend')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -604,6 +609,7 @@ class RequestsPage extends StatelessWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
+        scrollable: true,
           title: Text(l.t('returnForAmendment')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -694,6 +700,7 @@ class RequestsPage extends StatelessWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
+        scrollable: true,
           title: Text(l.t('request_special')),
           content: SingleChildScrollView(
             child: Column(
@@ -857,6 +864,7 @@ class RequestsPage extends StatelessWidget {
     final text = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(l.t('pasteRequestCode')),
         content: Column(
           mainAxisSize: MainAxisSize.min,

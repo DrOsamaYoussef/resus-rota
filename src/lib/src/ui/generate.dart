@@ -136,6 +136,7 @@ Future<DepartmentConfig?> confirmNightWindowOnce(
     barrierDismissible: false,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setLocal) => AlertDialog(
+        scrollable: true,
         title: Text(l.t('nightWindow')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -441,6 +442,7 @@ class GenerationProgressDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L10n.of(context);
     return AlertDialog(
+        scrollable: true,
       title: Text(l.t('generating')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -511,6 +513,7 @@ class _DeviceProgressDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L10n.of(context);
     return AlertDialog(
+        scrollable: true,
       title: Text(l.t('generating')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -572,6 +575,7 @@ Future<MonthSchedule?> _inBackground(
     context: context,
     barrierDismissible: false,
     builder: (context) => AlertDialog(
+        scrollable: true,
       title: Text(l.t('generating')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -669,6 +673,7 @@ Future<MonthGeneration> generateMonthWithProgress(
       builder: (inner) {
         final li = L10n.of(inner);
         return AlertDialog(
+        scrollable: true,
           title: Text(li.t('numberBeyondTitle')),
           content: Column(
             mainAxisSize: MainAxisSize.min,

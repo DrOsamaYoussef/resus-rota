@@ -26,6 +26,7 @@ Future<void> printMonth(BuildContext context, AppStore store, L10n l,
   final proceed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+        scrollable: true,
       title: Text(l.t('pageCountTitle')),
       content: Text(pages == 1
           ? l.t('onePage')

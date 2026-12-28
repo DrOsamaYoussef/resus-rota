@@ -368,6 +368,7 @@ class _ShiftsTab extends StatelessWidget {
     return showDialog<ShiftCode>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(L10n.of(context).t('shifts')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -978,6 +979,7 @@ class _DayCoverCard extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
+        scrollable: true,
           title: Text(dateKey(chosen)),
           content: SingleChildScrollView(
             child: Wrap(
@@ -2255,6 +2257,7 @@ Future<void> _invite(BuildContext context, Doctor doctor) async {
   await showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
+        scrollable: true,
       title: Text('${l.t('inviteDoctor')} · ${doctor.name}'),
       content: SingleChildScrollView(
         child: Column(
@@ -2479,6 +2482,7 @@ class _DoctorsTab extends StatelessWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+        scrollable: true,
           title: Text(l.t('leave')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -2617,6 +2621,7 @@ class _DoctorsTab extends StatelessWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+        scrollable: true,
           title: Text(l.t('doctors')),
           content: SingleChildScrollView(
             child: Column(
@@ -2848,6 +2853,7 @@ Future<bool?> _confirmDeleteDoctor(
   return showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+        scrollable: true,
       title: Text(l.t('deleteDoctor')),
       content: Text(l.t('deleteDoctorBody').replaceAll('{name}', name)),
       actions: [
@@ -2868,6 +2874,7 @@ Future<bool?> _confirmDeleteShift(BuildContext context, ShiftCode shift) {
   return showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+        scrollable: true,
       title: Text(l.t('deleteShift')),
       content: Text(l.t('deleteShiftBody').replaceAll('{code}', shift.code)),
       actions: [

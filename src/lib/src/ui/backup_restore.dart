@@ -106,6 +106,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+        scrollable: true,
           title: Text(l.t('backupReplaceTitle')),
           content: Text(l.t('backupReplaceBody')),
           actions: [

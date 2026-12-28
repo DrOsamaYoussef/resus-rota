@@ -203,6 +203,7 @@ class _HomeShellState extends State<HomeShell> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(l.t('deleteMonth')),
         content: Text((approved
                 ? l.t('deleteMonthApprovedBody')
