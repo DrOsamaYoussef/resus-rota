@@ -1912,9 +1912,14 @@ class _Attempt {
           _mayTake(doctor, date, code));
     }
 
+    // The extras per code, so the fallback can spread them over the codes as
+    // rule 33 item 5 asks, not pile them on the day's first code.
+    final surplusOnCode = <String, int>{};
+
     void put(String key, String code) {
       days[key]!.add(Slot(code: code));
       surplusOnDay[key] = (surplusOnDay[key] ?? 0) + 1;
+      surplusOnCode[code] = (surplusOnCode[code] ?? 0) + 1;
       placed++;
     }
 
@@ -1944,8 +1949,26 @@ class _Attempt {
         if (placed >= surplus) break;
         final key = dateKey(date);
         if (days[key]!.isEmpty) continue;
-        final code = days[key]!.first.code;
-        if (!canCarry(key, code)) continue;
+        // Rule 33 item 5 reads the fairness of the surplus "بين الشيفتات" as
+        // well as between days: the extra posts are spread over the codes, not
+        // piled on whichever code the day happens to list first. Taking the
+        // day's first code put every extra on that one code - measured at twelve
+        // doctors, A ended 12-14 against C at 1-4 on the same month - and the
+        // per-code window could not hold for a reason that was the pass's, not
+        // the month's.
+        String? code;
+        for (final candidate in days[key]!) {
+          if (!config.shiftCodes
+              .any((c) => c.code == candidate.code && c.distributable)) {
+            continue;
+          }
+          if (!canCarry(key, candidate.code)) continue;
+          if (code == null ||
+              (surplusOnCode[candidate.code] ?? 0) < (surplusOnCode[code] ?? 0)) {
+            code = candidate.code;
+          }
+        }
+        if (code == null) continue;
         // Rule 33 item 4: there is no per-day maximum on the surplus posts, only
         // the fairness tolerance in item 5. This loop used to remember the pair
         // it had just used and skip it for ever, which made one extra per day a
