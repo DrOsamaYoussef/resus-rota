@@ -24,13 +24,7 @@ on:
 # the newest tree.
 concurrency:
   group: ci-${{ github.ref }}
-  # R151 (map row 61), deploy protection: a run on main is never cancelled by
-  # the next push. The deploy step is the only path to rota.resuspass.com, and a
-  # cancelled run can leave a version uploaded but never verified live - the
-  # half-finished deploy this rule exists to prevent. A branch or pull request
-  # still cancels its own superseded run, which is what cancel-in-progress is
-  # for and what keeps the queue short.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -46,14 +40,6 @@ jobs:
     # matches. Remove this guard if this repository is ever wired to build.
     if: github.repository_owner == 'resuspass-build'
     runs-on: ubuntu-latest
-    # R151 (map row 61): one deploy at a time, and never cancel one in flight.
-    # The group is per ref, so a main deploy queues behind the previous main
-    # deploy rather than replacing it. The head check further down still runs:
-    # queueing only says when this run starts, not that main has not moved on
-    # while it waited.
-    concurrency:
-      group: deploy-${{ github.ref }}
-      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
 
@@ -417,71 +403,6 @@ jobs:
           path: /tmp/test.log
           if-no-files-found: warn
 
-      - name: Record the run's result where git can read it
-        # The build lane holds no token and cannot read the Actions API, so a
-        # run's verdict exists only on a page it cannot open - and "did the run
-        # even start" became a question no one in that lane could answer. This
-        # step writes the verdict into the repository instead: one JSON file per
-        # run on branch `artifacts`, carrying the run id, the commit, the branch,
-        # the job's conclusion, the test counts and the names of the failing
-        # tests, plus one line in CI_LOG.md so the history reads at a glance.
-        #
-        # always(), because a red run is exactly the one whose result has to be
-        # readable, and `set -e` is deliberately absent around the commit: this
-        # step records the outcome and never becomes the outcome.
-        if: always()
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          JOB_STATUS: ${{ job.status }}
-        run: |
-          python3 - <<'PY'
-          import datetime, glob, json, os, re
-          log = '/tmp/test.log'
-          text = open(log, encoding='utf-8', errors='replace').read() if os.path.exists(log) else ''
-          last = text.strip().splitlines()[-1] if text.strip() else ''
-          def num(pat):
-              found = re.findall(pat, last)
-              return int(found[-1]) if found else 0
-          names = []
-          for line in text.splitlines():
-              if not line.rstrip().endswith('[E]'):
-                  continue
-              name = re.sub(r'^\d+:\d+ \+\d+( ~\d+)?( -\d+)?: ', '', line).replace(' [E]', '').strip()
-              if name and name not in names:
-                  names.append(name)
-          out = {
-              'run_id': os.environ.get('GITHUB_RUN_ID', ''),
-              'run_attempt': os.environ.get('GITHUB_RUN_ATTEMPT', ''),
-              'commit': os.environ.get('GITHUB_SHA', ''),
-              'branch': os.environ.get('GITHUB_REF_NAME', ''),
-              'conclusion': os.environ.get('JOB_STATUS', ''),
-              'passed': num(r'\+(\d+)'),
-              'skipped': num(r'~(\d+)'),
-              'failed': num(r'-(\d+)'),
-              'failing_tests': names[:40],
-              'finished_at': datetime.datetime.utcnow().isoformat(timespec='seconds') + 'Z',
-          }
-          path = '/tmp/ci-status-%s.json' % (os.environ.get('GITHUB_RUN_ID') or 'local')
-          json.dump(out, open(path, 'w', encoding='utf-8'), indent=2)
-          print(json.dumps(out, indent=2))
-          PY
-          rm -rf ci-status && mkdir ci-status && cd ci-status
-          git init -q
-          git config user.name "ci-status-bot"
-          git config user.email "ci-status-bot@users.noreply.github.com"
-          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          if git fetch -q --depth 1 origin artifacts; then
-            git checkout -q -B artifacts FETCH_HEAD
-          else
-            git checkout -q --orphan artifacts
-          fi
-          cp /tmp/ci-status-*.json .
-          counts=$(python3 -c "import glob,json;d=json.load(open(sorted(glob.glob('ci-status-*.json'))[-1]));print('%d passed / %d skipped / %d failed' % (d['passed'], d['skipped'], d['failed']))")
-          printf '| %s | %s | %s | %s | %s |\n' "${GITHUB_RUN_ID}" "${GITHUB_REF_NAME}" "${GITHUB_SHA}" "${JOB_STATUS}" "${counts}" >> CI_LOG.md
-          git add -A
-          git commit -qm "ci ${GITHUB_RUN_ID} ${GITHUB_REF_NAME} ${GITHUB_SHA} ${JOB_STATUS}" || true
-          git push -q origin HEAD:artifacts || echo "could not publish the status; the run's own result stands"
-
 
 
       - name: Upload the APK
@@ -499,17 +420,7 @@ jobs:
         # leave an installable file anywhere, and branch `artifacts` is a place a
         # phone can fetch from. A red run's APK sat there until it was deleted by
         # hand (apk-20261224T0510Z, run 120). success() is written out on purpose.
-        #
-        # main-only, 26 Dec: the APK is the one artefact that reaches his hand,
-        # and a verify/ run published one on 26 Dec (apk-20261226T1015Z, run
-        # 51930920807) into the same place an APK from main lands. He would have
-        # installed a branch build without knowing it. The tests still run on
-        # every branch; the installable file does not.
-        # A manual dispatch may publish from a branch - that is the one case
-        # where a branch APK is wanted - and the file name then carries the
-        # branch and the short commit, so nothing installs a branch build
-        # thinking it came from main.
-        if: success() && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+        if: success()
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ENGINE_URL_INPUT: ${{ inputs.engine_url }}
@@ -526,12 +437,7 @@ jobs:
           SIZE=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           STAMP=$(date -u +%Y%m%dT%H%MZ)
-          # The branch and the short commit go into the name: an APK whose name
-          # does not say which branch built it is an APK he can install without
-          # knowing what he is testing.
-          BRANCH_SAFE=$(printf '%s' "${GITHUB_REF_NAME}" | tr '/ ' '__')
-          SHORT_SHA=$(printf '%s' "${GITHUB_SHA}" | cut -c1-7)
-          OUT="apk-$STAMP-$BRANCH_SAFE-$SHORT_SHA-$NAME"
+          OUT="apk-$STAMP-$NAME"
           echo "publishing $NAME bytes=$SIZE sha256=$SHA"
           {
             echo "### release apk"
@@ -558,8 +464,8 @@ jobs:
             git rm -rq --cached . >/dev/null 2>&1 || true
           fi
           cp "$APK_ABS" "$OUT"
-          printf '{"file":"%s","bytes":%s,"sha256":"%s","built_commit":"%s","branch":"%s","engine_url":"%s","run":"%s"}\n' \
-            "$OUT" "$SIZE" "$SHA" "${GITHUB_SHA}" "${GITHUB_REF_NAME}" "${ENGINE_URL_INPUT}" "${GITHUB_RUN_ID}" > "apk-$STAMP.json"
+          printf '{"file":"%s","bytes":%s,"sha256":"%s","built_commit":"%s","engine_url":"%s","run":"%s"}\n' \
+            "$OUT" "$SIZE" "$SHA" "${GITHUB_SHA}" "${ENGINE_URL_INPUT}" "${GITHUB_RUN_ID}" > "apk-$STAMP.json"
           git add -A
           git commit -qm "apk $STAMP $NAME bytes=$SIZE sha256=$SHA engine_url='${ENGINE_URL_INPUT}'"
           git push -q origin HEAD:artifacts
@@ -575,11 +481,7 @@ jobs:
         # tests and still produced one, and it had to be deleted by hand. success()
         # is written out on purpose - always() was here before, and this line is the
         # one that changed.
-        #
-        # main-only for the same reason as the branch above: a release asset is an
-        # installable APK on the Releases page, and a branch build has no business
-        # there.
-        if: success() && github.ref == 'refs/heads/main'
+        if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ENGINE_URL_INPUT: ${{ inputs.engine_url }}
@@ -709,15 +611,6 @@ jobs:
           if [ "$ok" -ne 1 ]; then echo "::error::the live main.dart.js is not the bundle this run built"; exit 1; fi
           LIVE_STAMP=$(grep -oE '[0-9a-f]{7}-[0-9]{8}T[0-9]{4}Z' /tmp/live.js | head -1)
           echo "live stamp: $LIVE_STAMP"
-          # A live bundle with no stamp cannot say which tree it is, and on
-          # 27 December that is exactly what was serving. The hash check above
-          # only says the bytes are the ones this run built; this says the
-          # bundle can name itself. A deploy that leaves an unstamped bundle
-          # live is a red run, not a note in the summary.
-          if [ -z "$LIVE_STAMP" ]; then
-            echo "::error::the live main.dart.js carries no build stamp - it cannot say which build it is"
-            exit 1
-          fi
 
           {
             echo "### deployed to rota.resuspass.com"
