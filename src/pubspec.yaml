@@ -37,7 +37,6 @@ flutter:
     # every screen (R-12).
     - assets/brand/
     - assets/fixtures/
-    - assets/rules/
     - assets/splash/
     # The device solver: a hidden WebView hosts it, nothing here is drawn.
     - assets/solver/
