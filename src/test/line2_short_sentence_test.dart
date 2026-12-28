@@ -108,4 +108,36 @@ void main() {
               '${month.report.shortfall}');
     }
   });
+
+  testWidgets('a difficult month says what was tried: attempts and seconds',
+      (tester) async {
+    final config = department();
+    final store = await storeWith(config);
+    final month = RosterEngine(config, seed: 202702).generate(2026, 12);
+    expect(month.report.shortfall, greaterThan(0));
+    // The search records what it spent, so the sentence can say it.
+    expect(month.report.searchAttempts, greaterThan(0),
+        reason: 'a month built by this engine knows how many attempts it ran');
+    expect(month.report.searchMs, greaterThanOrEqualTo(0));
+    // It travels with the month: a month read back from storage keeps them.
+    final back = MonthSchedule.fromJson(month.toJson());
+    expect(back.report.searchAttempts, month.report.searchAttempts);
+    expect(back.report.searchMs, month.report.searchMs);
+
+    tester.view.physicalSize = const Size(1280, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(AppScope(
+      store: store,
+      child: MaterialApp(home: MonthPage(schedule: month, embedded: true)),
+    ));
+    await tester.pumpAndSettle();
+
+    final tried = find.byKey(const Key('month-short-tried'));
+    expect(tried, findsOneWidget,
+        reason: '"short by three" invites "try harder"; this is the answer');
+    final text = tester.widget<Text>(tried).data!;
+    expect(text, contains('${month.report.searchAttempts}'));
+    expect(text, contains('attempts'));
+  });
 }

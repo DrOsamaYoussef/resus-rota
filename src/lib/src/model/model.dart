@@ -2742,6 +2742,16 @@ class GenerationReport {
   final int surplusFallback;
   final int shortfall;
 
+  /// How many attempts the search ran, and how long it took in milliseconds.
+  ///
+  /// A difficult month is only explainable with these two: "the cover is short
+  /// by three" invites "then try harder", and "after 200 attempts in 118 s" is
+  /// the answer to that. Zero on a report written before they were recorded -
+  /// a month built by an older build keeps its own numbers, and a zero is read
+  /// as "not recorded", never as "no attempts".
+  final int searchAttempts;
+  final int searchMs;
+
   /// Plan item 7: one entry per post nobody holds, each naming the smallest
   /// single change that would have let it be filled. Offered, never applied:
   /// no number is rewritten by the engine (decision 13).
@@ -2776,6 +2786,8 @@ class GenerationReport {
     this.surplusRowPlaced = const [],
     this.surplusFallback = 0,
     this.shortfall = 0,
+    this.searchAttempts = 0,
+    this.searchMs = 0,
     this.fairness,
     this.smallestChanges = const [],
   });
@@ -2840,6 +2852,8 @@ class GenerationReport {
         'surplusRowPlaced': surplusRowPlaced,
         'surplusFallback': surplusFallback,
         'shortfall': shortfall,
+        if (searchAttempts > 0) 'searchAttempts': searchAttempts,
+        if (searchMs > 0) 'searchMs': searchMs,
         'smallestChanges': smallestChanges.map((c) => c.toJson()).toList(),
         // Written on every report, true or false. A missing fairness block is
         // the one thing that would let a ledgerless month be read as ledgered.
@@ -2907,6 +2921,8 @@ class GenerationReport {
         ],
         surplusFallback: (j['surplusFallback'] as num?)?.toInt() ?? 0,
         shortfall: (j['shortfall'] as num?)?.toInt() ?? 0,
+        searchAttempts: (j['searchAttempts'] as num?)?.toInt() ?? 0,
+        searchMs: (j['searchMs'] as num?)?.toInt() ?? 0,
         smallestChanges: [
           for (final c in (j['smallestChanges'] as List?) ?? const [])
             SmallestChange.fromJson((c as Map).cast<String, dynamic>()),

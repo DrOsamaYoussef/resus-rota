@@ -1172,6 +1172,7 @@ const Map<String, String> _en = {
   // eligible day. The old line named the shortfall and stopped, which is half
   // of what the rule asks for.
   'monthShort': 'This month is short by {n} shifts.',
+  'monthShortTried': 'after {attempts} attempts in {seconds} s',
   'monthShortBlocked': 'What blocked the solution: {list}.',
   'blockerRest': 'rest',
   'blockerBlocks': 'blocks',
@@ -2047,6 +2048,7 @@ const Map<String, String> _ar = {
   'rotaCoreRule': 'الغطاء {n} في اليوم',
   'rotaDaysShort': 'يوم ناقص عن الغطاء اللي حددته',
   'monthShort': 'الشهر ناقص {n} شيفت.',
+  'monthShortTried': 'بعد {attempts} محاولة في {seconds} ثانية',
   'monthShortBlocked': 'اللي منع الحل: {list}.',
   'blockerRest': 'الراحة',
   'blockerBlocks': 'البلوكات',

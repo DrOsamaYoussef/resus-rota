@@ -547,6 +547,8 @@ class RosterEngine {
         arrangements: arrangements.length,
         selection: selection,
         carriedSurplus: surplus,
+        searchAttempts: a,
+        searchMs: DateTime.now().difference(started).inMilliseconds,
         monthConfig: config);
     final built = MonthSchedule(
       year: year,
@@ -605,6 +607,8 @@ class RosterEngine {
       int arrangements = 1,
       StagedSelection<_Pooled>? selection,
       int? carriedSurplus,
+      int searchAttempts = 0,
+      int searchMs = 0,
       // The month's own config when its numbers are not the department's - a
       // doctor whose contract covers part of the month carries the number for
       // the part. Passed in rather than read off the field, because `_report`
@@ -976,6 +980,8 @@ class RosterEngine {
           ? surplus - a.surplusPlacedPosts
           : 0,
       shortfall: shortfall,
+      searchAttempts: searchAttempts,
+      searchMs: searchMs,
       smallestChanges: changes,
       // Plan item 4: which stage decided the month, what the hard set reached,
       // and the largest fairness gap in it, named per doctor. Recorded with the
