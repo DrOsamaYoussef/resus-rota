@@ -36,16 +36,46 @@ CREATE TABLE IF NOT EXISTS doctors (
 CREATE INDEX IF NOT EXISTS doctors_by_department ON doctors(department_id);
 CREATE UNIQUE INDEX IF NOT EXISTS doctors_by_email ON doctors(email) WHERE email IS NOT NULL;
 
+-- One account, one identity. The password is never stored: only a hash and its
+-- salt, and the hash is made by the service, never by the client.
+--
+-- The account carries no department. Where an account belongs and what it may do
+-- lives in `memberships`, because that is the question every route asks: "which
+-- department is this session in, and in what role".
 CREATE TABLE IF NOT EXISTS accounts (
   id            TEXT PRIMARY KEY,
   email         TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   salt          TEXT NOT NULL,
-  role          TEXT NOT NULL,
-  department_id TEXT REFERENCES departments(id) ON DELETE SET NULL,
-  doctor_id     TEXT REFERENCES doctors(id) ON DELETE SET NULL,
+  name          TEXT NOT NULL DEFAULT '',
   created_at    TEXT NOT NULL,
   last_seen_at  TEXT
+);
+
+-- Who belongs to which department, and as what. One account, one department in
+-- this first version: a doctor who works in two hospitals gets a second account
+-- later, and the shape here allows it without a migration of the rows.
+--
+-- `permissions` is a column and not a branch in the code: a role is a row of
+-- what it may do, so adding a permission is a row, not a release.
+CREATE TABLE IF NOT EXISTS memberships (
+  id            TEXT PRIMARY KEY,
+  account_id    TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  department_id TEXT NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+  role          TEXT NOT NULL,              -- 'head' | 'doctor'
+  permissions   TEXT NOT NULL DEFAULT '[]', -- JSON list, read by the routes
+  doctor_id     TEXT REFERENCES doctors(id) ON DELETE SET NULL,
+  created_at    TEXT NOT NULL,
+  UNIQUE (account_id)
+);
+CREATE INDEX IF NOT EXISTS memberships_by_department ON memberships(department_id, role);
+
+-- The department has an owner: the account that made it. A department with no
+-- owner is a department nobody can enter, and this table refuses to record one.
+CREATE TABLE IF NOT EXISTS department_owners (
+  department_id TEXT PRIMARY KEY REFERENCES departments(id) ON DELETE CASCADE,
+  account_id    TEXT NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
+  since         TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS months (
@@ -55,6 +85,10 @@ CREATE TABLE IF NOT EXISTS months (
   month         INTEGER NOT NULL,
   state         TEXT NOT NULL,
   document      TEXT NOT NULL,
+  -- The hash of the document as it was approved. Any change after approval -
+  -- a rebuild, a hand edit, a different serializer - shows at once: the bytes
+  -- no longer hash to the signed value.
+  document_sha256 TEXT,
   revision      INTEGER NOT NULL DEFAULT 1,
   approved_by   TEXT,
   approved_at   TEXT,
