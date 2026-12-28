@@ -1811,6 +1811,104 @@ class AppStore extends ChangeNotifier implements RosterStore {
     return breaches;
   }
 
+  /// A shift placed by hand in a cell that held none.
+  ///
+  /// Rule 57 gives the head the hand on a cell that holds a shift; the same hand
+  /// has to reach a cell that holds nothing, or a day the generator left empty
+  /// can only be filled by importing a sheet. Measured on the published build of
+  /// 28 December 2026 (`498f385`) at 17:09: a tap on an empty cell opened
+  /// nothing at all, and the app had no other way in.
+  ///
+  /// The gate, the check and the audit are [editSlot]'s: this adds a post to the
+  /// day and then names what it costs. An approved month takes it under the same
+  /// identity rule and stays approved.
+  Future<List<SlotEditBreach>> addSlot({
+    required MonthSchedule schedule,
+    required String date,
+    required String doctorId,
+    required String code,
+    required String by,
+  }) async {
+    final department = activeDepartment;
+    if (department == null) {
+      return const [SlotEditBreach.refusal('no department')];
+    }
+    if (!canEditMonthAs(
+      state: schedule.state,
+      owner: department.owner,
+      signedInUserId: identity?.userId,
+    )) {
+      return const [
+        SlotEditBreach.refusal(
+            'an approved month is edited by the department account alone')
+      ];
+    }
+    final today = DateTime.now();
+    final day = parseDateKey(date);
+    final pastDay =
+        day.isBefore(DateTime(today.year, today.month, today.day));
+
+    final slots = [...(schedule.days[date] ?? const <Slot>[])];
+    slots.add(Slot(code: code, doctorId: doctorId));
+    schedule.days[date] = slots;
+
+    final failures = Validator(department).run(schedule).hardFailures;
+    final editedName = department.doctorById(doctorId)?.name;
+    final breaches = <SlotEditBreach>[];
+    for (final failure in failures) {
+      for (final b in failure.breaches) {
+        if (b.date != date) continue;
+        if (editedName != null && b.doctor != null && b.doctor != editedName) {
+          continue;
+        }
+        breaches.add(SlotEditBreach(failure.rule, b.detail));
+        break;
+      }
+    }
+    if (breaches.isEmpty && failures.isNotEmpty) {
+      breaches.add(SlotEditBreach(
+          failures.first.rule, failures.first.breaches.first.detail));
+    }
+    if (pastDay) {
+      breaches.add(SlotEditBreach(
+          27, '$date has been worked and may already be printed'));
+    }
+
+    final entry = AuditEntry(
+      at: DateTime.now().toIso8601String(),
+      by: by,
+      date: date,
+      code: code,
+      fromCode: null,
+      fromDoctorId: null,
+      toDoctorId: doctorId,
+      breach: breaches.isEmpty
+          ? null
+          : breaches.map((b) => 'rule ${b.rule}: ${b.detail}').join('; '),
+    );
+    final updated = MonthSchedule(
+      year: schedule.year,
+      month: schedule.month,
+      days: schedule.days,
+      report: schedule.report,
+      state: schedule.state,
+      approvedBy: schedule.approvedBy,
+      approvedAt: schedule.approvedAt,
+      revision: schedule.revision + 1,
+      exportCount: schedule.exportCount,
+      exportSuperseded: schedule.exportSuperseded,
+      updatedAt: DateTime.now().toIso8601String(),
+      seed: schedule.seed,
+      terms: schedule.terms,
+      audit: [...schedule.audit, entry],
+    );
+    final key = monthKeyFor(department.id, schedule.year, schedule.month);
+    _months[key] = updated;
+    notifyListeners();
+    await _persist();
+    return breaches;
+  }
+
   /// The number the head sets for a doctor in this month, or clears with null.
   ///
   /// Rule 18: a month's numbers belong to that month, and `generateMonth`

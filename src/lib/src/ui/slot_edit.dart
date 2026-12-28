@@ -69,6 +69,62 @@ Future<void> editSlotOn(
   ));
 }
 
+/// A tap on a cell that holds nothing: the same sheet, and the shift is written.
+///
+/// The table used to draw an empty cell with no gesture behind it, on the reading
+/// that "adding one is another operation" - and there was no other operation, so
+/// a day the generator left empty could only be reached by importing a sheet.
+/// Measured on the published build of 28 December 2026 (`498f385`) at 17:09: an
+/// empty cell opened nothing, a filled one opened the sheet.
+Future<void> addSlotOn(
+  BuildContext context, {
+  required MonthSchedule schedule,
+  required DepartmentConfig config,
+  required DateTime date,
+  required String doctorId,
+}) async {
+  final store = AppScope.of(context);
+  final l = L10n.of(context);
+  final live = store.monthFor(schedule.year, schedule.month) ?? schedule;
+  final doctor = config.doctorById(doctorId);
+  final allowed = doctor == null || doctor.allowedCodes.isEmpty
+      ? [for (final c in config.shiftCodes) c.code]
+      : doctor.allowedCodes.toList();
+  if (allowed.isEmpty) return;
+  final edit = await showModalBottomSheet<SlotEdit>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) => SlotEditSheet(
+      date: date,
+      slot: Slot(code: allowed.first, doctorId: doctorId),
+      config: config,
+    ),
+  );
+  if (edit == null || edit.code.isEmpty) return;
+  final breaches = await store.addSlot(
+    schedule: live,
+    date: dateKey(date),
+    doctorId: doctorId,
+    code: edit.code,
+    by: config.doctors.isNotEmpty
+        ? config.doctors.first.name
+        : 'Department head',
+  );
+  if (!context.mounted) return;
+  final refused = breaches.any((b) => b.rule <= 0);
+  final said = breaches.isEmpty
+      ? l.t('saved')
+      : refused
+          ? breaches.map((b) => b.detail).join(' \u00b7 ')
+          : '${l.t('editSavedRecorded')}'
+              '${breaches.map((b) => formatBreach(l, b)).join(' \u00b7 ')}';
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    content: Text(said),
+    backgroundColor: breaches.isEmpty ? null : paletteOf(context).warning,
+  ));
+}
+
 /// A tap on a cell that holds a shift, from any screen that draws the table.
 ///
 /// The grid knows the doctor and the day; the store edits a slot by its place in
@@ -84,7 +140,14 @@ Future<void> editCellOn(
 }) async {
   final slots = schedule.days[key] ?? const <Slot>[];
   final index = slots.indexWhere((slot) => slot.doctorId == doctorId);
-  if (index < 0) return;
+  if (index < 0) {
+    await addSlotOn(context,
+        schedule: schedule,
+        config: config,
+        date: parseDateKey(key),
+        doctorId: doctorId);
+    return;
+  }
   await editSlotOn(context,
       schedule: schedule, config: config, date: parseDateKey(key), index: index);
 }

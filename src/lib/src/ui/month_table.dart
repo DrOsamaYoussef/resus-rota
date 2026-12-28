@@ -712,10 +712,14 @@ class _MonthTableState extends State<MonthTable> {
               ? Icon(Icons.beach_access, size: 12, color: p.muted)
               : const SizedBox.shrink(),
     );
-    // The cell that holds a shift is the door to the app's own editor. A cell
-    // with no shift stays inert: adding one is another operation, not this one.
+    // Every cell is the door to the app's own editor, the empty one too. The
+    // empty cell used to stay inert on the reading that "adding one is another
+    // operation" - but there was no other operation, so a day the generator
+    // left empty could only be filled by importing a sheet. Measured on the
+    // published build of 28 December 2026 (`498f385`) at 17:09: a tap on an
+    // empty cell opened nothing, a tap on a filled one opened the editor.
     final edit = widget.onEditCell;
-    if (edit == null || code == null) return box;
+    if (edit == null) return box;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => edit(doctor.id, dateKey(date)),

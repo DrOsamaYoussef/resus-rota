@@ -35,8 +35,14 @@ Future<void> _setMonthNumber(BuildContext context, AppStore store,
   if (cfg == null) return;
   final doctor = cfg.doctorById(doctorId);
   if (doctor == null) return;
-  final current = schedule.terms.numberFor(doctorId);
-  final field = TextEditingController(text: current?.toString() ?? '');
+  // One number, one place: the month's own when it has one, and the
+  // department's default when it does not. The panel above used the same line
+  // and this dialog did not, so the same doctor read 18 in the panel and an
+  // empty field here, on the same screen. Measured on the published build of
+  // 28 December 2026 (`498f385`) at 17:09: the row header opened a blank
+  // Shifts field for a month whose panel showed the number.
+  final current = schedule.terms.numberFor(doctorId) ?? doctor.targetShifts;
+  final field = TextEditingController(text: current.toString());
   final asked = await showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
@@ -65,18 +71,28 @@ Future<void> _setMonthNumber(BuildContext context, AppStore store,
       number: number == null || number <= 0 ? null : number);
 }
 
-/// A tap on a cell that holds a shift.
+/// A tap on a cell in the grid.
 ///
 /// The grid knows the doctor and the day; the store edits a slot by its place in
-/// that day, so the two are joined here. A cell the grid drew with no shift in it
-/// never reaches this: the table does not offer it.
+/// that day, so the two are joined here. A cell with a shift opens the editor on
+/// that slot. A cell with nothing in it opens the same editor and writes a new
+/// shift: measured on the published build of 28 December 2026 (`498f385`) at
+/// 17:09, the empty cell opened nothing, and importing a sheet was the only way
+/// into a day the generator left empty.
 Future<void> _editCell(BuildContext context, MonthSchedule schedule,
     DepartmentConfig? config, String key, String doctorId) async {
   // Same guard as the number: no department, no editor to open against.
   if (config == null) return;
   final slots = schedule.days[key] ?? const <Slot>[];
   final index = slots.indexWhere((slot) => slot.doctorId == doctorId);
-  if (index < 0) return;
+  if (index < 0) {
+    await addSlotOn(context,
+        schedule: schedule,
+        config: config,
+        date: parseDateKey(key),
+        doctorId: doctorId);
+    return;
+  }
   await editSlotOn(context,
       schedule: schedule,
       config: config,
@@ -1210,8 +1226,11 @@ class _MonthHeader extends StatelessWidget {
     for (final entry in edited.entries) {
       terms = terms.withNumber(entry.key, entry.value);
     }
+    // Saving is saving. This used to regenerate the month right after the
+    // save, which replaced every hand-made shift in it: the head edited a
+    // number and lost the day he had just placed. The generator has one
+    // trigger, the Generate button, and no editor calls it.
     await store.saveMonthForActive(month.copyWith(terms: terms));
-    await store.generateMonth(year: schedule.year, month: schedule.month);
   }
 
   /// Whether this month has been built at all: a built month holds days. A

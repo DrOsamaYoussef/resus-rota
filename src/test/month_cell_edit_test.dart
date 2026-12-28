@@ -123,6 +123,36 @@ void main() {
         reason: 'and the day of the column it landed in');
   });
 
+  testWidgets(
+      'a tap on an empty cell hands back its doctor and its day',
+      (tester) async {
+    // Measured on the published build of 28 December 2026 (`498f385`) at 17:09:
+    // an empty cell answered nothing. The table drew the tap only on a cell that
+    // held a code, on the reading that "adding one is another operation" - and
+    // no other operation existed, so a day the generator left empty could only
+    // be filled by importing a sheet. Every cell answers now.
+    final store = await freshStore();
+    String? doctor;
+    String? day;
+    await tester.pumpWidget(host(store, onEditCell: (id, key) {
+      doctor = id;
+      day = key;
+    }));
+    await tester.pump();
+
+    // Day 2 holds nothing: its column header gives the x, the one filled cell
+    // gives the doctor row's y.
+    final rowY = tester.getCenter(find.text('B')).dy;
+    final columnX = tester.getCenter(find.text('2')).dx;
+    await tester.tapAt(Offset(columnX, rowY));
+    await tester.pump();
+
+    expect(doctor, 'doc-one',
+        reason: 'the empty cell names the doctor whose row it sits on');
+    expect(day, '2026-12-02',
+        reason: 'and the day of its own column, which held no shift');
+  });
+
   testWidgets('a table given no editor takes the tap quietly', (tester) async {
     final store = await freshStore();
     await tester.pumpWidget(host(store));
