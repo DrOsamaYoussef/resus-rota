@@ -1,9 +1,10 @@
 // Rule 33, stage 0 - the map.
 //
-// His wording of 28 December 2026: «الناتج: خريطة الشهر: لكل يوم، بوستات
-// التغطية بالكود، وبوستات الفايض بالكود. وتلات طبقات: مثبت لطبيب، أساسي عام،
-// فايض. ومعاها أرقامها: بوستات اليوم، بوستات الكود، المثبت.» The drawing is a
-// thing a head can read before anyone is distributed: every post the month
+// His wording of 28 December 2026, in translation: the output is the month's map
+// - for each day, the cover posts by code and the surplus posts by code, in
+// three layers: pinned to a doctor, the general base, and the surplus, with their
+// numbers: the posts of the day, the posts of the code, the pinned. The drawing
+// is a thing a head can read before anyone is distributed: every post the month
 // carries, what layer it belongs to, and whether it has a doctor.
 //
 // The map is read off the month's own table rather than kept as a second plan.
@@ -109,10 +110,10 @@ class MonthMap {
   /// The drawing before anything is distributed: the cover the panel asks for,
   /// every post empty, and the doctors who may hold each of them.
   ///
-  /// This is the surface rule 33 makes the app stand on - «الخريطة المفروض
-  /// أولوية، دي اللي التطبيق قايم عليها» - so it is built from the department's
-  /// own cover and numbers, not read off a month that was distributed some
-  /// other way. `posts` here is R by construction; a drawing that starts from
+  /// This is the surface rule 33 makes the app stand on - the map comes first,
+  /// it is what the app stands on - so it is built from the department's own
+  /// cover and numbers, not read off a month that was distributed some other
+  /// way. `posts` here is R by construction; a drawing that starts from
   /// anything else is not the drawing.
   factory MonthMap.draft({
     required DepartmentConfig config,

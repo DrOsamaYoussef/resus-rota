@@ -36,13 +36,13 @@ DepartmentConfig _splitCodes() => DepartmentConfig(
       ],
       doctors: const [
         Doctor(
-            id: 'doc-night',
-            name: 'Dr Night',
+            id: 'doc-alpha',
+            name: 'Dr Alpha',
             targetShifts: 14,
             allowedCodes: ['C']),
         Doctor(
-            id: 'doc-day',
-            name: 'Dr Day',
+            id: 'doc-beta',
+            name: 'Dr Beta',
             targetShifts: 14,
             allowedCodes: ['A']),
       ],
@@ -99,8 +99,8 @@ void main() {
     }, reason: 'the month names each axis it could not hold within S41');
     final nights = lines.firstWhere((n) => n.params['axis'] == 'nights');
     expect(nights.params['gap'], greaterThan(config.rules.fairnessTolerance));
-    expect(nights.params['high'], 'doc-night');
-    expect(nights.params['low'], 'doc-day');
+    expect(nights.params['high'], 'doc-alpha');
+    expect(nights.params['low'], 'doc-beta');
     expect(nights.params['tolerance'], config.rules.fairnessTolerance);
     for (final line in lines) {
       expect(line.params['high'], isNotNull,

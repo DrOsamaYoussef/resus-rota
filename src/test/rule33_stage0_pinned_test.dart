@@ -32,12 +32,12 @@ DepartmentConfig _pinned() => DepartmentConfig(
       },
       shiftCodes: const [ShiftCode(code: 'A', startMin: 420, endMin: 900)],
       doctors: const [
-        Doctor(id: 'doc-a', name: 'Dr A', targetShifts: 1, pins: [
+        Doctor(id: 'doc-a', name: 'Dr Alpha', targetShifts: 1, pins: [
           Pin(date: '2027-02-02', code: 'A'),
           Pin(date: '2027-02-03', code: 'A'),
           Pin(date: '2027-02-04', code: 'A'),
         ]),
-        Doctor(id: 'doc-b', name: 'Dr B', targetShifts: 5),
+        Doctor(id: 'doc-b', name: 'Dr Beta', targetShifts: 5),
       ],
     );
 
