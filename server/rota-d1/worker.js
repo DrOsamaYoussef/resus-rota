@@ -13,6 +13,94 @@
 //   POST /request              submit a swap, a leave or a circumstance (doctor)
 //   POST /approve              approve or refuse a month or a request (head only)
 
+
+// Passwords are never stored and never leave the worker: PBKDF2-SHA256 with a
+// per-account random salt, 210,000 rounds, compared in constant time. The client
+// sends the password once, over TLS, and the worker keeps only the hash.
+const ROUNDS = 210000;
+
+async function hashPassword(password, saltHex) {
+  const salt = Uint8Array.from(saltHex.match(/.{2}/g).map((h) => parseInt(h, 16)));
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations: ROUNDS, hash: 'SHA-256' }, key, 256);
+  return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const newSalt = () =>
+  [...crypto.getRandomValues(new Uint8Array(16))]
+    .map((b) => b.toString(16).padStart(2, '0')).join('');
+
+// POST /register  {email, password, name, departmentName}
+// The first account of a department is its owner: it creates the department and
+// is recorded in department_owners, so no department can exist without one.
+async function register(request, env, db) {
+  const body = await request.json();
+  const email = String(body.email || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  if (!email.includes('@') || password.length < 8) {
+    return json({ error: 'email_or_password' }, 400);
+  }
+  const existing = await db.prepare('SELECT id FROM accounts WHERE email = ?1').bind(email).first();
+  if (existing) return json({ error: 'email_taken' }, 409);
+  const salt = newSalt();
+  const accountId = crypto.randomUUID();
+  const departmentId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await db.prepare(
+    `INSERT INTO departments (id,name,settings,created_at,updated_at)
+     VALUES (?1,?2,'{}',?3,?3)`).bind(departmentId, body.departmentName || '', now).run();
+  await db.prepare(
+    `INSERT INTO accounts (id,email,password_hash,salt,name,created_at)
+     VALUES (?1,?2,?3,?4,?5,?6)`)
+    .bind(accountId, email, await hashPassword(password, salt), salt, body.name || '', now).run();
+  await db.prepare(
+    'INSERT INTO department_owners (department_id,account_id,since) VALUES (?1,?2,?3)')
+    .bind(departmentId, accountId, now).run();
+  await db.prepare(
+    `INSERT INTO memberships (id,account_id,department_id,role,permissions,created_at)
+     VALUES (?1,?2,?3,'head','["month.write","month.approve","member.write"]',?4)`)
+    .bind(crypto.randomUUID(), accountId, departmentId, now).run();
+  return json({ account_id: accountId, department_id: departmentId, role: 'head' }, 201);
+}
+
+// POST /login  {email, password, departmentId?}
+// The department is chosen here, from the account's own memberships: a request
+// that names a department the account does not belong to is refused, and with no
+// department named the account's only membership is used.
+async function login(request, env, db) {
+  const body = await request.json();
+  const email = String(body.email || '').trim().toLowerCase();
+  const row = await db.prepare(
+    'SELECT id, password_hash, salt FROM accounts WHERE email = ?1').bind(email).first();
+  // One answer for a wrong address and a wrong password: the worker does not say
+  // which accounts exist.
+  const refused = () => json({ error: 'email_or_password' }, 401);
+  if (!row) return refused();
+  const attempt = await hashPassword(String(body.password || ''), row.salt);
+  let diff = 0;
+  const a = attempt, b = row.password_hash;
+  if (a.length !== b.length) return refused();
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  if (diff !== 0) return refused();
+  const memberships = await db.prepare(
+    'SELECT department_id, role FROM memberships WHERE account_id = ?1').bind(row.id).all();
+  const list = (memberships.results || []);
+  const chosen = body.departmentId
+    ? list.find((m) => m.department_id === body.departmentId)
+    : (list.length === 1 ? list[0] : null);
+  if (!chosen) {
+    return json({ error: body.departmentId ? 'not_a_member' : 'choose_department',
+      departments: list.map((m) => m.department_id) }, 403);
+  }
+  await db.prepare('UPDATE accounts SET last_seen_at = ?1 WHERE id = ?2')
+    .bind(new Date().toISOString(), row.id).run();
+  const token = `${row.id}:${chosen.department_id}.` +
+    await hmac(`${row.id}:${chosen.department_id}`, env.SESSION_SECRET || '');
+  return json({ token, department_id: chosen.department_id, role: chosen.role });
+}
+
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -85,8 +173,11 @@ const may = (member, permission) =>
 export async function handle(request, env) {
   const url = new URL(request.url);
   const db = env.DB;
-  const session = await sessionOf(request, env);
   if (url.pathname === '/health') return json({ ok: true });
+  // The two doors that need no session.
+  if (url.pathname === '/register' && request.method === 'POST') return register(request, env, db);
+  if (url.pathname === '/login' && request.method === 'POST') return login(request, env, db);
+  const session = await sessionOf(request, env);
   if (!session) return json({ error: 'no_session' }, 401);
   const member = await memberOf(db, session);
   // A signed session naming a department the account is not a member of is a

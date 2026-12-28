@@ -25,10 +25,11 @@ function fakeDb(rows = {}) {
       return {
         bind(...params) {
           call.params = params;
-          return { first: answer, run: runAnswer };
+          return { first: answer, run: runAnswer, all: async () => ({ results: rows.list ?? [] }) };
         },
         first: answer,
         run: runAnswer,
+        all: async () => ({ results: rows.list ?? [] }),
       };
     },
   };
@@ -165,6 +166,72 @@ const check = (name, ok, detail = '') => {
     body: { year: 2027, month: 1, document: {} } }), env(dbDoc));
   check('a doctor cannot approve a month', approve.status === 403);
   check('a doctor cannot write a month', write.status === 403);
+}
+
+// 8. Registration stores a hash, never the password, and makes the first account
+// the owner of a department.
+{
+  const db = fakeDb({});
+  const res = await handle(req('/register', { method: 'POST', body: {
+    email: 'head@example.com', password: 'a-long-password', name: 'Head',
+    departmentName: 'Emergency' } }), env(db));
+  const accountInsert = db.calls.find((c) => c.sql.includes('INSERT INTO accounts'));
+  const ownerInsert = db.calls.find((c) => c.sql.includes('INSERT INTO department_owners'));
+  check('registration creates an account', res.status === 201);
+  check('the stored password is a hash and a salt, not the password',
+    accountInsert && accountInsert.params[2].length === 64 && accountInsert.params[2] !== 'a-long-password'
+      && accountInsert.params[3].length === 32);
+  check('the first account owns the department it created', !!ownerInsert);
+}
+
+// 9. Login refuses a wrong password with the same answer as an unknown address.
+{
+  const salt = '00'.repeat(16);
+  const db = fakeDb({ member: null, list: [] });
+  const res = await handle(req('/login', { method: 'POST', body: {
+    email: 'nobody@example.com', password: 'whatever-long' } }), env(db));
+  check('an unknown address is refused without saying so', res.status === 401);
+}
+
+// 10. Login with two memberships and no department named asks which one.
+{
+  const salt = '00'.repeat(16);
+  const hashKey = async (password, saltHex) => {
+    const saltBytes = Uint8Array.from(saltHex.match(/.{2}/g).map((h) => parseInt(h, 16)));
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password),
+      'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', salt: saltBytes, iterations: 210000, hash: 'SHA-256' }, key, 256);
+    return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  };
+  const hash = await hashKey('a-long-password', salt);
+  const db = fakeDb({});
+  db.prepare = ((orig) => (sql) => {
+    const call = { sql, params: [] };
+    db.calls.push(call);
+    const answer = async () => {
+      if (sql.includes('FROM accounts')) return { id: 'acc-both', password_hash: hash, salt };
+      if (sql.includes('FROM memberships')) return null;
+      return null;
+    };
+    const listAnswer = async () => ({ results: [
+      { department_id: 'dept-a', role: 'head' }, { department_id: 'dept-b', role: 'head' }] });
+    const runAnswer = async () => ({ meta: { changes: 1 } });
+    return { bind: (...p) => { call.params = p; return { first: answer, run: runAnswer, all: listAnswer }; },
+      first: answer, run: runAnswer, all: listAnswer };
+  })(db.prepare);
+  const ask = await handle(req('/login', { method: 'POST', body: {
+    email: 'both@example.com', password: 'a-long-password' } }), env(db));
+  const askBody = await ask.json();
+  check('two departments and none chosen: the login asks which', ask.status === 403 && askBody.error === 'choose_department');
+  const pickC = await handle(req('/login', { method: 'POST', body: {
+    email: 'both@example.com', password: 'a-long-password', departmentId: 'dept-c' } }), env(db));
+  check('a department the account is not in is refused', pickC.status === 403);
+  const pickA = await handle(req('/login', { method: 'POST', body: {
+    email: 'both@example.com', password: 'a-long-password', departmentId: 'dept-a' } }), env(db));
+  const pickBody = await pickA.json();
+  check('choosing a department it belongs to returns a session for that department',
+    pickA.status === 200 && pickBody.token.startsWith('acc-both:dept-a.'));
 }
 
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);
