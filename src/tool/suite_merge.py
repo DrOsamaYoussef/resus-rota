@@ -86,6 +86,27 @@ def chunks():
     return started, finished
 
 
+def build_stamp():
+    """Which tree these lists came from, written into the output itself.
+
+    A list without its build is a list that can be mistaken for another tree's -
+    which is exactly what happened once tonight: chunks from two trees were
+    merged and the numbers described neither of them.
+    """
+    import subprocess
+    def run(*args):
+        try:
+            return subprocess.run(args, capture_output=True, text=True,
+                                  timeout=20).stdout.strip()
+        except Exception:
+            return ''
+    head = run('git', 'rev-parse', 'HEAD')
+    dirty = run('git', 'status', '--porcelain')
+    return (f'commit {head or "unknown"}\n'
+            f'dirty {"yes" if dirty else "no"}\n'
+            f'files {len(dirty.splitlines()) if dirty else 0} changed\n')
+
+
 def main():
     decl = declared()
     cut = cut_files()
@@ -108,7 +129,7 @@ def main():
             # Started with no verdict is a timeout; never started is not-run -
             # and inside a chunk the clock cut, never started is also a timeout,
             # because that file was in the queue when the time ran out.
-            if ids or cut:
+            if ids or path in cut:
                 lists['timeout'].append((path, name))
             else:
                 lists['notrun'].append((path, name))
@@ -130,6 +151,10 @@ def main():
         for name in extra:
             f.write(name + '\n')
 
+    stamp = build_stamp()
+    with open(os.path.join(OUT, 'build.txt'), 'w', encoding='utf-8') as f:
+        f.write(stamp)
+    print(stamp.strip())
     print('declared {} · pass {} · fail {} · timeout {} · not-run {} · unknown {}'
           .format(len(decl), len(lists['pass']), len(lists['fail']),
                   len(lists['timeout']), len(lists['notrun']), len(extra)))
