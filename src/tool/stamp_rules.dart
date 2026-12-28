@@ -198,7 +198,25 @@ void main() {
     ..writeln('  static const int rulesLines = ${collapsed.length};')
     ..writeln("  static const String builtAt = '$builtAt';")
     ..writeln('}');
-  File('lib/src/build_stamp.dart').writeAsStringSync(out.toString());
+  // A generated file is not a home for hand-written code. On 27 December 2026 a
+  // `BootTiming` class was written into this file by hand; the first time the
+  // stamp was regenerated for a new rule text it was wiped, and main.dart,
+  // settings.dart and a test stopped compiling. So the tool refuses to overwrite
+  // a file that carries anything but the class it generates.
+  final target = File('lib/src/build_stamp.dart');
+  if (target.existsSync()) {
+    final existing = target.readAsStringSync();
+    final extra = RegExp(r'^class ([A-Za-z0-9_]+)', multiLine: true)
+        .allMatches(existing)
+        .map((m) => m.group(1)!)
+        .where((name) => name != 'BuildStamp')
+        .toList();
+    if (extra.isNotEmpty) {
+      _refuse('${target.path} carries ${extra.join(", ")} besides BuildStamp; '
+          'hand-written code belongs in its own file, not in a generated one');
+    }
+  }
+  target.writeAsStringSync(out.toString());
 
   stdout.writeln('rules $versionInDocument · canonical $canonical · '
       'declared $declaredReference · ${numbers.length} rules · '

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'src/accounts/accounts_session.dart';
 import 'src/app.dart';
+import 'src/boot_timing.dart';
 import 'src/build_stamp.dart';
 import 'src/crash.dart';
 import 'src/model/model.dart';

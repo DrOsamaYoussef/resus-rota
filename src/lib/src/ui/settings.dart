@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../boot_timing.dart';
 import '../build_stamp.dart';
 import '../l10n/l10n.dart';
 import '../store/store.dart';

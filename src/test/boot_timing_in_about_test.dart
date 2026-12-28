@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:resus_rota/src/build_stamp.dart';
+import 'package:resus_rota/src/boot_timing.dart';
 import 'package:resus_rota/src/store/store.dart';
 import 'package:resus_rota/src/ui/settings.dart';
 
