@@ -20,5 +20,16 @@ if [ ${#SLICE[@]} -eq 0 ]; then
   exit 0
 fi
 echo "chunk $FROM: ${#SLICE[@]} files, ${SLICE[0]} .. ${SLICE[-1]}"
-flutter test "${SLICE[@]}" --reporter=json > "$OUT/chunk-$FROM.json" 2>"$OUT/chunk-$FROM.err"
-echo "exit $?"
+# The cap is inside the script so a chunk that is cut can say so: a test that
+# was still running when the clock ran out is a timeout, not a failure, and the
+# difference is only knowable here.
+CAP="${CAP:-105}"
+rm -f "$OUT/cut-$FROM"
+timeout "$CAP" flutter test "${SLICE[@]}" --reporter=json > "$OUT/chunk-$FROM.json" 2>"$OUT/chunk-$FROM.err"
+code=$?
+if [ "$code" -eq 124 ]; then
+  # The marker carries the chunk's size, so the merge knows exactly which files
+  # were in the queue when the clock ran out.
+  echo "${#SLICE[@]}" > "$OUT/cut-$FROM"
+fi
+echo "exit $code"

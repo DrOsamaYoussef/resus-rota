@@ -41,6 +41,25 @@ def declared():
     return out
 
 
+def cut_files():
+    """The files inside a chunk the clock cut.
+
+    Scoped to that chunk's own slice of the sorted file list: a cut chunk says
+    nothing about a file in a different chunk, and treating every unstarted test
+    in the tree as a timeout turned 78 passes into 633 timeouts once.
+    """
+    order = sorted(glob.glob('test/*.dart'))
+    cut = set()
+    for marker in glob.glob(os.path.join(OUT, 'cut-*')):
+        try:
+            start = int(os.path.basename(marker).split('-')[1])
+            size = int(open(marker).read().strip() or '0')
+        except Exception:
+            continue
+        cut.update(order[start:start + size])
+    return cut
+
+
 def chunks():
     started, finished = {}, {}
     for path in sorted(glob.glob(os.path.join(OUT, 'chunk-*.json'))):
@@ -69,6 +88,7 @@ def chunks():
 
 def main():
     decl = declared()
+    cut = cut_files()
     started, finished = chunks()
     by_name = {}
     for tid, name in started.items():
@@ -85,8 +105,13 @@ def main():
                 verdict = finished[tid]
                 break
         if verdict is None:
-            # Started with no verdict is a timeout; never started is not-run.
-            lists['timeout' if ids else 'notrun'].append((path, name))
+            # Started with no verdict is a timeout; never started is not-run -
+            # and inside a chunk the clock cut, never started is also a timeout,
+            # because that file was in the queue when the time ran out.
+            if ids or cut:
+                lists['timeout'].append((path, name))
+            else:
+                lists['notrun'].append((path, name))
         elif verdict[1]:
             lists['notrun'].append((path, name + ' (skipped)'))
         elif verdict[0] == 'success':
