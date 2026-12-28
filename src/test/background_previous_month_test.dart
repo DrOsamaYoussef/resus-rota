@@ -58,6 +58,16 @@ void main() {
     if (terms is Map<String, dynamic> && terms.containsKey('takenAt')) {
       terms['takenAt'] = '1970-01-01T00:00:00';
     }
+    // The search's own clock is the second wall-clock the month now carries:
+    // how long it took and how many attempts it spent. Both are properties of
+    // the run, not of the month, and two runs of the same inputs cannot agree on
+    // them - so they are neutralised the same way takenAt is, and for the same
+    // reason. Every other path still has to match exactly.
+    final report = copy['report'];
+    if (report is Map<String, dynamic>) {
+      if (report.containsKey('searchMs')) report['searchMs'] = 0;
+      if (report.containsKey('searchAttempts')) report['searchAttempts'] = 0;
+    }
     return copy;
   }
 
