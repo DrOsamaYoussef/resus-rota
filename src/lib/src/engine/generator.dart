@@ -604,6 +604,22 @@ class RosterEngine {
         ],
       }));
     }
+    // Rule 33 item 1 and setting S37: a shift code that is not marked
+    // distributable takes no surplus. When no code in the department is marked,
+    // the surplus cannot be placed at all - and the month used to say only that
+    // capacity went unspent, never why. A head reading "eight doctors under
+    // their number" needs the one fact that explains it.
+    if (surplus > 0 &&
+        !config.shiftCodes.any((c) => c.distributable)) {
+      final under = [
+        for (final d in numbersConfig.doctors)
+          if ((perDoctor[d.id] ?? 0) < d.targetShifts) d
+      ].length;
+      notes.add(ReportNote('surplusNoDistributableCode', {
+        'surplus': surplus,
+        'doctors': under,
+      }));
+    }
     for (final unspent in a.auditUnspent) {
       notes.add(ReportNote('unspentCapacity', {
         'doctor': unspent.doctorId,

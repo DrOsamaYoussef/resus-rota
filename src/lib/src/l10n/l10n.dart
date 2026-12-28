@@ -639,6 +639,8 @@ const Map<String, String> _en = {
   // the month engine actually emit today.
   'note_shortfall': 'the cover is short',
   'note_surplusPlaced': 'extra shifts placed',
+  'note_surplusNoDistributableCode':
+      'no shift code is marked distributable in surplus, so the surplus cannot be placed',
   'note_shortOfNumbers': 'shifts the numbers paid for and no day could take',
   'note_surplusFairness': 'extra shifts placed by the fairness order',
   'note_overPosts': 'posts beyond the rule',
@@ -1502,6 +1504,8 @@ const Map<String, String> _ar = {
   'note_ceiling': 'مقابل حد',
   'note_shortfall': 'التغطية ناقصة',
   'note_surplusPlaced': 'شيفتات إضافية وُزّعت',
+  'note_surplusNoDistributableCode':
+      'مفيش كود شيفت معلّم «قابل للتوزيع في حالة الوفرة»، فالفايض مش هيتحط',
   'note_shortOfNumbers': 'شيفتات دفعها رقم الطبيب ولم يجد لها يومًا',
   'note_surplusFairness': 'شيفتات إضافية وُزّعت بترتيب العدل',
   'note_overPosts': 'مناصب فوق القاعدة',
