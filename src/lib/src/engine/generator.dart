@@ -1846,10 +1846,11 @@ class _Attempt {
     for (final date in dates) {
       final key = dateKey(date);
       var pool = 0;
-      for (final slot in days[key]!) {
-        final count = _candidates(date, slot.code).length;
-        hard['$key|${slot.code}'] = count;
-        pool += count;
+      for (final cell in map.cells) {
+        if (cell.dateKey != key) continue;
+        final count = _candidates(date, cell.code).length;
+        hard['$key|${cell.code}'] = count;
+        pool += count * cell.postsCount;
       }
       poolOf[key] = pool;
     }
@@ -1860,9 +1861,15 @@ class _Attempt {
       final row = config.rules.surplusOrder[i];
       rank['${row.weekday}|${row.code}'] = i;
     }
+    // The posts the placement works on are the map's posts: rule 33 stage 0,
+    // «الخريطة المفروض أولوية، دي اللي التطبيق قايم عليها». A post the map does
+    // not carry is not offered to a doctor at all, so the grid cannot grow a
+    // post the drawing never decided.
     final posts = <_Post>[
-      for (final date in dates)
-        for (final slot in days[dateKey(date)]!) _Post(date, dateKey(date), slot),
+      for (final cell in map.cells)
+        for (final post in cell.posts)
+          if (post.slot != null)
+            _Post(dateByKey[cell.dateKey]!, cell.dateKey, post.slot!),
     ]..sort((a, b) {
         final ca = hard['${a.key}|${a.slot.code}'] ?? 0;
         final cb = hard['${b.key}|${b.slot.code}'] ?? 0;
