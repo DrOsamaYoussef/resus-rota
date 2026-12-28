@@ -50,7 +50,13 @@ DepartmentConfig department() {
     shiftCodes: const [
       ShiftCode(code: 'A', startMin: 8 * 60, endMin: 16 * 60, label: 'Day'),
       ShiftCode(code: 'B', startMin: 16 * 60, endMin: 24 * 60, label: 'Evening'),
-      ShiftCode(code: 'C', startMin: 0, endMin: 8 * 60, label: 'Night'),
+      // Rule 19: a code is a night if and only if it STARTS at or after the
+      // department's night-start setting (18:00 by default). The night shift
+      // here used to start at 00:00, which by that rule is not a night at all -
+      // so the nights column was a flat zero that read as "nobody works nights"
+      // when the truth was "the fixture's night shift starts at midnight". A
+      // real night starts in the evening and runs into the next morning.
+      ShiftCode(code: 'C', startMin: 23 * 60, endMin: 7 * 60, label: 'Night'),
     ],
     holidays: const ['2027-01-01', '2027-03-20', '2027-04-10'],
     doctors: doctors,
@@ -133,7 +139,7 @@ void main(List<String> args) {
       }
     }
     perMonth['${schedule.year}-${schedule.month.toString().padLeft(2, '0')}'] = counts;
-    note = ('${schedule.year}-${schedule.month.toString().padLeft(2, '0')} '
+    notes.add('${schedule.year}-${schedule.month.toString().padLeft(2, '0')} '
         'ms=${watch.elapsedMilliseconds} filled=${schedule.report.filled} '
         'required=${schedule.report.required} surplus=${schedule.report.surplus} '
         'placed=${schedule.report.surplusPlaced} shortfall=${schedule.report.shortfall}');
@@ -151,7 +157,7 @@ void main(List<String> args) {
             }
         }
     }));
-    stdout.writeln(note_last(schedule, watch));
+    stdout.writeln(notes.last);
   }
 
   int spread(Iterable<int> values) {
