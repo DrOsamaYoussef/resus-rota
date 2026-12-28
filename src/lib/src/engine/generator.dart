@@ -3554,10 +3554,34 @@ class _Attempt {
         }
         final open = slots.where((s) => s.code == pin.code && s.doctorId == null);
         if (open.isNotEmpty) {
-          open.first.doctorId = doctor.id;
+          // The slot is REPLACED with a pinned one, not filled: `Slot.pinned`
+          // is final, and a pin that left the flag false was a post every later
+          // pass was free to move. Measured 28 December 2026: doc-a pinned to
+          // 2, 3 and 4 February against a number of one worked three shifts, and
+          // 4 February ended up held by doc-b - the pin was moved by a later
+          // pass and nothing said so.
+          final at = slots.indexOf(open.first);
+          slots[at] =
+              Slot(code: pin.code, doctorId: doctor.id, pinned: true);
           worked[pin.date]![doctor.id] = pin.code;
           _countPlacement(pin.date, doctor.id, pin.code);
         } else {
+          // Two doctors pinned to the same day and code, where the cover asks
+          // for one post: the second pin is a real shift for that doctor and is
+          // added, and the collision is stated with both names so the head
+          // decides it - one pin may not quietly take the other's place.
+          final clash = slots
+              .where((s) => s.code == pin.code && s.pinned && s.doctorId != null)
+              .map((s) => s.doctorId!)
+              .toList();
+          if (clash.isNotEmpty) {
+            notes.add(ReportNote('pinConflict', {
+              'date': pin.date,
+              'code': pin.code,
+              'doctors': [...clash, doctor.id],
+              'reason': 'two pins on one post; the head decides',
+            }));
+          }
           // The department pinned a shift the weekday does not ask for. It is
           // still a real shift for that doctor, so it is added, not dropped.
           slots.add(Slot(code: pin.code, doctorId: doctor.id, pinned: true));
@@ -3565,6 +3589,30 @@ class _Attempt {
           _countPlacement(pin.date, doctor.id, pin.code);
         }
         need[doctor.id] = (need[doctor.id] ?? 0) - 1;
+      }
+    }
+    // Rule 33 stage 0: a pin is the doctor's commitment, not a capacity number,
+    // so it is placed whatever his number says - and a pin that takes him above
+    // it is stated in his name, with the day, the code and the difference. It
+    // is not overtime: overtime is capacity the department offered, and this is
+    // the head's own hand putting him on the post.
+    for (final doctor in config.doctors) {
+      final pinned = [
+        for (final date in dates)
+          for (final slot in days[dateKey(date)]!)
+            if (slot.pinned && slot.doctorId == doctor.id)
+              [dateKey(date), slot.code]
+      ];
+      if (pinned.length <= doctor.targetShifts) continue;
+      for (var i = doctor.targetShifts; i < pinned.length; i++) {
+        notes.add(ReportNote('pinAboveNumber', {
+          'doctor': doctor.id,
+          'date': pinned[i][0],
+          'code': pinned[i][1],
+          'over': i + 1 - doctor.targetShifts,
+          'target': doctor.targetShifts,
+          'carriedBy': 'the head',
+        }));
       }
     }
   }

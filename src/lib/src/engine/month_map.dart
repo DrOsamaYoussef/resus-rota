@@ -107,6 +107,15 @@ class MonthMap {
   }) {
     final cells = <MapCell>[];
     var requirement = 0;
+    // A post the head fixed to a doctor is the pinned layer, whether or not the
+    // slot carries the flag: `_placePins` puts the doctor on the post and the
+    // map has to read the department's pins, not a flag one pass happens to set.
+    final pinnedBy = <String, String>{};
+    for (final doctor in config.doctors) {
+      for (final pin in doctor.pins) {
+        pinnedBy['${pin.date}|${pin.code}'] = doctor.id;
+      }
+    }
     final lastDay = DateTime(monthStart.year, monthStart.month + 1, 0).day;
     for (var d = 1; d <= lastDay; d++) {
       final date = DateTime(monthStart.year, monthStart.month, d);
@@ -129,7 +138,10 @@ class MonthMap {
         final posts = <MapPost>[];
         for (var i = 0; i < own.length; i++) {
           final slot = own[i];
-          final layer = slot.pinned
+          final pinnedDoctor = pinnedBy['$key|$code'];
+          final isPinned = slot.pinned ||
+              (pinnedDoctor != null && pinnedDoctor == slot.doctorId);
+          final layer = isPinned
               ? MapLayer.pinned
               : (i < coverCount ? MapLayer.base : MapLayer.surplus);
           posts.add(MapPost(
