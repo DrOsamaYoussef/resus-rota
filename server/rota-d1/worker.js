@@ -15,9 +15,9 @@
 
 
 // Passwords are never stored and never leave the worker: PBKDF2-SHA256 with a
-// per-account random salt, 210,000 rounds, compared in constant time. The client
+// per-account random salt, 100,000 rounds, compared in constant time. The client
 // sends the password once, over TLS, and the worker keeps only the hash.
-const ROUNDS = 210000;
+const ROUNDS = 100000;
 
 async function hashPassword(password, saltHex) {
   const salt = Uint8Array.from(saltHex.match(/.{2}/g).map((h) => parseInt(h, 16)));

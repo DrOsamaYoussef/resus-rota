@@ -50,6 +50,23 @@ GET https://<worker>/health   ->  {"ok":true,"secret":true,"db":true}
 `secret:false` or `db:false` means stop: the binding is missing and nothing else
 measured after it means anything.
 
+## 3b. Constants with an environment ceiling
+
+Node is not Workers. A constant that has a limit in the runtime has that limit
+written beside it here, so the next person does not learn it from a failed deploy:
+
+- **Password hashing: PBKDF2-SHA256, `ROUNDS = 100000`.** Measured 28 December
+  2026: 210,000 rounds ran under Node and failed on Workers; the deploy corrected
+  it twice. The limit here is the worker's CPU budget, not the algorithm: raising
+  the rounds raises the CPU each login spends, so it is not free to increase.
+- **Password length: 8 characters minimum**, enforced by the worker.
+- **Session lifetime: `SESSION_TTL_SECONDS` = 2592000** (30 days), carried in
+  `[vars]`; the token itself is signed, not stored, so the TTL is the client's to
+  honour until the secret rotates.
+
+`./package.sh` refuses to build a package that carries 210000, and prints the
+worker name and database name it is about to ship.
+
 ## 4. The six checks, with the number to confirm each one
 
 1. **A month is written.** `POST /month` with a head's token answers 201 with
