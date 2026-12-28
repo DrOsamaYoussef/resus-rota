@@ -54,10 +54,16 @@ void main() {
       for (final doctor in config.doctors)
         per[doctor.id]!.values.fold<int>(0, (a, b) => a + b)
     ]..sort();
-    expect(totals.first, 10);
-    expect(totals.last, 11);
+    // The numbers are rule 33's, not this rule's: since the surplus is placed,
+    // the month is 108 posts and every doctor works exactly his number. Before
+    // that it was 62 posts over six doctors, ten or eleven each, and these two
+    // expectations said 10 and 11. Rule 36 itself asks for the equal count -
+    // "Every doctor works exactly n(d) shifts" - so the spread is what this
+    // test is about, and it is 0 here.
+    expect(totals.first, 18);
+    expect(totals.last, 18);
     expect(totals.last - totals.first, lessThanOrEqualTo(1),
-        reason: '62 posts over six doctors is ten or eleven each: $totals');
+        reason: '108 posts over six doctors at eighteen each: $totals');
 
     for (final code in ['A', 'N']) {
       final counts = <int>[
