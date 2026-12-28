@@ -757,21 +757,17 @@ class _MonthPageState extends State<MonthPage> {
                   style: TextStyle(
                       fontSize: 13, color: paletteOf(context).muted)),
             ),
-          // The difficult month says what was tried: how many attempts, and how
-          // long they took. "Short by three" alone invites "try harder", and a
-          // build that already spent its budget has an answer to that. Only
-          // shown when the report recorded them - a month built before they
-          // were written says nothing rather than zero.
-          if (report.searchAttempts > 0)
+          // The difficult month says THAT it took several attempts - a fact
+          // about the month, and the one thing a head can act on ("short by
+          // three" alone invites "try harder"). It does not say how many
+          // attempts or how long they took: those describe the run that
+          // produced the month, not the month, and a number from one build has
+          // no business being read beside a month that outlives it. The counts
+          // live on the build's own bar while it runs.
+          if (report.searchAttempts > 1)
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                  l
-                      .t('monthShortTried')
-                      .replaceAll(
-                          '{attempts}', l.digits('${report.searchAttempts}'))
-                      .replaceAll('{seconds}',
-                          l.digits((report.searchMs / 1000).toStringAsFixed(1))),
+              child: Text(l.t('monthShortSeveralAttempts'),
                   key: const Key('month-short-tried'),
                   style: TextStyle(
                       fontSize: 13, color: paletteOf(context).muted)),

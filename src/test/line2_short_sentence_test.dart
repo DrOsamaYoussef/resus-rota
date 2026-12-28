@@ -109,17 +109,16 @@ void main() {
     }
   });
 
-  testWidgets('a difficult month says what was tried: attempts and seconds',
+  testWidgets('a difficult month says it took several attempts, and no numbers',
       (tester) async {
     final config = department();
     final store = await storeWith(config);
     final month = RosterEngine(config, seed: 202702).generate(2026, 12);
     expect(month.report.shortfall, greaterThan(0));
-    // The search records what it spent, so the sentence can say it.
-    expect(month.report.searchAttempts, greaterThan(0),
-        reason: 'a month built by this engine knows how many attempts it ran');
+    // The run still records what it spent: the count and the clock live in the
+    // report, where a run report belongs.
+    expect(month.report.searchAttempts, greaterThan(0));
     expect(month.report.searchMs, greaterThanOrEqualTo(0));
-    // It travels with the month: a month read back from storage keeps them.
     final back = MonthSchedule.fromJson(month.toJson());
     expect(back.report.searchAttempts, month.report.searchAttempts);
     expect(back.report.searchMs, month.report.searchMs);
@@ -134,10 +133,12 @@ void main() {
     await tester.pumpAndSettle();
 
     final tried = find.byKey(const Key('month-short-tried'));
-    expect(tried, findsOneWidget,
-        reason: '"short by three" invites "try harder"; this is the answer');
+    expect(tried, findsOneWidget);
     final text = tester.widget<Text>(tried).data!;
-    expect(text, contains('${month.report.searchAttempts}'));
-    expect(text, contains('attempts'));
+    // The fact, not the run: no attempt count, no seconds, no digits at all.
+    expect(text, 'this month took several attempts');
+    expect(RegExp(r'[0-9]').hasMatch(text), isFalse,
+        reason: 'a number here describes the run, not the month');
+    expect(text.contains('${month.report.searchAttempts}'), isFalse);
   });
 }
