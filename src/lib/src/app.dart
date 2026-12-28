@@ -3,6 +3,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'accounts/accounts_session.dart';
 import 'accounts/doctor_row.dart';
+import 'config.dart';
+import 'accounts/server_month_lookup.dart';
 import 'l10n/l10n.dart';
 import 'store/store.dart';
 import 'theme/theme.dart';
@@ -79,7 +81,17 @@ class ResusRotaApp extends StatelessWidget {
               if (signedIn != null && signedIn.identity?.role == 'doctor') {
                 return DoctorAccountGate(
                   sessions: signedIn,
-                  lookup: DoctorMonthLookup(store),
+                  // With an accounts service configured the month is asked of
+                  // it; with none, or when it is down, the device's own store
+                  // answers. Both are DoctorMonthSource, so nothing above this
+                  // line knows which one it got.
+                  lookup: AppConfig.hasAccounts
+                      ? ServerMonthLookup(
+                          baseUrl: AppConfig.accountsUrl,
+                          local: DoctorMonthLookup(store),
+                          token: () => signedIn.token,
+                        )
+                      : DoctorMonthLookup(store),
                 );
               }
               // The wizard sits in the gate's CHILD position, not in place of

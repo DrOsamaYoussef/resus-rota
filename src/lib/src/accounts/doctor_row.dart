@@ -67,7 +67,15 @@ class DoctorMonth {
 /// the device and a store that keeps them on the service are one seam: the
 /// account-backed store is another implementation of [RosterStore], and nothing
 /// above this line changes when it arrives.
-class DoctorMonthLookup {
+/// What the doctor's screen asks for a month. Two implementations: the store on
+/// the device, and the accounts service. The screen takes this, not a concrete
+/// class, so which one answers is a wiring decision in app.dart.
+abstract class DoctorMonthSource {
+  Future<DoctorMonth?> forAccount(AccountIdentity identity);
+  Future<bool> pendingFor(AccountIdentity identity);
+}
+
+class DoctorMonthLookup implements DoctorMonthSource {
   final RosterStore store;
   const DoctorMonthLookup(this.store);
 
@@ -79,6 +87,7 @@ class DoctorMonthLookup {
   /// against a grid that can still change, and nothing on the screen would have
   /// told him. A draft month is not shown as a roster at all; [pendingFor]
   /// reports that it exists, and the screen says it is not approved yet.
+  @override
   Future<DoctorMonth?> forAccount(AccountIdentity identity) async {
     final found = _find(identity);
     if (found == null) return null;
@@ -95,6 +104,7 @@ class DoctorMonthLookup {
 
   /// True when the account has a row, the department has months, and none of
   /// them is approved - the one case the screen words as "not approved yet".
+  @override
   Future<bool> pendingFor(AccountIdentity identity) async {
     final found = _find(identity);
     if (found == null || found.months.isEmpty) return false;

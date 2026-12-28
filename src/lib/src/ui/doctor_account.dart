@@ -24,7 +24,7 @@ import 'widgets.dart';
 /// name.
 class DoctorAccountGate extends StatefulWidget {
   final AccountsSessionStore sessions;
-  final DoctorMonthLookup lookup;
+  final DoctorMonthSource lookup;
 
   /// Asked only when the session holds a token but no identity: who the token
   /// belongs to is the service's answer, not something the device remembers.
@@ -144,7 +144,11 @@ class _DoctorAccountGateState extends State<DoctorAccountGate> {
 
 /// Whether the account has a row at all, which is what tells "not linked yet"
 /// apart from "linked, but nothing built".
-bool hasDoctorRow(DoctorMonthLookup lookup, AccountIdentity identity) {
+bool hasDoctorRow(DoctorMonthSource lookup, AccountIdentity identity) {
+  // The store knows which department owns the account and whether it has a row
+  // for him. A server-backed source has already answered for this account by
+  // the time this is asked, so there is no local row to look for.
+  if (lookup is! DoctorMonthLookup) return true;
   final department =
       departmentForAccount(lookup.store.departments, identity);
   if (department == null) return false;

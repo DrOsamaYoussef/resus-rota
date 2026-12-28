@@ -170,12 +170,14 @@ test/scroll_mouse_drag_test.dart
 test/search_pool_short_month_test.dart
 test/second_department_test.dart
 test/send_for_review_test.dart
+test/server_month_lookup_test.dart
 test/setup_layout_test.dart
 test/seven_day_strip_test.dart
 test/sheet_month_test.dart
 test/shift_delete_takes_its_posts_test.dart
 test/short_month_repro_test.dart
 test/slot_edit_refusal_test.dart
+test/slot_edit_saves_test.dart
 test/smallest_change_test.dart
 test/splash_fill_test.dart
 test/store_load_twice_test.dart
