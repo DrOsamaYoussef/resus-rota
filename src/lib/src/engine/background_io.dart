@@ -25,7 +25,8 @@ class BackgroundGeneration {
       MonthSchedule? existing,
       DateTime? frozenUntil,
       YearLedger? ledger,
-      int attempts = 600}) async {
+      int attempts = 600,
+      void Function(int done, int total)? onProgress}) async {
     final port = ReceivePort();
     _port = port;
     final payload = <String, dynamic>{
@@ -40,11 +41,23 @@ class BackgroundGeneration {
       if (ledger != null) 'ledger': ledger.toJson(),
     };
     _isolate = await Isolate.spawn(_entry, [port.sendPort, payload]);
-    final answer = await port.first;
+    // The isolate says where the search is after every attempt, so the dialog
+    // can count instead of only clocking. The last message is the month.
+    Map<String, dynamic> map = const {};
+    await for (final message in port) {
+      final got = (message as Map).cast<String, dynamic>();
+      final progress = got['progress'];
+      if (progress is List) {
+        onProgress?.call(
+            (progress[0] as num).toInt(), (progress[1] as num).toInt());
+        continue;
+      }
+      map = got;
+      break;
+    }
     port.close();
     _port = null;
     _isolate = null;
-    final map = (answer as Map).cast<String, dynamic>();
     if (map['ok'] == null) {
       throw StateError('${map['error'] ?? 'the engine stopped'}');
     }
@@ -90,7 +103,10 @@ class BackgroundGeneration {
               frozenUntil: frozen,
               ledger: ledger)
           .generate((payload['year'] as num).toInt(),
-              (payload['month'] as num).toInt());
+              (payload['month'] as num).toInt(),
+              onAttempt: (done, total) => send.send({
+                    'progress': [done, total]
+                  }));
       send.send({'ok': schedule.toJson()});
     } catch (e) {
       send.send({'error': '$e'});

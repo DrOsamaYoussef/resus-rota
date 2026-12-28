@@ -193,7 +193,60 @@ class RosterEngine {
     return withoutDuplicateAbsences(absences);
   }
 
-  MonthSchedule generate(int year, int month) {
+  /// Runs one month to the end, on this thread.
+  ///
+  /// `onAttempt` is told the search's place after every attempt. It is how a
+  /// caller that can wait - the isolate, a test - shows a real count instead of
+  /// a spinner that says nothing.
+  MonthSchedule generate(int year, int month,
+      {void Function(int done, int total)? onAttempt}) {
+    final search = _beginSearch(year, month);
+    while (search.step()) {
+      onAttempt?.call(search.done(), search.total);
+    }
+    return search.result();
+  }
+
+  /// Runs one month, pausing between attempts so the page can paint.
+  ///
+  /// The web has no isolates: `Isolate.spawn` throws there, so the build runs on
+  /// the page's own thread and a synchronous `generate` freezes the screen for
+  /// the whole of it - measured at 12.6 s on a nine-doctor department. One
+  /// attempt is about 20 ms, so the search is stepped one attempt at a time and
+  /// the thread is handed back between them: the screen repaints, the counter
+  /// moves, and a cancel is seen at the next attempt boundary. An attempt is a
+  /// whole month built from the same inputs, so stopping between attempts never
+  /// leaves half a month: nothing is returned, and nothing is saved.
+  ///
+  /// Returns null when `cancelled` said stop.
+  Future<MonthSchedule?> generateChunked(
+    int year,
+    int month, {
+    void Function(int done, int total)? onProgress,
+    bool Function()? cancelled,
+    Duration pause = Duration.zero,
+  }) async {
+    final search = _beginSearch(year, month);
+    onProgress?.call(0, search.total);
+    // One frame before the first attempt, so the progress the caller just set
+    // reaches the screen before the engine takes the thread.
+    await Future<void>.delayed(pause);
+    while (search.step()) {
+      onProgress?.call(search.done(), search.total);
+      if (cancelled?.call() ?? false) return null;
+      await Future<void>.delayed(pause);
+    }
+    if (cancelled?.call() ?? false) return null;
+    return search.result();
+  }
+
+  /// One month's search, opened but not run.
+  ///
+  /// The rules do not know who is waiting, so the search is one object with two
+  /// ways to drive it: [generate] steps it to the end on this thread, and
+  /// [generateChunked] steps it between frames. Both go through the same
+  /// [step], so a month built in chunks is the month built in one go.
+  _Search _beginSearch(int year, int month) {
     // Rule 72: a doctor whose contract has ended is not shown in a month that
     // starts after it, and in the month he left he is drawn for the days he
     // worked while the rest of it is an absence under rule 67. The month's own
@@ -350,8 +403,11 @@ class RosterEngine {
         .add(Duration(minutes: config.rules.searchBudgetMinutes));
     final budget =
         (attempts <= 8 ? attempts : scaled.clamp(8, attempts)).clamp(1, ceiling);
-    for (var a = 0; a < budget; a++) {
-      if (a > 0 && DateTime.now().isAfter(deadline)) break;
+    var a = 0;
+    // One attempt. False when the budget or the clock says the search is over.
+    bool step() {
+      if (a >= budget) return false;
+      if (a > 0 && DateTime.now().isAfter(deadline)) return false;
       final int order;
       final int blockBias;
       if (a < 3) {
@@ -407,7 +463,13 @@ class RosterEngine {
       // level on totals and four nights out on nights. With the pool keeping
       // the six best by stage values, running the whole budget can only add
       // candidates and never displace a better one, so the search runs it.
+      a++;
+      return true;
     }
+
+    // Everything the attempts were for: the stage-by-stage choice between them,
+    // the report, and the month with its own terms written into it.
+    MonthSchedule result() {
 
     // Stage 0's last term: the hard rules other than the numbers, checked on the
     // pool rather than on every candidate. A month that breaks one is never
@@ -463,8 +525,11 @@ class RosterEngine {
     );
     // The corpus gate reads the month the engine just built, in the engine's own
     // words. A run with no ROTA_DUMP_DIR set writes nothing.
-    CorpusDump.writeIfAsked(config, built);
-    return built;
+      CorpusDump.writeIfAsked(config, built);
+      return built;
+    }
+
+    return _Search(step, result, budget, () => a);
   }
 
   GenerationReport _report(_Attempt a, List<DateTime> dates,
@@ -3364,6 +3429,120 @@ class _Attempt {
               bestX!, bestY!, bestHigh!, bestLow!, bestCode, bestOther);
       if (!swapped) return;
     }
+
+    // One last look, on the finished table: every same-day exchange of two
+    // codes between two doctors, tried once, best one taken if it lowers the
+    // worst. Measured on March 2027 before this block existed: the pass reported
+    // "no improving move" over its 3x3 shortlist, and a single swap it never
+    // tried - d6 A<->C d2 on 2027-03-03 - takes the month from 1.92 to 1.08.
+    // The shortlist is why; this is the sweep that does not depend on it. It
+    // runs once and does not repeat, so it cannot grow into a search.
+    _sweepOneSwap();
+  }
+
+  /// Every single same-day swap, once. The cheapest complete look at the
+  /// finished month: an exchange of two doctors' codes on one day moves two
+  /// counts each way, so it can lower the worst code without touching a number.
+  ///
+  /// It is NOT a proof of optimality and nothing may claim it is: a month can
+  /// need two swaps that only help together, and this looks one deep.
+  void _sweepOneSwap() {
+    final ids = [for (final doctor in config.doctors) doctor.id];
+    if (ids.length < 2) return;
+    final before = <String, Map<String, int>>{for (final id in ids) id: {}};
+    for (final entry in days.entries) {
+      for (final slot in entry.value) {
+        final who = slot.doctorId;
+        if (who == null) continue;
+        before[who]![slot.code] = (before[who]![slot.code] ?? 0) + 1;
+      }
+    }
+    double worstOf(Map<String, Map<String, int>> counts) {
+      var worst = 0.0;
+      for (final shift in config.shiftCodes) {
+        final code = shift.code;
+        final over = [
+          for (final doctor in config.doctors)
+            if (doctor.allowedCodes.isEmpty || doctor.allowedCodes.contains(code))
+              doctor.id
+        ];
+        if (over.length < 2) continue;
+        final deviation = _shareDeviationOf(counts, code, over);
+        if (deviation > worst) worst = deviation;
+      }
+      return worst;
+    }
+
+    final start = worstOf(before);
+    var bestWorst = start;
+    String? bestKey;
+    var bestA = '';
+    var bestB = '';
+    for (final entry in days.entries) {
+      final slots = entry.value;
+      for (var i = 0; i < slots.length; i++) {
+        for (var j = i + 1; j < slots.length; j++) {
+          final first = slots[i];
+          final second = slots[j];
+          final x = first.doctorId;
+          final y = second.doctorId;
+          if (x == null || y == null || x == y || first.code == second.code) {
+            continue;
+          }
+          final date = dateByKey[entry.key];
+          if (date == null) continue;
+          if (!_mayTake(config.doctorById(y)!, date, first.code)) continue;
+          if (!_mayTake(config.doctorById(x)!, date, second.code)) continue;
+          final trial = <String, Map<String, int>>{
+            for (final id in ids) id: {...before[id]!},
+          };
+          trial[x]![first.code] = trial[x]![first.code]! - 1;
+          trial[x]![second.code] = (trial[x]![second.code] ?? 0) + 1;
+          trial[y]![second.code] = trial[y]![second.code]! - 1;
+          trial[y]![first.code] = (trial[y]![first.code] ?? 0) + 1;
+          final worst = worstOf(trial);
+          if (worst < bestWorst - 1e-9) {
+            bestWorst = worst;
+            bestKey = entry.key;
+            bestA = x;
+            bestB = y;
+          }
+        }
+      }
+    }
+    if (bestKey == null) return;
+    final slots = days[bestKey]!;
+    final first = slots.firstWhere((slot) => slot.doctorId == bestA);
+    final second = slots.firstWhere((slot) => slot.doctorId == bestB);
+    // The counters move with the codes: a night or a rest day changes hands.
+    _uncountPlacement(bestKey, bestA, first.code);
+    _uncountPlacement(bestKey, bestB, second.code);
+    first.doctorId = bestB;
+    second.doctorId = bestA;
+    worked[bestKey]![bestB] = first.code;
+    worked[bestKey]![bestA] = second.code;
+    _countPlacement(bestKey, bestB, first.code);
+    _countPlacement(bestKey, bestA, second.code);
+  }
+
+  /// The share reading of one code, the same arithmetic the fairness pass uses:
+  /// what a doctor's own number earns him against what he holds.
+  double _shareDeviationOf(
+      Map<String, Map<String, int>> counts, String code, List<String> over) {
+    final posts = over.fold<int>(0, (a, id) => a + (counts[id]?[code] ?? 0));
+    final numbers = over.fold<int>(0, (a, id) {
+      final doctor = config.doctorById(id);
+      return a + (doctor?.targetShifts ?? 0);
+    });
+    if (numbers == 0) return 0;
+    var worst = 0.0;
+    for (final id in over) {
+      final doctor = config.doctorById(id);
+      final expected = posts * ((doctor?.targetShifts ?? 0) / numbers);
+      final off = ((counts[id]?[code] ?? 0) - expected).abs();
+      if (off > worst) worst = off;
+    }
+    return worst;
   }
 
   /// Rule 36's third clause in his words of 24 November and 19 December:
@@ -5523,4 +5702,18 @@ class UnspentCapacity {
     required this.left,
     required this.couldTake,
   });
+}
+
+/// One month's search, held between calls.
+///
+/// [step] runs one attempt and answers whether the search should go on;
+/// [done] is how many have run; [total] is the budget the department's settings
+/// allowed; [result] is the month, and only answers once [step] has said no.
+class _Search {
+  _Search(this.step, this.result, this.total, this.done);
+
+  final bool Function() step;
+  final MonthSchedule Function() result;
+  final int total;
+  final int Function() done;
 }

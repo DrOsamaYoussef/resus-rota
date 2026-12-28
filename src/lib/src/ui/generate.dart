@@ -421,14 +421,21 @@ Future<DeviceSolveOutcome?> _withDeviceDialog(
   return outcome;
 }
 
-/// The server path's dialog: the title, the bar and the live counter, the same
-/// three things the device dialog shows. No Stop: a solve already running on the
-/// server cannot be cancelled from here, and a button that does nothing when
-/// pressed would be a second lie.
+/// The build's dialog: the title, the bar, the seconds, and - when the build is
+/// the page's own engine - how far the search has got and a Stop that stops it.
+///
+/// A server solve cannot be cancelled from here, so a caller that has no stop
+/// passes none: a button that does nothing when pressed would be a second lie.
 class GenerationProgressDialog extends StatelessWidget {
   final ValueListenable<Duration> elapsed;
 
-  const GenerationProgressDialog({super.key, required this.elapsed});
+  /// How many attempts the search has run of how many it was allowed. Null when
+  /// the caller cannot say, in which case the dialog says nothing about it.
+  final ValueListenable<(int, int)?>? progress;
+  final VoidCallback? onStop;
+
+  const GenerationProgressDialog(
+      {super.key, required this.elapsed, this.progress, this.onStop});
 
   @override
   Widget build(BuildContext context) {
@@ -451,11 +458,40 @@ class GenerationProgressDialog extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
+          if (progress != null)
+            ValueListenableBuilder<(int, int)?>(
+              valueListenable: progress!,
+              builder: (context, value, _) {
+                if (value == null) return const SizedBox.shrink();
+                final (done, total) = value;
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        l.t('generateProgressOf')
+                            .replaceAll('{done}', l.digits('$done'))
+                            .replaceAll('{total}', l.digits('$total')),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Text(l.t('generateProgressLabel'),
+                          style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  ),
+                );
+              },
+            ),
           const SizedBox(height: 8),
           Text(l.t('generatingBodyServer'),
               style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
+      actions: [
+        if (onStop != null)
+          TextButton(onPressed: onStop, child: Text(l.t('stop'))),
+      ],
     );
   }
 }
@@ -622,6 +658,7 @@ Future<MonthGeneration> generateMonthWithProgress(
   int? month,
 }) async {
   final elapsed = ValueNotifier<Duration>(Duration.zero);
+  final progress = ValueNotifier<(int, int)?>(null);
   final watch = Stopwatch()..start();
   final ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
     elapsed.value = watch.elapsed;
@@ -632,11 +669,16 @@ Future<MonthGeneration> generateMonthWithProgress(
     barrierDismissible: false,
     builder: (inner) {
       dialogContext = inner;
-      return GenerationProgressDialog(elapsed: elapsed);
+      return GenerationProgressDialog(
+        elapsed: elapsed,
+        progress: progress,
+        onStop: store.stopGeneration,
+      );
     },
   );
   try {
-    return await store.generateMonth(year: year, month: month);
+    return await store.generateMonth(year: year, month: month,
+        onProgress: (done, total) => progress.value = (done, total));
   } finally {
     ticker.cancel();
     watch.stop();
@@ -646,5 +688,6 @@ Future<MonthGeneration> generateMonthWithProgress(
     }
     await dialog;
     elapsed.dispose();
+    progress.dispose();
   }
 }

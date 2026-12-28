@@ -34,7 +34,8 @@ class _SlowGeneration extends BackgroundGeneration {
       MonthSchedule? existing,
       DateTime? frozenUntil,
       YearLedger? ledger,
-      int attempts = 600}) async {
+      int attempts = 600,
+      void Function(int done, int total)? onProgress}) async {
     for (final w in waits) {
       await Future<void>.delayed(w);
     }

@@ -21,26 +21,30 @@ class BackgroundGeneration {
       MonthSchedule? existing,
       DateTime? frozenUntil,
       YearLedger? ledger,
-      int attempts = 600}) async {
+      int attempts = 600,
+      void Function(int done, int total)? onProgress}) async {
     _stopped = false;
     // One frame for the progress dialog to reach the screen before the engine
     // takes the thread.
     await Future<void>.delayed(const Duration(milliseconds: 16));
     if (_stopped) return null;
-    final schedule = RosterEngine(config,
+    // One attempt at a time, with the thread handed back between them. A whole
+    // month is built by each attempt, so stopping between attempts leaves no
+    // half month: the month is either returned whole or not at all.
+    return RosterEngine(config,
             seed: seed,
             attempts: attempts,
             previousMonth: previousMonth,
             existing: existing,
             frozenUntil: frozenUntil,
             ledger: ledger)
-        .generate(year, month);
-    if (_stopped) return null;
-    return schedule;
+        .generateChunked(year, month,
+            onProgress: onProgress, cancelled: () => _stopped);
   }
 
-  /// Stops the work. On the web the engine cannot be interrupted mid-run, so
-  /// this marks the result unwanted: nothing is saved when it returns.
+  /// Stops the work. The engine leaves at the next attempt boundary - a safe
+  /// point, since an attempt builds a whole month from the same inputs - and
+  /// nothing is saved when it does.
   void stop() {
     _stopped = true;
   }

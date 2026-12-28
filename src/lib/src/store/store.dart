@@ -2106,9 +2106,24 @@ class AppStore extends ChangeNotifier implements RosterStore {
     return asked;
   }
 
-  Future<MonthGeneration> generateMonth({int? year, int? month}) async {
+  /// Set when the head pressed Stop on a build, so the screen can say it was
+  /// stopped rather than that it took too long.
+  bool generationStopped = false;
+
+  /// Stops the build on screen. The engine leaves at its next attempt
+  /// boundary, and a month is only ever written whole, so nothing is saved.
+  void stopGeneration() {
+    generationStopped = true;
+    generation.stop();
+  }
+
+  Future<MonthGeneration> generateMonth(
+      {int? year,
+      int? month,
+      void Function(int done, int total)? onProgress}) async {
     final blocked = generationBlockerKey(year: year, month: month);
     if (blocked != null) return MonthGeneration(blockedKey: blocked);
+    generationStopped = false;
     final active = activeDepartment!;
     final now = DateTime.now();
     final y = year ?? now.year;
@@ -2188,14 +2203,20 @@ class AppStore extends ChangeNotifier implements RosterStore {
         seed: y * 100 + m,
         previousMonth: previous,
         existing: standing,
+        onProgress: onProgress,
       );
       if (schedule == null) {
-        return const MonthGeneration(errorKey: 'generateTooLong');
+        return MonthGeneration(
+            errorKey: generationStopped ? 'generateCancelled' : 'generateTooLong');
       }
       setPreview(schedule);
       await saveMonth(department.id, schedule);
       return MonthGeneration(schedule: schedule);
     } on Object catch (error) {
+      // A stop kills the isolate, which is not a failure to report as one.
+      if (generationStopped) {
+        return const MonthGeneration(errorKey: 'generateCancelled');
+      }
       return MonthGeneration(errorKey: 'generateFailed', detail: '$error');
     }
   }
