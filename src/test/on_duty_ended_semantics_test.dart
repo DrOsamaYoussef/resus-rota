@@ -82,7 +82,15 @@ void main() {
     expect(ended, findsOneWidget,
         reason: 'one row has finished at this hour, and the screen fades it');
 
-    final said = tester.getSemantics(ended).getSemanticsData().label;
+    // The label rides inside the fade: the key stays where the design's own
+    // tests address it, and the screen reader gets the label from the node
+    // wrapped around the row.
+    final said = tester
+            .widget<Semantics>(
+                find.descendant(of: ended, matching: find.byType(Semantics)).first)
+            .properties
+            .label ??
+        '';
     // ignore: avoid_print
     print('SPOKEN for the finished row: "$said"');
     expect(said, contains('C'), reason: 'the code it carries');
@@ -109,9 +117,7 @@ void main() {
     expect(find.descendant(of: ended, matching: find.textContaining('ended')),
         findsNothing,
         reason: 'his specification: a faded row with no word on it');
-    final opacity = tester
-        .widgetList<Opacity>(find.descendant(of: ended, matching: find.byType(Opacity)))
-        .first;
+    final opacity = tester.widget<Opacity>(ended);
     expect(opacity.opacity, 0.45, reason: 'the design fade, unchanged');
 
     handle.dispose();

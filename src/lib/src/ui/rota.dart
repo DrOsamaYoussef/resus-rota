@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import '../model/model.dart';
+import '../store/store.dart';
 import '../theme/theme.dart';
 import 'coverage.dart';
 import 'month_table.dart';
+import 'slot_edit.dart';
 import 'widgets.dart';
 
 /// The five views Rota shows an approved month in, in the order the head set:
@@ -202,6 +204,19 @@ class _RotaTabState extends State<RotaTab> {
     );
   }
 
+  /// Rule 75, asked exactly as the Month tab asks it. Rota draws the approved
+  /// month only, so this hook is the approved case: the department's own account
+  /// edits, and a department no account owns stays editable with the notice the
+  /// month screen prints.
+  void Function(String doctorId, String key)? _editHook(BuildContext context) {
+    final config = widget.config;
+    final store = AppScope.of(context);
+    final month = store.monthFor(_schedule.year, _schedule.month) ?? _schedule;
+    if (config == null || !canEditMonth(store, month)) return null;
+    return (doctorId, key) => editCellOn(context,
+        schedule: month, config: config, key: key, doctorId: doctorId);
+  }
+
   Widget _body(BuildContext context) {
     switch (_view) {
       case RotaView.grid:
@@ -212,6 +227,10 @@ class _RotaTabState extends State<RotaTab> {
               schedule: _schedule,
               config: widget.config,
               dates: _monthDates,
+              // The Rota grid is the Month tab's own table, so a cell that holds
+              // a shift opens the same editor - and rule 75 is asked the same
+              // way, because Rota only ever shows an approved month.
+              onEditCell: _editHook(context),
             ),
             const SizedBox(height: 10),
             Padding(
@@ -240,6 +259,7 @@ class _RotaTabState extends State<RotaTab> {
               config: widget.config,
               dates: days,
               maxBodyHeight: 470,
+              onEditCell: _editHook(context),
             ),
             const SizedBox(height: 10),
             Padding(

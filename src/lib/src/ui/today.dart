@@ -446,12 +446,18 @@ class _OnDutyRows extends StatelessWidget {
 
     final rows = <Widget>[];
     var ruleDrawn = false;
-    // The row key is the post's place in the day as well as its code. A day can
+    // The row key is the post's code, as the design addresses it. A day can
     // carry two posts of the same code - rule 33's surplus is exactly that - and
     // a key of the code alone made two identical keys, which throws in the
-    // Column before anything is drawn.
-    for (var postIndex = 0; postIndex < ordered.length; postIndex++) {
-      final slot = ordered[postIndex];
+    // Column before anything is drawn. The first of a code keeps the plain key
+    // and a repeat takes the ordinal, so nothing that looks a row up by its
+    // code is affected.
+    final seenCodes = <String, int>{};
+    for (final slot in ordered) {
+      final ordinal = seenCodes[slot.code] = (seenCodes[slot.code] ?? 0) + 1;
+      final rowKey = ValueKey(ordinal == 1
+          ? 'on-duty-row-${slot.code}'
+          : 'on-duty-row-${slot.code}-$ordinal');
       final shift = config?.shiftByCode(slot.code);
       final start = shift?.startMin ?? 0;
       final end = shift?.endMin ?? 0;
@@ -474,7 +480,7 @@ class _OnDutyRows extends StatelessWidget {
       final onCall = _callHandler(config, slot.doctorId);
 
       rows.add(KeyedSubtree(
-        key: ValueKey('on-duty-row-$postIndex-${slot.code}'),
+        key: rowKey,
         child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: current
@@ -726,13 +732,16 @@ class _ShiftRow extends StatelessWidget {
       if (window != null && window!.isNotEmpty) window!,
       if (doctor != null && doctor!.isNotEmpty) doctor!,
     ].join(' ');
-    return Semantics(
+    // The fade keeps the key the design's tests address it by; the label rides
+    // inside it, so the row announces itself to a screen reader and looks
+    // exactly as drawn.
+    return Opacity(
       key: const Key('on-duty-ended'),
-      container: true,
-      excludeSemantics: true,
-      label: '$said, ${l.t('ended')}',
-      child: Opacity(
-        opacity: dimmed,
+      opacity: dimmed,
+      child: Semantics(
+        container: true,
+        excludeSemantics: true,
+        label: '$said, ${l.t('ended')}',
         child: row,
       ),
     );

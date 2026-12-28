@@ -51,14 +51,42 @@ Future<void> editSlotOn(
   if (!context.mounted) return;
   // The sheet closed itself when it handed the edit back. Popping here as well
   // took the screen down with it, so this is the whole of that defect.
+  //
+  // A refusal is not a saved edit. Measured on the build of 27 December at
+  // 13:25: saving a cell in an approved month answered "Saved. Approval will
+  // record this: that month is approved and locked" and nothing had been saved -
+  // the refusal was dressed as a save because both came back as one string.
+  final refused = breaches.any((b) => b.rule <= 0);
   final said = breaches.isEmpty
       ? l.t('saved')
-      : '${l.t('editSavedRecorded')}'
-          '${breaches.map((b) => formatBreach(l, b)).join(' · ')}';
+      : refused
+          ? breaches.map((b) => b.detail).join(' · ')
+          : '${l.t('editSavedRecorded')}'
+              '${breaches.map((b) => formatBreach(l, b)).join(' · ')}';
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
     content: Text(said),
     backgroundColor: breaches.isEmpty ? null : paletteOf(context).warning,
   ));
+}
+
+/// A tap on a cell that holds a shift, from any screen that draws the table.
+///
+/// The grid knows the doctor and the day; the store edits a slot by its place in
+/// that day, so the two are joined here rather than in each screen that draws a
+/// table. The Month tab and the Rota tab both call this, so the two cannot
+/// disagree about what a tap does.
+Future<void> editCellOn(
+  BuildContext context, {
+  required MonthSchedule schedule,
+  required DepartmentConfig config,
+  required String key,
+  required String doctorId,
+}) async {
+  final slots = schedule.days[key] ?? const <Slot>[];
+  final index = slots.indexWhere((slot) => slot.doctorId == doctorId);
+  if (index < 0) return;
+  await editSlotOn(context,
+      schedule: schedule, config: config, date: parseDateKey(key), index: index);
 }
 
 /// One rule the tap stepped over, written the way the department reads it: its
