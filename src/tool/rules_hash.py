@@ -5,7 +5,7 @@
     tools workspace put --path /tmp/rules_live.json
     python3 tool/rules_hash.py /tmp/rules_live.json
 
-Method (document version 1.6): for each rule in number order its heading and
+Method (document version 1.23): for each rule in number order its heading and
 then its paragraphs; then the engine and verification section, every line in
 order including its title; then the settings table row by row, one line each
 with the cells joined by a single space. Every line whitespace-collapsed, joined
@@ -22,8 +22,8 @@ import sys
 import time
 
 STALE_MINUTES = 15
-EXPECTED_VERSION = '1.6'
-EXPECTED_HASH = 'ed6ba8c9b72b492bd4da14a4a558f32d44d95563988ffc0137d554d403e4f123'
+EXPECTED_VERSION = '1.23'
+EXPECTED_HASH = 'e8e0a7c80289ab46ab065dc6dd0e8e92ea88266bc5d822db6713db2467bb440c'
 
 
 def collapse(t):
@@ -81,7 +81,7 @@ def main():
             current = None
             continue
         m = re.match(r'^(\d{1,2})\.\s+(.+)$', line)
-        if m and 1 <= int(m.group(1)) <= 65 and not line.startswith('|'):
+        if m and 1 <= int(m.group(1)) <= 76 and not line.startswith('|'):
             n = int(m.group(1))
             rules.setdefault(n, [line, []])
             rules[n][0] = line

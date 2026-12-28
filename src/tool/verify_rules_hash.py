@@ -34,7 +34,7 @@ def rules_hash(path: str) -> tuple[str, int]:
             current = None
             continue
         m = heading.match(line)
-        if m and 1 <= int(m.group(1)) <= 71 and not line.startswith("|"):
+        if m and 1 <= int(m.group(1)) <= 76 and not line.startswith("|"):
             number = int(m.group(1))
             rules.setdefault(number, [line, []])
             rules[number][0] = line
