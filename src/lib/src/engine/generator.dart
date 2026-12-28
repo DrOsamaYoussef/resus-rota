@@ -2817,6 +2817,34 @@ class _Attempt {
       return true;
     }
 
+    /// Two doctors on the same day exchange codes. Each keeps one shift and
+    /// the day keeps both posts, so no total and no number moves; only which
+    /// code a doctor holds changes. The counters move the way [applyExchange]
+    /// moves them, because a code can be a night and the other may not be.
+    bool applySwapOnOneDay(
+        String day, String high, String low, String code, String other) {
+      final slotX = _slotFor(day, code, high);
+      final slotY = _slotFor(day, other, low);
+      if (slotX == null || slotY == null) return false;
+      final date = dateByKey[day];
+      final highDoctor = config.doctorById(high);
+      final lowDoctor = config.doctorById(low);
+      if (date == null || highDoctor == null || lowDoctor == null) return false;
+      if (!_mayTake(lowDoctor, date, code)) return false;
+      if (!_mayTake(highDoctor, date, other)) return false;
+      slotX.doctorId = null;
+      worked[day]!.remove(high);
+      need[high] = (need[high] ?? 0) + 1;
+      _uncountPlacement(day, high, code);
+      slotY.doctorId = null;
+      worked[day]!.remove(low);
+      need[low] = (need[low] ?? 0) + 1;
+      _uncountPlacement(day, low, other);
+      _assign(day, low, slotX);
+      _assign(day, high, slotY);
+      return true;
+    }
+
     /// The number the rule is judged on is the worst of the five codes, so the
     /// objective is read over the codes only. Night and rest stay in the map as
     /// ceilings - an exchange may not leave them worse than the month arrived
@@ -2915,8 +2943,19 @@ class _Attempt {
                 if (other == null || other == code) continue;
                 final slotY = _slotFor(y, other, low);
                 if (slotY == null) continue;
-                if (worked[x]!.containsKey(low)) continue;
-                if (worked[y]!.containsKey(high)) continue;
+                // A same-day exchange: both doctors are already on this day
+                // and only swap codes. The two guards below are about a doctor
+                // being booked twice, which a same-day swap cannot cause, so
+                // they used to refuse the one move that fixes a code share
+                // without moving a single total. Measured on the twelve-doctor
+                // department: the A/B swap between the two doctors furthest
+                // apart had 1139 same-day candidates and every one of them died
+                // on `worked[x].containsKey(low)`, which is what left rule 36 at
+                // 1.08 against a window of 1.
+                if (x != y) {
+                  if (worked[x]!.containsKey(low)) continue;
+                  if (worked[y]!.containsKey(high)) continue;
+                }
                 final highDoctor = config.doctorById(high);
                 final lowDoctor = config.doctorById(low);
                 final dateX = dateByKey[x];
@@ -2925,6 +2964,15 @@ class _Attempt {
                 if (dateX == null || dateY == null) continue;
                 if (!_mayTake(lowDoctor, dateX, code)) continue;
                 if (!_mayTake(highDoctor, dateY, other)) continue;
+                // DIAGNOSTIC (not for commit): why is the same-day A/B swap
+                // between the two doctors furthest apart refused?
+                if (high == 'd11' && low == 'd1' && code == 'A') {
+                  // ignore: avoid_print
+                  print('WHY pair d11/d1 code A x=$x y=$y '
+                      'xHoldsLow=${worked[x]!.containsKey(low)} '
+                      'yHoldsHigh=${worked[y]!.containsKey(high)} '
+                      'sameDay=${x == y}');
+                }
                 final trial = <String, Map<String, int>>{
                   for (final id in ids) id: {...before[id]!},
                 };
@@ -3301,10 +3349,12 @@ class _Attempt {
         }
         continue;
       }
-      if (!applyExchange(
-          bestX!, bestY!, bestHigh!, bestLow!, bestCode, bestOther)) {
-        return;
-      }
+      final swapped = bestX == bestY
+          ? applySwapOnOneDay(
+              bestX!, bestHigh!, bestLow!, bestCode, bestOther)
+          : applyExchange(
+              bestX!, bestY!, bestHigh!, bestLow!, bestCode, bestOther);
+      if (!swapped) return;
     }
   }
 
