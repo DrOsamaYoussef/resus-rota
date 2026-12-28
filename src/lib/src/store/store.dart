@@ -2090,6 +2090,15 @@ class AppScope extends InheritedNotifier<AppStore> {
 
   static AppStore of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
+
+  /// The store when this build sits under one, and null when it does not.
+  ///
+  /// A screen that is only ever shown inside the app can call [of] and let a
+  /// missing scope throw. A widget that a test - or any bare harness - can
+  /// mount on its own must not: it asks this, and draws without the door
+  /// rather than crashing the whole build.
+  static AppStore? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier;
 }
 
 /// What a build produced: the month, or the reason there is none.

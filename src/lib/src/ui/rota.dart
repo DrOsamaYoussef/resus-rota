@@ -210,7 +210,11 @@ class _RotaTabState extends State<RotaTab> {
   /// month screen prints.
   void Function(String doctorId, String key)? _editHook(BuildContext context) {
     final config = widget.config;
-    final store = AppScope.of(context);
+    final store = AppScope.maybeOf(context);
+    // No store above this build means no department account to ask rule 75
+    // of, so the grid draws read-only. The month screen is always inside the
+    // app; this widget is the one a harness can mount bare.
+    if (store == null) return null;
     final month = store.monthFor(_schedule.year, _schedule.month) ?? _schedule;
     if (config == null || !canEditMonth(store, month)) return null;
     return (doctorId, key) => editCellOn(context,
