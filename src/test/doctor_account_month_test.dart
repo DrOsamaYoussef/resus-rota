@@ -60,7 +60,12 @@ Future<AppStore> _store({DepartmentConfig? department, bool withMonth = true}) a
   final store = AppStore();
   await store.load();
   await store.saveDepartment(department ?? _department());
-  if (withMonth) await store.saveMonth('dept-ed', _month());
+  if (withMonth) {
+    // Approved the way the app approves: saveMonth normalises a month to
+    // 'saved', and only approveMonth makes it the month a doctor may read.
+    await store.saveMonth('dept-ed', _month());
+    await store.approveMonth('dept-ed', _month(), overrideReason: 'test fixture');
+  }
   return store;
 }
 

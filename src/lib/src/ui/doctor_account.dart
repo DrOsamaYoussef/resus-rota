@@ -44,6 +44,7 @@ class DoctorAccountGate extends StatefulWidget {
 class _DoctorAccountGateState extends State<DoctorAccountGate> {
   bool _loading = true;
   DoctorMonth? _month;
+  bool _pending = false;
   String? _refusal;
 
   @override
@@ -78,9 +79,14 @@ class _DoctorAccountGateState extends State<DoctorAccountGate> {
       return;
     }
     final month = await widget.lookup.forAccount(identity);
+    // A draft is not a roster: when nothing is approved, the screen says so
+    // instead of drawing the month nobody signed off.
+    final pending =
+        month == null ? await widget.lookup.pendingFor(identity) : false;
     if (!mounted) return;
     setState(() {
       _month = month;
+      _pending = pending;
       _loading = false;
     });
   }
@@ -103,10 +109,11 @@ class _DoctorAccountGateState extends State<DoctorAccountGate> {
     }
     final month = _month;
     if (month == null) {
-      // Two different nothings, said differently: an account with no row is a
-      // head who has not linked him yet, and a row with no month is a
-      // department that has not built one. One sentence for both would send
-      // him to the wrong person.
+      // Three different nothings, said differently: an account with no row is a
+      // head who has not linked him yet; a row with no month is a department
+      // that has not built one; a built month nobody approved is a draft, and
+      // saying "not built" or drawing it as a roster would both be wrong. One
+      // sentence for all three would send him to the wrong person.
       final identity = widget.sessions.identity;
       final linked = identity == null
           ? false
@@ -117,7 +124,11 @@ class _DoctorAccountGateState extends State<DoctorAccountGate> {
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
-              linked ? l.t('doctorNoMonth') : l.t('doctorNoRow'),
+              _pending
+                  ? l.t('doctorMonthNotApproved')
+                  : linked
+                      ? l.t('doctorNoMonth')
+                      : l.t('doctorNoRow'),
               textAlign: TextAlign.center,
             ),
           ),

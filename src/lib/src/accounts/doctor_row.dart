@@ -71,22 +71,57 @@ class DoctorMonthLookup {
   final RosterStore store;
   const DoctorMonthLookup(this.store);
 
+  /// The month this account may read: the newest one the department has
+  /// **approved**.
+  ///
+  /// It is deliberately not the newest month there is. A month the head has not
+  /// signed off is a draft: a doctor who opens it plans leave, swaps and travel
+  /// against a grid that can still change, and nothing on the screen would have
+  /// told him. A draft month is not shown as a roster at all; [pendingFor]
+  /// reports that it exists, and the screen says it is not approved yet.
   Future<DoctorMonth?> forAccount(AccountIdentity identity) async {
-    final department =
-        departmentForAccount(store.departments, identity);
+    final found = _find(identity);
+    if (found == null) return null;
+    final approved = found.months
+        .where((m) => m.state == MonthState.approved)
+        .toList();
+    if (approved.isEmpty) return null;
+    approved.sort(_newestFirst);
+    return DoctorMonth(
+        config: found.department,
+        schedule: approved.first,
+        doctorId: found.doctor.id);
+  }
+
+  /// True when the account has a row, the department has months, and none of
+  /// them is approved - the one case the screen words as "not approved yet".
+  Future<bool> pendingFor(AccountIdentity identity) async {
+    final found = _find(identity);
+    if (found == null || found.months.isEmpty) return false;
+    return !found.months.any((m) => m.state == MonthState.approved);
+  }
+
+  _DoctorLookup? _find(AccountIdentity identity) {
+    final department = departmentForAccount(store.departments, identity);
     if (department == null) return null;
     final doctor = rowForAccount(department, identity);
     if (doctor == null) return null;
     final months = store.monthsFor(department.id);
     if (months.isEmpty) return null;
-    // Newest first: a doctor opening his account is looking at the month the
-    // department is working on, not at last March.
-    months.sort((a, b) => b.year != a.year
-        ? b.year.compareTo(a.year)
-        : b.month.compareTo(a.month));
-    return DoctorMonth(
-        config: department, schedule: months.first, doctorId: doctor.id);
+    return _DoctorLookup(department, doctor, months);
   }
 }
 
 String _normalise(String value) => value.trim().toLowerCase();
+
+class _DoctorLookup {
+  final DepartmentConfig department;
+  final Doctor doctor;
+  final List<MonthSchedule> months;
+  const _DoctorLookup(this.department, this.doctor, this.months);
+}
+
+/// Newest first: a doctor opening his account is looking at the month the
+/// department is working on, not at last March.
+int _newestFirst(MonthSchedule a, MonthSchedule b) =>
+    b.year != a.year ? b.year.compareTo(a.year) : b.month.compareTo(a.month);
