@@ -906,9 +906,18 @@ class DepartmentConfig {
   /// the weekday's default otherwise. Every caller that holds a date uses this.
   List<String> postsFor(DateTime day) {
     final own = dayCover[dateKey(day)];
-    if (own != null) return own;
-    return weekdayCover(day.weekday);
+    return _definedPosts(own ?? weekdayCover(day.weekday));
   }
+
+  /// The posts of a cover list, minus any code the department no longer
+  /// defines. A code deleted from the shift list used to leave its posts in the
+  /// cover: the month then carried posts nobody could be given a time for, the
+  /// requirement counted them, and the solver answered `KeyError` for a code it
+  /// had never been sent. The department's cover is the cover of the codes it
+  /// defines - an orphan entry is ignored here, and the wizard strips it on
+  /// delete so it is not kept in the settings either.
+  List<String> _definedPosts(List<String> codes) =>
+      [for (final c in codes) if (shiftByCode(c) != null) c];
 
   /// True when this date carries cover of its own (rule 21).
   bool hasDayCover(DateTime day) => dayCover.containsKey(dateKey(day));

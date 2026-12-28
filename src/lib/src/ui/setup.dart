@@ -303,10 +303,28 @@ class _ShiftsTab extends StatelessWidget {
                         final sure =
                             await _confirmDeleteShift(context, shift);
                         if (sure != true) return;
+                        // The code's posts leave the cover in the same write:
+                        // a shift removed from the list but left in the cover
+                        // is a post with no time, counted in the requirement
+                        // and impossible to fill.
                         onChanged(config.copyWith(
                           shiftCodes: config.shiftCodes
                               .where((s) => s.code != shift.code)
                               .toList(),
+                          coverage: {
+                            for (final entry in config.coverage.entries)
+                              entry.key: [
+                                for (final c in entry.value)
+                                  if (c != shift.code) c
+                              ],
+                          },
+                          dayCover: {
+                            for (final entry in config.dayCover.entries)
+                              entry.key: [
+                                for (final c in entry.value)
+                                  if (c != shift.code) c
+                              ],
+                          },
                         ));
                       },
                     ),
