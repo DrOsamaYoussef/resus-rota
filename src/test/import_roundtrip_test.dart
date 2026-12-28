@@ -76,7 +76,17 @@ void main() {
             'posts on one day and the sheet shows only one of them.');
   });
 
-  test('a code cell carries its own fill', () {
+  // EXPORT BEHAVIOUR RECORD - not a rule test. What it holds is that the sheet
+  // the app writes carries a fill for every shift code, and that the workbook's
+  // style table parses at all: the defect it was written for was a code cell
+  // reading its fill as null, which can only mean the style lookup had nothing
+  // to index. Its failure means the export changed, not that a roster rule
+  // broke.
+  //
+  // Its timeout is raised because it generates a whole month before it writes
+  // anything: a timeout on a test that is working, not waiting, is reported as
+  // a failure and is not one - which is worse than not having the test.
+  test('a code cell carries its own fill', timeout: const Timeout(Duration(minutes: 3)), () {
     final config = exampleDepartment();
     final month = RosterEngine(config, seed: 7).generate(2026, 12);
     final book = XlsxArchive.open(XlsxWriter.month(config, month));

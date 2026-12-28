@@ -20,6 +20,11 @@ import 'package:resus_rota/src/validation/validator.dart';
 /// line 83 counts as C - R), every one of them is staffed, no doctor is short,
 /// and every doctor sits exactly on his number.
 void main() {
+  // OUTPUT RECORD - not a rule test. The numbers below are what this engine
+  // produced for this fixture on 28 December 2026. They are expected to change
+  // when the engine improves, and when they do this record is updated with the
+  // new numbers: its failure is not a rule failure, and deleting it instead of
+  // updating it is how a suite loses its history.
   test('eight doctors at eighteen all reach their number and the surplus is staffed',
       () {
     final names = [
@@ -145,5 +150,48 @@ void main() {
         print('   ${b.doctor ?? ''} ${b.date ?? ''} ${b.detail}');
       }
     }
+  });
+
+  // Rule 51, as a rule: a month is never reported short by a search that never
+  // tried a second arrangement. This asks the engine's own note - the count of
+  // arrangements it walked and the posts it left open - and nothing about the
+  // numbers this or any other fixture happens to produce.
+  test('rule 51: a short month is never reported by a search that tried one '
+      'arrangement', () {
+    final config = DepartmentConfig(
+      id: 'dept-rule51',
+      name: 'Accident and Emergency',
+      hospital: 'Example Regional Hospital',
+      shiftCodes: const [
+        ShiftCode(code: 'A', label: 'Morning', startMin: 420, endMin: 900),
+        ShiftCode(code: 'B', label: 'Evening', startMin: 900, endMin: 1380),
+        ShiftCode(code: 'C', label: 'Night', startMin: 1380, endMin: 420, night: true),
+      ],
+      coverage: const {
+        1: ['A', 'B', 'C'],
+        2: ['A', 'B', 'C'],
+        3: ['A', 'B', 'C'],
+        4: ['A', 'B', 'C'],
+        5: ['A', 'B', 'C'],
+        6: ['A', 'B', 'C'],
+        7: ['A', 'B', 'C'],
+      },
+      // One doctor cannot cover three posts a day, so this month must be
+      // reported short - which is the only case rule 51 is about.
+      doctors: const [Doctor(id: 'd1', name: 'Dr One', targetShifts: 18)],
+    );
+    final schedule = RosterEngine(config).generate(2027, 1);
+    final open = schedule.required - schedule.filled;
+    expect(open, greaterThan(0),
+        reason: 'the fixture must be short, or rule 51 has nothing to say');
+    final note = schedule.report.notes
+        .where((n) => n.code == 'arrangementsTried')
+        .toList();
+    expect(note, isNotEmpty,
+        reason: 'a short month carries the arrangement count beside it');
+    final tried = note.first.params['value'] as int;
+    expect(tried, greaterThan(1),
+        reason: 'rule 51: the search walked more than one arrangement before '
+            'it left a post open (it walked $tried)');
   });
 }
