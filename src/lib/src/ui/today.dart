@@ -446,7 +446,12 @@ class _OnDutyRows extends StatelessWidget {
 
     final rows = <Widget>[];
     var ruleDrawn = false;
-    for (final slot in ordered) {
+    // The row key is the post's place in the day as well as its code. A day can
+    // carry two posts of the same code - rule 33's surplus is exactly that - and
+    // a key of the code alone made two identical keys, which throws in the
+    // Column before anything is drawn.
+    for (var postIndex = 0; postIndex < ordered.length; postIndex++) {
+      final slot = ordered[postIndex];
       final shift = config?.shiftByCode(slot.code);
       final start = shift?.startMin ?? 0;
       final end = shift?.endMin ?? 0;
@@ -469,7 +474,7 @@ class _OnDutyRows extends StatelessWidget {
       final onCall = _callHandler(config, slot.doctorId);
 
       rows.add(KeyedSubtree(
-        key: ValueKey('on-duty-row-${slot.code}'),
+        key: ValueKey('on-duty-row-$postIndex-${slot.code}'),
         child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: current
@@ -712,10 +717,24 @@ class _ShiftRow extends StatelessWidget {
             child: Center(child: body),
           );
     if (!dim) return row;
-    return Opacity(
+    // His specification of 21 December: a finished row is faded, with no word
+    // and no note. A reader who cannot see the fade gets the state in words
+    // instead - the row announces itself as ended and the screen stays exactly
+    // as designed: same opacity, no chip frame, no note, no strikethrough.
+    final said = [
+      code,
+      if (window != null && window!.isNotEmpty) window!,
+      if (doctor != null && doctor!.isNotEmpty) doctor!,
+    ].join(' ');
+    return Semantics(
       key: const Key('on-duty-ended'),
-      opacity: dimmed,
-      child: row,
+      container: true,
+      excludeSemantics: true,
+      label: '$said, ${l.t('ended')}',
+      child: Opacity(
+        opacity: dimmed,
+        child: row,
+      ),
     );
   }
 }

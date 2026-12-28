@@ -9,7 +9,7 @@ import '../l10n/l10n.dart';
 import '../model/model.dart';
 import '../model/review.dart';
 import '../store/roster_store.dart';
-import 'week_grid.dart';
+import 'slot_edit.dart';
 import '../store/store.dart';
 import '../validation/validator.dart';
 import 'month_table.dart';
@@ -249,6 +249,28 @@ class _MonthPageState extends State<MonthPage> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // An approved month that no account owns is editable by whoever
+                // holds the app. The allowance is said out loud, not silent.
+                if (needsOwnerNotice(store, month))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 4, 0, 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline,
+                            size: 14, color: paletteOf(context).warning),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(l.t('editNoOwner'),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                      color: paletteOf(context).warning)),
+                        ),
+                      ],
+                    ),
+                  ),
                 MonthTable(
                   schedule: schedule,
                   config: config,
@@ -256,8 +278,12 @@ class _MonthPageState extends State<MonthPage> {
                   focusDay: widget.focusDay,
                   // The month is edited by hand from the grid itself: a tap on
                   // a cell that holds a shift opens the app's own editor.
-                  onEditCell: (doctorId, key) =>
-                      _editCell(context, schedule, config, key, doctorId),
+                  // Rule 75: on an approved month the department's own account
+                  // edits, and the grid asks the same question the list asks.
+                  onEditCell: config == null || !canEditMonth(store, month)
+                      ? null
+                      : (doctorId, key) =>
+                          _editCell(context, schedule, config, key, doctorId),
                   // A part-time contract is the days he works in this month,
                   // set here and pro-rated by the build.
                   onEditNumber: (doctorId) => _setMonthNumber(
@@ -449,11 +475,11 @@ class _MonthPageState extends State<MonthPage> {
             weekend: weekend,
             slots: slots,
             config: config,
-            // A draft month is edited by the hand and the check judges it
-            // (rule 57). An approved month is the primary account's alone, so
-            // the cell is not offered here at all rather than offered and
-            // refused after the tap (rule 75).
-            onTapSlot: config == null || month.state != MonthState.draft
+            // A month is edited by the hand and the check judges it (rule 57).
+            // On an approved month the department's own account alone edits
+            // (rule 75), and that is the grid's question too: the cell is not
+            // offered rather than offered and refused after the tap.
+            onTapSlot: config == null || !canEditMonth(store, month)
                 ? null
                 : (i) => editSlotOn(context,
                         schedule: month,

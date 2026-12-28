@@ -576,6 +576,11 @@ const Map<String, String> _en = {
   'todayDraftMonth': '{month} is a draft.',
   'todayNoPosts': 'No shift is set for today.',
   'editSavedRecorded': 'Saved. Approval will record this: ',
+  // The state of a shift that has finished, spoken and not printed: the
+  // approved design fades the row and writes no word on it.
+  'ended': 'ended',
+  'ruleWarning': 'rule {n} — {name}: {detail}',
+  'editNoOwner': 'This month is approved and no account owns the department, so anyone holding this app can edit it. Claim the department with an account to close that.',
   'draft': 'Draft',
   'savedDraft': 'Saved, still editable',
   'inReview': 'Sent to the doctors, waiting for their answers',
@@ -1455,6 +1460,9 @@ const Map<String, String> _ar = {
   'todayDraftMonth': '{month} مسودة.',
   'todayNoPosts': 'لا شيفتات لهذا اليوم.',
   'editSavedRecorded': 'تم الحفظ. سيُسجَّل هذا عند الاعتماد: ',
+  'ended': 'خلص',
+  'ruleWarning': 'قاعدة {n} — {name}: {detail}',
+  'editNoOwner': 'الشهر ده معتمد ومفيش حساب بيملك القسم، فأي حد ماسك التطبيق يقدر يعدّله. اربط القسم بحساب عشان الباب ده يتقفل.',
   'draft': 'مسودة',
   'savedDraft': 'محفوظ وقابل للتعديل',
   'inReview': 'اتبعت للدكاترة، ومستني ردودهم',

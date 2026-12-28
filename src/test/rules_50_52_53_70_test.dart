@@ -94,6 +94,12 @@ SheetGrid _foreignSheet() {
   return SheetGrid.fromCells(cells);
 }
 
+/// The breaches as the one line the sheet shows, so a test can assert on the
+/// sentence without caring how many rules the tap stepped over.
+String? breachesText(List<SlotEditBreach> breaches) => breaches.isEmpty
+    ? null
+    : breaches.map((b) => 'rule ${b.rule}: ${b.detail}').join('; ');
+
 void main() {
   test('rule 50 - the approved month exports to a workbook named for it', () {
     // The change that makes this fail: a workbook whose sheet is not named for
@@ -160,13 +166,13 @@ void main() {
     await store.saveMonth(config.id, read.toSchedule());
     final imported = store.monthForDepartment(config.id, 2027, 1)!;
     final date = imported.orderedDates.first;
-    final line = await store.editSlot(
+    final line = breachesText(await store.editSlot(
       schedule: imported,
       date: date,
       slotIndex: 0,
       newDoctorId: 'doc-b',
       by: 'Dr Head',
-    );
+    ));
     expect(store.monthForDepartment(config.id, 2027, 1)!.audit, hasLength(1),
         reason: 'the imported month is edited like any other: $line');
     expect(store.monthForDepartment(config.id, 2027, 2)!.audit, isEmpty,

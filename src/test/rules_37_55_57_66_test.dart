@@ -100,6 +100,12 @@ MonthSchedule _month(DepartmentConfig config, int year, int month) {
   );
 }
 
+/// The breaches as the one line the sheet shows, so a test can assert on the
+/// sentence without caring how many rules the tap stepped over.
+String? breachesText(List<SlotEditBreach> breaches) => breaches.isEmpty
+    ? null
+    : breaches.map((b) => 'rule ${b.rule}: ${b.detail}').join('; ');
+
 void main() {
   test('rule 37 - the block ceilings are reported, not enforced', () {
     // A month that cannot sit under any of the four: every day carries a post,
@@ -279,13 +285,13 @@ void main() {
     final date = dateKey(DateTime(2026, 11, 10));
 
     // The doctor already holds slot 0 (A) on that day; slot 1 is B*.
-    final line = await store.editSlot(
+    final line = breachesText(await store.editSlot(
       schedule: saved,
       date: date,
       slotIndex: 1,
       newDoctorId: 'doc-a',
       by: 'Dr Head',
-    );
+    ));
     expect(line, isNotNull, reason: 'the check decides, and says so');
     expect(line, contains('rule'),
         reason: 'the line names the rule the tap stepped over: $line');
@@ -298,13 +304,13 @@ void main() {
     expect(after.audit.single.breach, isNotNull);
 
     // A day that has been worked: the edit is kept and rule 27 is named.
-    final past = await store.editSlot(
+    final past = breachesText(await store.editSlot(
       schedule: after,
       date: dateKey(DateTime(2026, 11, 1)),
       slotIndex: 0,
       newDoctorId: 'doc-a',
       by: 'Dr Head',
-    );
+    ));
     expect(past, contains('rule 27'),
         reason: 'a worked day is named, and the edit is not refused');
     expect(store.monthForDepartment('dept-ed', 2026, 11)!.days[
@@ -312,15 +318,15 @@ void main() {
         'doc-a');
   });
 
-  test('rule 75 - an approved month is locked to a direct change', () async {
-    // Rule 13 says approval locks the month, and rule 75 narrows the exception
-    // to the department's primary account. This build carries no account
-    // identity, so the lock is the whole of it: the hand refuses an approved
-    // month exactly as the repair path does, instead of editing it and leaving
-    // it approved.
+  test('rule 75 - an approved month is edited by the department account', () async {
+    // His decision of 28 December 2026: the rule is about WHO edits, not
+    // whether an approved month may be edited at all. This build before that
+    // refused every hand edit on an approved month because it had no identity
+    // to ask; the identity exists now, so the question is asked.
     //
-    // The change that makes this fail: letting the edit through on an approved
-    // month, which is what the hand did before this rule.
+    // A department no account owns is the local case the app ships with: the
+    // edit goes through and the month screen says the allowance out loud. An
+    // owned department refuses a hand that is not the owner.
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final store = AppStore();
     final config = _department();
@@ -329,34 +335,48 @@ void main() {
     await store.saveMonth('dept-ed', draft);
     final saved = store.monthForDepartment('dept-ed', 2026, 11)!;
     final date = dateKey(DateTime(2026, 11, 10));
-
     final approved = saved.copyWith(
         state: MonthState.approved,
         approvedBy: 'Dr Head',
         approvedAt: '2026-12-26T18:00:00+03:00');
-    final refused = await store.editSlot(
+
+    // No account owns this department: the hand edits, and the month stays
+    // approved rather than sliding back to draft.
+    final unclaimed = breachesText(await store.editSlot(
       schedule: approved,
       date: date,
       slotIndex: 1,
       newDoctorId: 'doc-a',
       by: 'Dr Head',
-    );
-    expect(refused, 'that month is approved and locked');
-    final after = store.monthForDepartment('dept-ed', 2026, 11)!;
-    expect(after.audit, isEmpty, reason: 'a refused change leaves no record');
-    expect(after.days[date]![1].doctorId, 'doc-b',
-        reason: 'the cell is exactly as the approval left it');
+    ));
+    expect(store.monthForDepartment('dept-ed', 2026, 11)!.days[date]![1]
+        .doctorId, 'doc-a',
+        reason: 'an unclaimed department stays editable: $unclaimed');
+    expect(store.monthForDepartment('dept-ed', 2026, 11)!.state,
+        MonthState.approved,
+        reason: 'the edit does not un-approve a month the department signed');
 
-    // The same tap on the draft goes through, and the check still speaks.
-    final taken = await store.editSlot(
-      schedule: saved,
+    // The same department once an account owns it: a hand that is not that
+    // account is refused, and a refused change leaves no record.
+    final owned = config.copyWith(owner: 'account-owner');
+    await store.saveDepartment(owned);
+    final before = store.monthForDepartment('dept-ed', 2026, 11)!.audit.length;
+    final refused = await store.editSlot(
+      schedule: store.monthForDepartment('dept-ed', 2026, 11)!,
       date: date,
       slotIndex: 1,
-      newDoctorId: 'doc-a',
+      newDoctorId: 'doc-b',
       by: 'Dr Head',
     );
-    expect(taken, isNotNull);
-    expect(store.monthForDepartment('dept-ed', 2026, 11)!.audit, hasLength(1));
+    expect(refused, isNotEmpty);
+    expect(refused.first.rule, 0,
+        reason: 'a refusal is not a rule: rule zero is never in the book');
+    expect(refused.first.detail, contains('department account'));
+    expect(store.monthForDepartment('dept-ed', 2026, 11)!.audit.length, before,
+        reason: 'a refused change leaves no record');
+    expect(store.monthForDepartment('dept-ed', 2026, 11)!.days[date]![1]
+        .doctorId, 'doc-a',
+        reason: 'the cell is exactly as the last accepted edit left it');
   });
 
   test('rule 66 - department settings versions', () async {

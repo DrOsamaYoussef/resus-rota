@@ -81,6 +81,7 @@ test/new_code_starts_distributable_test.dart
 test/night_definition_test.dart
 test/night_window_gate_test.dart
 test/night_window_setting_test.dart
+test/on_duty_ended_semantics_test.dart
 test/on_duty_never_blank_test.dart
 test/on_duty_opens_the_day_test.dart
 test/package1_month_terms_test.dart
@@ -114,6 +115,7 @@ test/rule44_measured_test.dart
 test/rule67_68_absence_test.dart
 test/rule67_surplus_overtime_test.dart
 test/rule73_two_buttons_test.dart
+test/rule75_edit_identity_test.dart
 test/rule_23_doctors_and_their_numbers_test.dart
 test/rule_24_doctor_record_test.dart
 test/rule_30_capacity_test.dart
@@ -126,6 +128,7 @@ test/rule_63_sheet_suggests_test.dart
 test/rule_73_leave_flow_test.dart
 test/rule_73_leave_request_test.dart
 test/rule_titles_test.dart
+test/rule_warning_names_test.dart
 test/rules_10_boundary_is_not_a_rule_test.dart
 test/rules_12_fairness_first_test.dart
 test/rules_14_54_test.dart

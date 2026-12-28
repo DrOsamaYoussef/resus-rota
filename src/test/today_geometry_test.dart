@@ -126,13 +126,34 @@ void main() {
     if (names.evaluate().isNotEmpty) {
       print(sz('NAME line', tester.getSize(names.first)));
     }
+    // A day can carry two posts of the same code: the night that began
+    // yesterday runs into this morning and tonight's night is the same code.
+    // So a row is named by its place in the card, not by its code alone, and the
+    // count is printed - a second copy shows up in the output instead of being
+    // swallowed by a finder that takes the first match.
     for (final code in ['A', 'B', 'C']) {
       final row = find.byKey(ValueKey('shift-row-$code'));
-      if (row.evaluate().isNotEmpty) print(sz('ROW $code', tester.getSize(row)));
+      final found = row.evaluate().length;
+      if (found > 0) {
+        print('ROW $code x$found');
+        print(sz('ROW $code', tester.getSize(row.first)));
+      }
     }
     final cardTop = tester.getTopLeft(onDuty).dy;
     final cardBottom = tester.getBottomLeft(onDuty).dy;
-    final rowATop = tester.getTopLeft(find.byKey(const ValueKey('shift-row-A'))).dy;
+    // The first row the card draws, not "any A": a day can carry two posts of
+    // one code - the night that began yesterday runs into this morning and
+    // tonight's night is the same code - so a finder for A alone matches two,
+    // and the header is the gap above whatever the card drew first. The count
+    // is printed before it is measured, so a second row shows up in the output.
+    final firstDrawn = find
+        .byWidgetPredicate((w) =>
+            w.key is ValueKey &&
+            '${(w.key as ValueKey).value}'.startsWith('shift-row-'))
+        .evaluate()
+        .toList();
+    print('ROWS drawn before the header measure: ${firstDrawn.length}');
+    final rowATop = tester.getTopLeft(find.byWidget(firstDrawn.first.widget)).dy;
     print('MEASURED HEADER: ${(rowATop - cardTop).toStringAsFixed(1)} CSS  (card top ${cardTop.toStringAsFixed(1)} -> row A top ${rowATop.toStringAsFixed(1)})');
     final leaveText = find.textContaining('On leave today');
     if (leaveText.evaluate().isNotEmpty) {
@@ -144,15 +165,26 @@ void main() {
     print('MEASURED CARD: ${(cardBottom - cardTop).toStringAsFixed(1)} CSS  (${cardTop.toStringAsFixed(1)} -> ${cardBottom.toStringAsFixed(1)})');
     final nextRow = find.byKey(const Key('on-duty-next'));
     if (nextRow.evaluate().isNotEmpty) print(sz('ROW next (B)', tester.getSize(nextRow)));
-    // gaps: the top of each row minus the bottom of the one above it
+    // Gaps: the top of each row minus the bottom of the one above it. Measured
+    // over every row the card draws, in the order it draws them, because two
+    // posts can carry one code - and the gap between two rows is what the design
+    // is about, not the gap between two codes.
+    final drawnRows = find
+        .byWidgetPredicate((w) =>
+            w.key is ValueKey &&
+            '${(w.key as ValueKey).value}'.startsWith('shift-row-'))
+        .evaluate()
+        .toList();
+    print('ROWS drawn: ${drawnRows.length}');
     double? prevBottom;
-    for (final code in ['A', 'B', 'C']) {
-      final row = find.byKey(ValueKey('shift-row-$code'));
-      if (row.evaluate().isEmpty) continue;
-      final top = tester.getTopLeft(row).dy;
-      final bottom = tester.getBottomLeft(row).dy;
+    for (final element in drawnRows) {
+      final name = '${(element.widget.key as ValueKey).value}';
+      final one = find.byWidget(element.widget);
+      final top = tester.getTopLeft(one).dy;
+      final bottom = tester.getBottomLeft(one).dy;
       if (prevBottom != null) {
-        print('GAP ${code}: ${(top - prevBottom).toStringAsFixed(1)} CSS');
+        print('GAP after ${name.replaceFirst('shift-row-', '')}: '
+            '${(top - prevBottom).toStringAsFixed(1)} CSS');
       }
       prevBottom = bottom;
     }

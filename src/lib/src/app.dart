@@ -41,8 +41,12 @@ class ResusRotaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: store,
+      animation:
+          sessions == null ? store : Listenable.merge([store, sessions!]),
       builder: (context, _) {
+        // Rule 75 reads who is signed in. The session store drives the rebuild,
+        // so this is a copy for the store to answer with, not a second state.
+        store.adoptIdentity(sessions?.identity);
         final palette = paletteById(store.themeId);
         return AppScope(
           store: store,

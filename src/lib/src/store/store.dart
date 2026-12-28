@@ -13,6 +13,8 @@ import '../engine/generator.dart';
 import '../engine/ledger.dart';
 import '../model/leave_flow.dart';
 import '../model/model.dart';
+import '../model/month_edit.dart';
+import '../accounts/auth_api.dart';
 import '../model/review.dart';
 import '../validation/validator.dart';
 import 'roster_store.dart';
@@ -1646,7 +1648,17 @@ class AppStore extends ChangeNotifier implements RosterStore {
   /// Rule 57: a cell is changed by hand and the check decides. The change is
   /// applied, the hard rules are re-run, and the attempt is logged either way.
   /// An approved month is locked: it has to go back to draft first (rule 13).
-  Future<String?> editSlot({
+  /// Who is using the app when an account signed in. Null is the local case the
+  /// app ships with: no account, no session, and the department unclaimed.
+  AccountIdentity? _identity;
+  AccountIdentity? get identity => _identity;
+
+  /// Kept without a notify on purpose: the tree is already rebuilt from the
+  /// session store's own listenable, so notifying here would fire during a
+  /// build. Rule 75 reads [identity] at draw time and at edit time.
+  void adoptIdentity(AccountIdentity? identity) => _identity = identity;
+
+  Future<List<SlotEditBreach>> editSlot({
     required MonthSchedule schedule,
     required String date,
     required int slotIndex,
@@ -1655,14 +1667,25 @@ class AppStore extends ChangeNotifier implements RosterStore {
     String? newCode,
   }) async {
     final department = activeDepartment;
-    if (department == null) return 'no department';
-    // Rules 13 and 75: approval locks the month. Rule 13 says approve makes the
-    // month official and locks it; rule 75 narrows the exception to the
-    // department's primary account, and this build has no account identity to
-    // check that against - so the lock is the whole of it rather than a lock
-    // that opens for anyone who taps. The repair path has refused an approved
-    // month all along; the hand refuses it here too, and for the same reason.
-    if (schedule.isApproved) return 'that month is approved and locked';
+    if (department == null) {
+      return const [SlotEditBreach.refusal('no department')];
+    }
+    // Rules 13 and 75: approval locks the month, and rule 75 names the one
+    // exception - the department's own account. His decision of 28 December
+    // 2026: the rule is about WHO edits, not whether an approved month may be
+    // edited at all. A department no account has claimed yet is the local case
+    // the app ships with: it stays editable and the month screen says so, which
+    // is why this refuses on the identity and not on the approval alone.
+    if (!canEditMonthAs(
+      state: schedule.state,
+      owner: department.owner,
+      signedInUserId: identity?.userId,
+    )) {
+      return const [
+        SlotEditBreach.refusal(
+            'an approved month is edited by the department account alone')
+      ];
+    }
 
     // Rules 27 and 57 freeze the engine on a day that has been worked; they do
     // not freeze the head's hand. His decision of 21 December 2026: «الرئيس
@@ -1674,7 +1697,9 @@ class AppStore extends ChangeNotifier implements RosterStore {
         day.isBefore(DateTime(today.year, today.month, today.day));
 
     final slots = schedule.days[date];
-    if (slots == null || slotIndex >= slots.length) return 'no such cell';
+    if (slots == null || slotIndex >= slots.length) {
+      return const [SlotEditBreach.refusal('no such cell')];
+    }
     var slot = slots[slotIndex];
     final from = slot.doctorId;
     final fromCode = slot.code;
@@ -1696,28 +1721,29 @@ class AppStore extends ChangeNotifier implements RosterStore {
     final failures = Validator(department).run(schedule).hardFailures;
     final editedName =
         newDoctorId == null ? null : department.doctorById(newDoctorId)?.name;
-    String? own;
+    final breaches = <SlotEditBreach>[];
     for (final failure in failures) {
       for (final b in failure.breaches) {
         if (b.date != date) continue;
         if (editedName != null && b.doctor != null && b.doctor != editedName) {
           continue;
         }
-        own ??= 'rule ${failure.rule}: ${b.detail}';
+        breaches.add(SlotEditBreach(failure.rule, b.detail));
         break;
       }
-      if (own != null) break;
     }
-    var breach = own ??
-        (failures.isEmpty
-            ? null
-            : 'rule ${failures.first.rule}: ${failures.first.breaches.first.detail}');
+    // A month with breaches the edit did not touch still names the first one, so
+    // the head is never told a broken month is clean after his tap.
+    if (breaches.isEmpty && failures.isNotEmpty) {
+      breaches.add(SlotEditBreach(
+          failures.first.rule, failures.first.breaches.first.detail));
+    }
 
     // A day that has been worked is named even when the check finds nothing:
     // the head hears which rule his tap stepped over, and the edit is kept.
     if (pastDay) {
-      breach = (breach == null ? '' : '$breach; ') +
-          'rule 27: $date has been worked and may already be printed';
+      breaches.add(SlotEditBreach(
+          27, '$date has been worked and may already be printed'));
     }
 
     // Two shifts on one day for the same doctor is never silent: the gap is
@@ -1734,10 +1760,11 @@ class AppStore extends ChangeNotifier implements RosterStore {
             var gap = shiftOf(b.code).startMin - shiftOf(a.code).endMin;
             if (gap < 0) gap += 24 * 60;
             if (gap < department.rules.minRestHours * 60) {
-              breach = (breach == null ? '' : '$breach; ') +
+              breaches.add(SlotEditBreach(
+                  57,
                   'two shifts on $date for one doctor: ${a.code} then '
-                  '${b.code} leaves ${gap ~/ 60}h ${gap % 60}m, under '
-                  '${department.rules.minRestHours}h';
+                      '${b.code} leaves ${gap ~/ 60}h ${gap % 60}m, under '
+                      '${department.rules.minRestHours}h'));
             }
           }
         }
@@ -1752,7 +1779,9 @@ class AppStore extends ChangeNotifier implements RosterStore {
       fromCode: fromCode == slot.code ? null : fromCode,
       fromDoctorId: from,
       toDoctorId: newDoctorId,
-      breach: breach,
+      breach: breaches.isEmpty
+          ? null
+          : breaches.map((b) => 'rule ${b.rule}: ${b.detail}').join('; '),
     );
     final updated = MonthSchedule(
       year: schedule.year,
@@ -1779,7 +1808,7 @@ class AppStore extends ChangeNotifier implements RosterStore {
     _months[key] = updated;
     notifyListeners();
     await _persist();
-    return breach;
+    return breaches;
   }
 
   /// The number the head sets for a doctor in this month, or clears with null.
@@ -2041,6 +2070,20 @@ class AppStore extends ChangeNotifier implements RosterStore {
 }
 
 /// Hands the store to every screen without a package.
+/// One rule a hand edit stepped over: the number the department knows it by and
+/// the sentence about this cell. The name is looked up where it is shown, from
+/// the validator's own title table, so the store carries no wording.
+class SlotEditBreach {
+  final int rule;
+  final String detail;
+  const SlotEditBreach(this.rule, this.detail);
+
+  /// A refusal, not a rule: no department behind the app, a cell that is no
+  /// longer there, or a month this hand may not edit. Rule zero is never in the
+  /// rule book.
+  const SlotEditBreach.refusal(this.detail) : rule = 0;
+}
+
 class AppScope extends InheritedNotifier<AppStore> {
   const AppScope({super.key, required AppStore store, required super.child})
       : super(notifier: store);

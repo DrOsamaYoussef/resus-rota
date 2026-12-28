@@ -41,7 +41,12 @@ void main() {
         for (var i = 1; i <= 6; i++)
           Doctor(id: 'doc-$i', name: 'Dr $i', targetShifts: 18),
       ],
-      rules: const DeptRules(maxConsecutiveShifts: 5),
+      // A rule-37 ceiling has to be set for the month to sit past one: the
+      // engine only produces overCeilings for a ceiling the department named
+      // (generator.dart, the block-ceiling block), so a fixture with only
+      // maxConsecutiveShifts can never make `ceilings > 0` true and the test
+      // could not pass whatever the Check tab did.
+      rules: const DeptRules(maxConsecutiveShifts: 5, maxBlocks: 4),
     );
     await store.saveDepartment(config);
     await store.setActiveDepartment(config.id);
