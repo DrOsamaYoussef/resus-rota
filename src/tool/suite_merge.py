@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""The four lists, from the chunks the suite was run in.
+
+    python3 tool/suite_merge.py build/suite
+
+Reads every build/suite/chunk-*.json written by tool/suite_chunk.sh, plus the
+tests declared in test/*.dart, and writes:
+
+  pass.txt     started and finished successfully
+  fail.txt     started and finished with a failure or an error
+  timeout.txt  started and never finished (the file was cut at the cap)
+  notrun.txt   declared in a file no chunk reached, or declared and never started
+
+A test that did not run is never a pass, and a file cut at the cap is never a
+failure: a timeout and a failure are different facts about different things.
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else 'build/suite'
+
+
+def norm(s):
+    s = s.replace("\\'", "'").replace('\\"', '"')
+    s = s.replace('\u200f', '').replace('\u200e', '')
+    return re.sub(r'\s+', ' ', s).strip()
+
+
+def declared():
+    out = []
+    for path in sorted(glob.glob('test/*.dart')):
+        src = open(path, encoding='utf-8').read()
+        for m in re.finditer(
+                r"\b(?:testWidgets|test)\(\s*(?:'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\")",
+                src):
+            name = m.group(1) if m.group(1) is not None else m.group(2)
+            out.append((path, norm(name)))
+    return out
+
+
+def chunks():
+    started, finished = {}, {}
+    for path in sorted(glob.glob(os.path.join(OUT, 'chunk-*.json'))):
+        for line in open(path, encoding='utf-8', errors='replace'):
+            line = line.strip()
+            if not line.startswith('{'):
+                continue
+            try:
+                e = json.loads(line)
+            except Exception:
+                continue
+            t = e.get('type')
+            if t == 'testStart':
+                test = e.get('test') or {}
+                name = test.get('name', '')
+                if name.startswith('loading '):
+                    continue
+                started[test.get('id')] = norm(name)
+            elif t == 'testDone':
+                if e.get('hidden'):
+                    continue
+                finished[e.get('testID')] = (e.get('result', ''),
+                                             bool(e.get('skipped')))
+    return started, finished
+
+
+def main():
+    decl = declared()
+    started, finished = chunks()
+    by_name = {}
+    for tid, name in started.items():
+        by_name.setdefault(name, []).append(tid)
+
+    lists = {'pass': [], 'fail': [], 'timeout': [], 'notrun': []}
+    seen = set()
+    for path, name in decl:
+        seen.add(name)
+        ids = by_name.get(name) or []
+        verdict = None
+        for tid in ids:
+            if tid in finished:
+                verdict = finished[tid]
+                break
+        if verdict is None:
+            # Started with no verdict is a timeout; never started is not-run.
+            lists['timeout' if ids else 'notrun'].append((path, name))
+        elif verdict[1]:
+            lists['notrun'].append((path, name + ' (skipped)'))
+        elif verdict[0] == 'success':
+            lists['pass'].append((path, name))
+        else:
+            lists['fail'].append((path, name, verdict[0]))
+
+    # A test the runner reported but the tree does not declare cannot be counted
+    # as any of the four: it is named in a fifth list so it is never lost.
+    extra = sorted(set(started.values()) - seen)
+    for key, rows in lists.items():
+        with open(os.path.join(OUT, f'{key}.txt'), 'w', encoding='utf-8') as f:
+            for row in rows:
+                f.write(' :: '.join(row) + '\n')
+    with open(os.path.join(OUT, 'unknown.txt'), 'w', encoding='utf-8') as f:
+        for name in extra:
+            f.write(name + '\n')
+
+    print('declared {} · pass {} · fail {} · timeout {} · not-run {} · unknown {}'
+          .format(len(decl), len(lists['pass']), len(lists['fail']),
+                  len(lists['timeout']), len(lists['notrun']), len(extra)))
+
+
+if __name__ == '__main__':
+    main()

@@ -80,6 +80,10 @@ const Set<String> inventedPeople = {
   // Both names are invented for that fixture: the check was right and the list
   // was the short half again, so the names are added rather than renamed.
   'Dr Sunday', 'Dr All',
+  // Added 28 Dec 2026 for number_beyond_days_test.dart, whose fixture is one
+  // doctor who is away and one who leaves: the two states that file is about.
+  // Both names are invented for it, and the list was the short half again.
+  'Dr Left', 'Dr Away',
   // Added 27 Dec 2026 for rule36_allowed_set_test.dart, which invents an
   // eight-doctor cast. Invented, and the list was the incomplete half again:
   // nothing was renamed to satisfy the check.
