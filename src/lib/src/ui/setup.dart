@@ -1517,6 +1517,17 @@ class _RulesTab extends StatelessWidget {
         // doctors may be on the weekend and holiday load, and how far apart on
         // any one code. Without them the rule can only be measured against a
         // constant typed into the code.
+        // The key was hidden: no screen showed it, and it was the one that
+        // decided whether a number written on a month survived the build. A
+        // setting that changes a number the head reads on the month cannot stay
+        // off the screen.
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l.t('prorateTarget')),
+          subtitle: Text(l.t('prorateTargetNote')),
+          value: config.prorateTarget,
+          onChanged: (v) => onChanged(config.copyWith(prorateTarget: v)),
+        ),
         _NumberRule(
           label: l.t('fairnessTolerance'),
           value: rules.fairnessTolerance,
@@ -2337,7 +2348,9 @@ class _DoctorsTab extends StatelessWidget {
                           for (final d in config.doctors)
                             if (d.id == doctor.id)
                               d.copyWith(
-                                  leave: [...d.leave, range],
+                                  // One entry per exact range: saving the same
+                                  // leave twice must not add a second copy.
+                                  leave: withLeaveRange(d.leave, range),
                                   unavailableDates: dates)
                             else
                               d,

@@ -2937,6 +2937,29 @@ String rotaMonthKey(String departmentId, int year, int month) =>
 /// Measured on the backup of 28 December 2026: a written 8 came out as 4 and a
 /// written 8 as 2, because the written number was written onto targetShifts and
 /// then prorated a second time by the build.
+/// One leave range per exact range.
+///
+/// His instruction of 28 December 2026: a leave is replaced, never added, and
+/// two identical entries are not allowed. The backup he sent carried the same
+/// range twice on the department and three times in the settings history,
+/// because the editor appended on every save.
+List<LeaveRange> withLeaveRange(List<LeaveRange> existing, LeaveRange range) => [
+      for (final r in existing)
+        if (!(r.from == range.from && r.to == range.to)) r,
+      range,
+    ];
+
+/// The same rule for a month's own absences: one record per doctor and range.
+List<MonthAbsence> withoutDuplicateAbsences(List<MonthAbsence> absences) {
+  final seen = <String>{};
+  final out = <MonthAbsence>[];
+  for (final a in absences) {
+    final key = '${a.doctorId}|${a.from}|${a.to ?? a.from}';
+    if (seen.add(key)) out.add(a);
+  }
+  return out;
+}
+
 int numberForMonth(
   Doctor doctor,
   MonthTerms? terms,

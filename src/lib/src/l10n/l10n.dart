@@ -782,6 +782,13 @@ const Map<String, String> _en = {
   'seed': 'Seed',
   'approvalRefused': 'Approving records these',
   'lockedMonth': 'Locked - switch the month back to draft to edit',
+  // His decision of 28 December 2026: the proration is the default's business.
+  // A number written on the month is executed as written, so this switch may
+  // never be read as "round my month down".
+  'prorateTarget': 'Prorate a doctor\'s number over the days he is here',
+  'prorateTargetNote':
+      'Affects the default from the settings only. A number written on a month '
+          'is used exactly as written, with no proration.',
   'fairnessTolerance':
       'Fairness tolerance (weekend and holiday shifts)',
   'fairnessWindow': 'Fairness window (any one code)',
@@ -1651,6 +1658,10 @@ const Map<String, String> _ar = {
   'seed': 'البذرة',
   'approvalRefused': 'الاعتماد يسجّل هذه البنود',
   'lockedMonth': 'مقفول: أعد الشهر إلى مسودة للتعديل',
+  'prorateTarget': 'تقريب رقم الدكتور على أيام وجوده',
+  'prorateTargetNote':
+      'بيتحكم في الافتراضي الطالع من الإعدادات بس. الرقم المكتوب في الشهر '
+          'بيتنفّذ زي ما هو، بدون أي تقريب.',
   'fairnessTolerance': 'تسامح العدالة (شيفتات الويكند والأعياد)',
   'fairnessWindow': 'نافذة العدالة (أي كود)',
   'paperSize': 'حجم الورق',
