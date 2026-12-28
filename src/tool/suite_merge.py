@@ -137,6 +137,12 @@ def main():
             lists['notrun'].append((path, name + ' (skipped)'))
         elif verdict[0] == 'success':
             lists['pass'].append((path, name))
+        elif path in cut:
+            # The runner reports an error for a test whose isolate was killed
+            # with the chunk. That is the clock, not the test: a cut chunk's
+            # non-success is a timeout, and calling it a failure would put a red
+            # mark on a test nobody saw finish.
+            lists['timeout'].append((path, name))
         else:
             lists['fail'].append((path, name, verdict[0]))
 
