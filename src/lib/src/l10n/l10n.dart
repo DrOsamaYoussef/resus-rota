@@ -740,7 +740,9 @@ const Map<String, String> _en = {
   'surplusNoDistributable':
       'No shift is marked as taking a surplus. Mark one in the shift code first.',
   'distributable': 'Takes a surplus',
-  'distributableHint': 'This shift may carry an extra post when there is one to place.',
+  'distributableHint': 'On: this shift can carry an extra post when there is one to place.',
+  'distributableOffHint':
+      'Off: the surplus is not placed and doctors can finish under their number.',
   'addRow': 'Add',
   'weekStart': 'The week starts on',
   'weekStartHint': 'Which day the grid and the week headers begin with.',
@@ -1595,7 +1597,9 @@ const Map<String, String> _ar = {
   'surplusNoDistributable':
       'لا يوجد شيفت محدد لقبول الزيادة. حدده من كود الشيفت أولًا.',
   'distributable': 'يقبل زيادة',
-  'distributableHint': 'هذا الشيفت قد يحمل بوستًا زائدًا عند وجود ما يُوزَّع.',
+  'distributableHint': 'مفتوح: الشيفت ممكن يحمل بوست زائد عند وجود ما يُوزَّع.',
+  'distributableOffHint':
+      'مقفول: الزيادة مش بتتحط والأطباء ممكن يخلصوا تحت نصابهم.',
   'addRow': 'إضافة',
   'weekStart': 'يبدأ الأسبوع يوم',
   'weekStartHint': 'اليوم الذي يبدأ به الجدول وعناوين الأسابيع.',

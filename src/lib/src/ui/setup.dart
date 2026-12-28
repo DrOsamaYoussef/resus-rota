@@ -416,8 +416,28 @@ class _ShiftsTab extends StatelessWidget {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(L10n.of(context).t('distributable')),
-                    subtitle: Text(L10n.of(context).t('distributableHint'),
-                        style: Theme.of(context).textTheme.bodySmall),
+                    // The switch's own default is off, so the line under it has
+                    // to say what off does, not only what on does: a head who
+                    // leaves it as it came loses the surplus and finishes the
+                    // month under the numbers.
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(L10n.of(context).t('distributableHint'),
+                            style: Theme.of(context).textTheme.bodySmall),
+                        const SizedBox(height: 2),
+                        Text(L10n.of(context).t('distributableOffHint'),
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(
+                                    color: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.color
+                                        ?.withValues(alpha: 0.7))),
+                      ],
+                    ),
                     value: distributable,
                     onChanged: (v) => setLocal(() => distributable = v),
                   ),
@@ -803,6 +823,12 @@ class _CoverageTab extends StatelessWidget {
               style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 2),
           Text(l.t('distributableHint'),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: p.muted)),
+          const SizedBox(height: 2),
+          Text(l.t('distributableOffHint'),
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
