@@ -97,6 +97,52 @@ class MonthMap {
     this.tolerance = 1,
   });
 
+  /// The drawing before anything is distributed: the cover the panel asks for,
+  /// every post empty, and the doctors who may hold each of them.
+  ///
+  /// This is the surface rule 33 makes the app stand on - «الخريطة المفروض
+  /// أولوية، دي اللي التطبيق قايم عليها» - so it is built from the department's
+  /// own cover and numbers, not read off a month that was distributed some
+  /// other way. `posts` here is R by construction; a drawing that starts from
+  /// anything else is not the drawing.
+  factory MonthMap.draft({
+    required DepartmentConfig config,
+    required DateTime monthStart,
+  }) {
+    final cells = <MapCell>[];
+    var requirement = 0;
+    final lastDay = DateTime(monthStart.year, monthStart.month + 1, 0).day;
+    for (var d = 1; d <= lastDay; d++) {
+      final date = DateTime(monthStart.year, monthStart.month, d);
+      final key = dateKey(date);
+      final cover = config.postsFor(date);
+      final codes = <String>[];
+      for (final code in cover) {
+        if (!codes.contains(code)) codes.add(code);
+      }
+      for (final code in codes) {
+        final coverCount = cover.where((c) => c == code).length;
+        requirement += coverCount;
+        cells.add(MapCell(
+          dateKey: key,
+          code: code,
+          posts: [
+            for (var i = 0; i < coverCount; i++)
+              MapPost(code: code, layer: MapLayer.base)
+          ],
+          cover: coverCount,
+          eligible: config.doctors.where((doc) => doc.allows(code)).length,
+        ));
+      }
+    }
+    return MonthMap(
+      cells: cells,
+      capacity: config.doctors.fold<int>(0, (sum, d) => sum + d.targetShifts),
+      requirement: requirement,
+      tolerance: config.rules.fairnessTolerance,
+    );
+  }
+
   /// Read the drawing off a month's table.
   factory MonthMap.of({
     required Map<String, List<Slot>> days,
