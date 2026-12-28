@@ -1133,7 +1133,11 @@ class DepartmentConfig {
 class Slot {
   final String code;
   String? doctorId;
-  final bool pinned;
+  /// True when the head fixed this post to its doctor. Mutable because the pin
+  /// is decided after the post exists: `_placePins` used to REPLACE the slot
+  /// with a pinned copy, which left every reference to the old slot - the map's
+  /// own post among them - pointing at a post that was no longer in the month.
+  bool pinned;
   final List<String> issues;
 
   Slot({required this.code, this.doctorId, this.pinned = false, List<String>? issues})

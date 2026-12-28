@@ -1456,16 +1456,23 @@ class _Attempt {
     map = MonthMap.draft(config: config, monthStart: dates.first);
     for (final d in dates) {
       final key = dateKey(d);
-      days[key] = [];
+      // The day's posts are the cover's own list, in the cover's own order, and
+      // each one is linked to the map post that decided it. The map groups its
+      // posts by code; the grid keeps the order the department wrote. Both are
+      // the same posts - the placement reads the map's, the sheet keeps the
+      // cover's - and a cover that lists a code twice with another code between
+      // (A, B, A) keeps its shape.
+      days[key] = [for (final code in config.postsFor(d)) Slot(code: code)];
       worked[key] = {};
-    }
-    for (final cell in map.cells) {
-      final list = days[cell.dateKey];
-      if (list == null) continue;
-      for (final post in cell.posts) {
-        final slot = Slot(code: post.code);
-        post.slot = slot;
-        list.add(slot);
+      final unlinked = <String, List<MapPost>>{};
+      for (final cell in map.cells) {
+        if (cell.dateKey != key) continue;
+        unlinked.putIfAbsent(cell.code, () => []).addAll(cell.posts);
+      }
+      for (final slot in days[key]!) {
+        final list = unlinked[slot.code];
+        if (list == null || list.isEmpty) continue;
+        list.removeAt(0).slot = slot;
       }
     }
     for (final d in config.doctors) {
@@ -1866,10 +1873,9 @@ class _Attempt {
     // not carry is not offered to a doctor at all, so the grid cannot grow a
     // post the drawing never decided.
     final posts = <_Post>[
-      for (final cell in map.cells)
-        for (final post in cell.posts)
-          if (post.slot != null)
-            _Post(dateByKey[cell.dateKey]!, cell.dateKey, post.slot!),
+      for (final entry in map.postsInOrder)
+        if (entry.$2.slot != null && dateByKey.containsKey(entry.$1))
+          _Post(dateByKey[entry.$1]!, entry.$1, entry.$2.slot!),
     ]..sort((a, b) {
         final ca = hard['${a.key}|${a.slot.code}'] ?? 0;
         final cb = hard['${b.key}|${b.slot.code}'] ?? 0;
@@ -3633,9 +3639,9 @@ class _Attempt {
           // 2, 3 and 4 February against a number of one worked three shifts, and
           // 4 February ended up held by doc-b - the pin was moved by a later
           // pass and nothing said so.
-          final at = slots.indexOf(open.first);
-          slots[at] =
-              Slot(code: pin.code, doctorId: doctor.id, pinned: true);
+          open.first
+            ..doctorId = doctor.id
+            ..pinned = true;
           worked[pin.date]![doctor.id] = pin.code;
           _countPlacement(pin.date, doctor.id, pin.code);
         } else {

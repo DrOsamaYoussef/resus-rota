@@ -35,6 +35,11 @@ enum MapLayer { pinned, base, surplus }
 class MapPost {
   final String code;
   final MapLayer layer;
+
+  /// Where this post sits in the department's own cover list for its day. The
+  /// map groups its posts by code; the cover wrote them in an order (a day may
+  /// list A, B, A), and the placement is offered them in that order.
+  final int order;
   final String? _doctorId;
 
   /// The post in the month's own grid that this map post IS, when the map is
@@ -43,7 +48,12 @@ class MapPost {
   /// call - and there is nothing left to disagree.
   Slot? slot;
 
-  MapPost({required this.code, required this.layer, String? doctorId, this.slot})
+  MapPost(
+      {required this.code,
+      required this.layer,
+      this.order = 0,
+      String? doctorId,
+      this.slot})
       : _doctorId = doctorId;
 
   String? get doctorId => slot?.doctorId ?? _doctorId;
@@ -133,12 +143,19 @@ class MonthMap {
       for (final code in codes) {
         final coverCount = cover.where((c) => c == code).length;
         requirement += coverCount;
+        final positions = [
+          for (var i = 0; i < cover.length; i++)
+            if (cover[i] == code) i
+        ];
         cells.add(MapCell(
           dateKey: key,
           code: code,
           posts: [
             for (var i = 0; i < coverCount; i++)
-              MapPost(code: code, layer: MapLayer.base)
+              MapPost(
+                  code: code,
+                  layer: MapLayer.base,
+                  order: i < positions.length ? positions[i] : i)
           ],
           cover: coverCount,
           eligible: config.doctors.where((doc) => doc.allows(code)).length,
@@ -268,6 +285,20 @@ class MonthMap {
           code: code, layer: cell.posts[i].layer, doctorId: doctorId);
       return;
     }
+  }
+
+  /// Every post in the order the department's cover wrote it: the day first,
+  /// then the cover's own position. This is the order the placement offers them
+  /// in - the map decides which posts exist, the cover decides their order.
+  List<(String, MapPost)> get postsInOrder {
+    final out = <(String, int, MapPost)>[
+      for (final cell in cells)
+        for (final post in cell.posts) (cell.dateKey, post.order, post)
+    ]..sort((a, b) {
+        final byDate = a.$1.compareTo(b.$1);
+        return byDate != 0 ? byDate : a.$2.compareTo(b.$2);
+      });
+    return [for (final e in out) (e.$1, e.$3)];
   }
 
   /// Every post the month carries, which is R plus the surplus it placed.
