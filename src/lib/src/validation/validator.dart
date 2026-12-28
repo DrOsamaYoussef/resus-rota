@@ -237,8 +237,15 @@ class Validator {
     // a head cannot act on.
     final targetsSum =
         config.doctors.fold<int>(0, (sum, d) => sum + d.targetShifts);
+    // The posts the month actually holds, not the cover the department asked
+    // for. The two are the same only when the month reached its size: rule 32
+    // sets the month's size to the capacity when capacity >= cover, so a month
+    // carrying its surplus holds more posts than the cover. Reading the cover
+    // here made the check compare the numbers with the requirement - "the 8
+    // numbers add up to 144 and the month holds 129 posts" on a month that holds
+    // 144 - and fired a breach no arrangement could clear.
     final monthPosts =
-        dates.fold<int>(0, (sum, d) => sum + config.postsFor(d).length);
+        schedule.days.values.fold<int>(0, (sum, slots) => sum + slots.length);
     final targetsExceedPosts = targetsSum > monthPosts;
     // Suppressed only when the month cannot hold ANY doctor's number: then the
     // shortfall is arithmetic and it is named once, above. When somebody did
