@@ -27,8 +27,20 @@ import 'package:resus_rota/src/model/model.dart';
 import 'package:resus_rota/src/store/backup.dart';
 import 'package:resus_rota/src/store/store.dart';
 
-const _a = ShiftCode(code: 'A', startMin: 7 * 60, endMin: 15 * 60);
-const _b = ShiftCode(code: 'B*', startMin: 19 * 60, endMin: 3 * 60, night: true);
+// AMENDED 28 December 2026: `distributable` now starts true for a new code (his
+// product decision of 28 December: «ينزل مفتوح افتراضي»), so a code that carries
+// no surplus says so. These fixtures measure rule 37's ceilings and rule 55's
+// switches, not the surplus: with the new default the month placed one extra
+// post (filled 32 against a required 31) and the ceiling test read a month it
+// was never written for.
+const _a = ShiftCode(
+    code: 'A', startMin: 7 * 60, endMin: 15 * 60, distributable: false);
+const _b = ShiftCode(
+    code: 'B*',
+    startMin: 19 * 60,
+    endMin: 3 * 60,
+    night: true,
+    distributable: false);
 
 DepartmentConfig _department({
   String id = 'dept-ed',

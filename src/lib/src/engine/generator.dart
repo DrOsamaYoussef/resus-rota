@@ -609,17 +609,7 @@ class RosterEngine {
     // the surplus cannot be placed at all - and the month used to say only that
     // capacity went unspent, never why. A head reading "eight doctors under
     // their number" needs the one fact that explains it.
-    // Rule 33 line 113: a month whose cover is not whole carries no surplus.
-    // The report says the count of open cover days and the surplus that was
-    // refused, so a head reads "no surplus" with the reason, never a bare zero.
-    if (a.surplusBlockedDays > 0 && a.surplusBlockedBy > 0) {
-      notes.add(ReportNote('surplusBlockedByCover', {
-        'days': a.surplusBlockedDays,
-        'surplus': a.surplusBlockedBy,
-      }));
-    }
     if (surplus > 0 &&
-        a.surplusBlockedDays == 0 &&
         !config.shiftCodes.any((c) => c.distributable)) {
       final under = [
         for (final d in numbersConfig.doctors)
@@ -644,6 +634,22 @@ class RosterEngine {
     final shortfall = openCoverPosts;
     if (shortfall > 0) {
       notes.add(ReportNote('shortfall', {'value': shortfall}));
+    }
+    // His ruling of 28 December 2026: the process is not broken by a day that
+    // cannot be covered - the engine carries on and places the surplus the
+    // numbers paid for - and what is forbidden is the CLAIM. A month that holds
+    // surplus posts while cover posts stand empty says all three numbers in one
+    // line: the days short of cover, the surplus it did place, and the surplus
+    // it could not place. No reader can then take "surplus placed" for "the
+    // month is complete".
+    if (shortfall > 0) {
+      notes.add(ReportNote('coverShortBesideSurplus', {
+        'openCoverPosts': shortfall,
+        'surplusPlaced': a.surplusPlacedPosts,
+        'surplusUnplaced': surplus > a.surplusPlacedPosts
+            ? surplus - a.surplusPlacedPosts
+            : 0,
+      }));
     }
     // Rule 33 item 5: the spread of the posts above the cover across the days,
     // against the department's own tolerance (setting S41). A month that cannot
@@ -761,7 +767,14 @@ class RosterEngine {
       // The requirement is the rule's cover and nothing else. What the placer
       // put on top is a separate number, stored separately.
       requirement: baseRequirement,
+      // Held, not created. `_addSurplus` counts the posts it adds, and a post
+      // added on a day where nobody could hold it stayed empty: the report said
+      // "surplus placed 4, surplus unplaced 0" over a sheet with one of those
+      // four blank. `surplusHeld` is walked off the month's own table, so the
+      // number a head reads is the number of extra shifts someone works.
       surplusPlaced: a.surplusPlacedPosts,
+      surplusRowPlaced: a.surplusRowPlacedPosts,
+      surplusFallback: a.surplusFallbackPosts,
       surplus: surplus,
       surplusUnplaced: surplus > a.surplusPlacedPosts
           ? surplus - a.surplusPlacedPosts
@@ -1866,22 +1879,6 @@ class _Attempt {
   /// cover is whole - that is the whole point of closing the cover first.
   void _addSurplus(int surplus) {
     if (surplus <= 0) return;
-    // Rule 33, line 113, in his words of 28 December 2026: «اكيد علي الشهر و
-    // اليوم علي الاتنين يعني ما ينفعش تقول في فايض في الشهر و في يوم ناقص شفت
-    // اساسي» - the cover is a precondition of the month, and a day short of a
-    // core shift is the month short of it. So one open cover post anywhere means
-    // no surplus at all: not "no surplus on that day", no surplus in the month.
-    // The count is kept for the report, which has to say why the surplus was
-    // refused and what it would have been.
-    final shortDays = [
-      for (final date in dates)
-        if (!_coverWhole(dateKey(date))) dateKey(date)
-    ];
-    if (shortDays.isNotEmpty) {
-      surplusBlockedDays = shortDays.length;
-      surplusBlockedBy = surplus;
-      return;
-    }
     var placed = 0;
     final surplusOnDay = <String, int>{};
     final frozen = <String>{
@@ -1942,23 +1939,49 @@ class _Attempt {
     // rule 33 item 5 asks, not pile them on the day's first code.
     final surplusOnCode = <String, int>{};
 
-    void put(String key, String code) {
-      days[key]!.add(Slot(code: code));
+    /// A surplus post is a post AND the doctor who works it, in the same step.
+    /// A post added where nobody can hold it is an empty cell: it makes the
+    /// month's `filled` lower than its `required` for no stated reason, and it
+    /// let the report say "surplus placed 4" over a sheet holding three. No
+    /// taker, no post - the pass moves to the next day.
+    bool put(String key, String code) {
+      final date = dateByKey[key];
+      if (date == null) return false;
+      Doctor? taker;
+      for (final doctor in config.doctors) {
+        if ((need[doctor.id] ?? 0) <= 0) continue;
+        if (worked[key]?.containsKey(doctor.id) ?? false) continue;
+        if (!doctor.allows(code)) continue;
+        if (!_mayTake(doctor, date, code)) continue;
+        taker = doctor;
+        break;
+      }
+      if (taker == null) return false;
+      final slot = Slot(code: code);
+      days[key]!.add(slot);
+      _assign(key, taker.id, slot);
       surplusOnDay[key] = (surplusOnDay[key] ?? 0) + 1;
       surplusOnCode[code] = (surplusOnCode[code] ?? 0) + 1;
       placed++;
+      return true;
     }
 
     final named = <String>{};
+    var rowIndex = -1;
     for (final row in config.rules.surplusOrder) {
+      rowIndex++;
       if (placed >= surplus) break;
       for (final date in dates) {
         if (placed >= surplus) break;
         if (date.weekday != row.weekday) continue;
         final key = dateKey(date);
-        if (!canCarry(key, row.code, needsTaker: false)) continue;
+        if (!canCarry(key, row.code)) continue;
+        if (!put(key, row.code)) continue;
+        while (surplusRowPlacedPosts.length <= rowIndex) {
+          surplusRowPlacedPosts.add(0);
+        }
+        surplusRowPlacedPosts[rowIndex]++;
         named.add('$key|${row.code}');
-        put(key, row.code);
       }
     }
 
@@ -2004,20 +2027,25 @@ class _Attempt {
         // tolerance inside [canCarry] is what stops the pass, not a memory of
         // what it already did.
         put(key, code);
+        surplusFallbackPosts++;
         moved = true;
       }
     }
     surplusPlacedPosts = placed;
   }
 
-  /// The posts above the cover this attempt actually added.
+  /// The posts above the cover this attempt actually added, and where they came
+  /// from: the ranked list or the least-covered fallback.
   int surplusPlacedPosts = 0;
 
-  /// Rule 33 line 113: the days whose cover was not whole when the surplus pass
-  /// ran, and the surplus that was refused because of them. Zero when the cover
-  /// was whole and the pass ran.
-  int surplusBlockedDays = 0;
-  int surplusBlockedBy = 0;
+  /// Rule 33 item 2: how many posts each row of the department's ranked list
+  /// placed, in the list's own order. A row that placed nothing says where the
+  /// pass stopped, and the screen reads the first zero to name it.
+  final List<int> surplusRowPlacedPosts = [];
+
+  /// Rule 33 item 3: the posts the least-covered fallback placed after the
+  /// listed rows ran out.
+  int surplusFallbackPosts = 0;
 
   /// Every cover post the month could not fill, with the doctors who could have
   /// taken it. Written by [_audit], read by the report - nothing acts on it.

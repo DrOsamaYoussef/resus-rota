@@ -34,10 +34,33 @@ DepartmentConfig _department() => DepartmentConfig(
         6: ['A', 'B', 'C'],
         7: ['A', 'B', 'C'],
       },
+      // AMENDED 28 December 2026: the three codes say they carry no surplus.
+      // `distributable` now starts true for a new code (his product decision of
+      // 28 December: «ينزل مفتوح افتراضي»), and with the surplus placed this
+      // month reached 144 of 144 - every doctor on his number - so there was
+      // nothing short to explain and the test measured an empty list. The
+      // month this test was written for is the one that cannot reach the
+      // numbers: 93 cover posts against 144, eight doctors short. Measured:
+      // not distributable 93/144 placed, 8 of 8 under; distributable 144/144.
       shiftCodes: const [
-        ShiftCode(code: 'A', label: 'Morning', startMin: 7 * 60, endMin: 15 * 60),
-        ShiftCode(code: 'B', label: 'Evening', startMin: 15 * 60, endMin: 23 * 60),
-        ShiftCode(code: 'C', label: 'Night', startMin: 23 * 60, endMin: 7 * 60),
+        ShiftCode(
+            code: 'A',
+            label: 'Morning',
+            startMin: 7 * 60,
+            endMin: 15 * 60,
+            distributable: false),
+        ShiftCode(
+            code: 'B',
+            label: 'Evening',
+            startMin: 15 * 60,
+            endMin: 23 * 60,
+            distributable: false),
+        ShiftCode(
+            code: 'C',
+            label: 'Night',
+            startMin: 23 * 60,
+            endMin: 7 * 60,
+            distributable: false),
       ],
       rules: const DeptRules(minRestHours: 11),
       doctors: const [

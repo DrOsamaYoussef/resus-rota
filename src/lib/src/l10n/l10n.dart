@@ -607,6 +607,7 @@ const Map<String, String> _en = {
   'shiftsFilled': 'shifts filled',
   'of': 'of',
   'everyoneOnNumber': 'every doctor on their number',
+  'coverStillOpen': 'of cover still open',
   'offNumber': 'off number',
   'breachCount': 'rule breaches',
   'week': 'Week',
@@ -641,8 +642,10 @@ const Map<String, String> _en = {
   'note_surplusPlaced': 'extra shifts placed',
   'note_surplusNoDistributableCode':
       'no shift code is marked distributable in surplus, so the surplus cannot be placed',
-  'note_surplusBlockedByCover':
-      'days are short of a core shift, so the month carries no surplus',
+  'note_surplusUnplaced':
+      'the numbers paid for these posts and no day could take them',
+  'note_coverShortBesideSurplus':
+      'cover posts are open while the month also carries surplus posts',
   'note_shortOfNumbers': 'shifts the numbers paid for and no day could take',
   'note_surplusFairness': 'extra shifts placed by the fairness order',
   'note_overPosts': 'posts beyond the rule',
@@ -1480,6 +1483,7 @@ const Map<String, String> _ar = {
   'shiftsFilled': 'شيفت مكتمل',
   'of': 'من',
   'everyoneOnNumber': 'كل طبيب على عدده',
+  'coverStillOpen': 'بوست تغطية لسه مفتوح',
   'offNumber': 'خارج العدد',
   'breachCount': 'مخالفات',
   'week': 'الأسبوع',
@@ -1510,8 +1514,10 @@ const Map<String, String> _ar = {
   'note_surplusPlaced': 'شيفتات إضافية وُزّعت',
   'note_surplusNoDistributableCode':
       'مفيش كود شيفت معلّم «قابل للتوزيع في حالة الوفرة»، فالفايض مش هيتحط',
-  'note_surplusBlockedByCover':
-      'يوم ناقص شفت أساسي، فالشهر مفيش فيه فايض',
+  'note_surplusUnplaced':
+      'الأنصبة دفعت تمن البوستات دي ومفيش يوم قدر ياخدها',
+  'note_coverShortBesideSurplus':
+      'بوستات تغطية مفتوحة والشهر فيه بوستات فايض',
   'note_shortOfNumbers': 'شيفتات دفعها رقم الطبيب ولم يجد لها يومًا',
   'note_surplusFairness': 'شيفتات إضافية وُزّعت بترتيب العدل',
   'note_overPosts': 'مناصب فوق القاعدة',

@@ -49,7 +49,10 @@ DepartmentConfig _department({List<SurplusRow> order = const []}) {
   );
 }
 
-DepartmentConfig _department34({List<SurplusRow> order = const []}) {
+DepartmentConfig _department34({
+  List<SurplusRow> order = const [],
+  int consec = 6,
+}) {
   return DepartmentConfig(
     id: 'dept-ed',
     name: 'ED',
@@ -74,7 +77,17 @@ DepartmentConfig _department34({List<SurplusRow> order = const []}) {
           distributable: true),
       ShiftCode(code: 'B*', startMin: 19 * 60, endMin: 3 * 60, night: true),
     ],
-    rules: DeptRules(surplusOrder: order),
+    rules: DeptRules(surplusOrder: order, maxConsecutiveShifts: consec),
+    // AMENDED 28 December 2026: `maxConsecutiveShifts` is a parameter of the
+    // fixture, because a surplus post is now a post AND the doctor who works it
+    // - his ruling of 28 December: «لو مفيش حد يقدر ياخده مايتعملش بوست». At the
+    // engine's default of 5 the only doctor free on a Monday or on 5 February
+    // was blocked by rule 38's run, so those days could not take a surplus at
+    // all and the test was measuring the empty posts the old code left behind.
+    // At 6 every named day has a free doctor with a shift left; the month with
+    // the order set asks for 8, because the doctor free on 1 February is inside
+    // a run of 7 by then. The requirement, the capacity and the surplus are the
+    // same 36 / 40 / 4 the file was written for.
     // AMENDED 26 December 2026: four doctors on ten each, because two cannot
     // cover a Monday of three posts (A, A, B*) - that day's cover could never
     // be whole, and a post nobody can work is not capacity: the surplus was
@@ -131,7 +144,7 @@ void main() {
 
     test('the same month with an order set does not fall back', () {
       final config = _department34(
-          order: const [SurplusRow(code: 'A', weekday: 1)]);
+          order: const [SurplusRow(code: 'A', weekday: 1)], consec: 8);
       final schedule =
           RosterEngine(config, seed: 202702).generate(2027, 2);
       final posts = _postsPerDay(schedule);

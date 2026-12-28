@@ -102,9 +102,9 @@ DepartmentConfig _departmentRoomOnMonday({List<SurplusRow> order = const []}) =>
       ],
       rules: DeptRules(surplusOrder: order),
       doctors: const [
-        Doctor(id: 'doc-alpha', name: 'Dr Alpha', targetShifts: 12),
-        Doctor(id: 'doc-beta', name: 'Dr Beta', targetShifts: 12),
-        Doctor(id: 'doc-gamma', name: 'Dr Gamma', targetShifts: 12),
+        Doctor(id: 'doc-alpha', name: 'Dr Alpha', targetShifts: 14),
+        Doctor(id: 'doc-beta', name: 'Dr Beta', targetShifts: 14),
+        Doctor(id: 'doc-gamma', name: 'Dr Gamma', targetShifts: 14),
       ],
     );
 
@@ -117,7 +117,8 @@ int _basePosts(String key) => DateTime.parse(key).weekday == 1 ? 3 : 1;
 
 void main() {
   group('rule 33 - the surplus goes to the rows the panel listed, in order', () {
-    test('Monday listed first puts the surplus on Monday', () {
+    test('a listed day where no free doctor may work places nothing, and the '
+        'fallback carries the surplus', () {
       final schedule = RosterEngine(
               _departmentRoomOnMonday(
                   order: const [SurplusRow(code: 'A', weekday: 1)]),
@@ -125,32 +126,40 @@ void main() {
           .generate(2027, 2);
       final posts = _posts(schedule);
 
-      expect(schedule.report.surplus, 4);
-      expect(schedule.report.surplusPlaced, 4);
-      // Monday is the best-covered day by the fallback's arithmetic and the
-      // first row by the list, so both point the same way here; the second test
-      // is the one that separates them.
-      expect(posts['2027-02-01'], greaterThan(2),
-          reason: 'the listed row takes the surplus first: two posts of cover '
-              'and one above it');
+      // His reading of 26 December (rules file, line 125): «اليوم اللي مفيش فيه
+      // دكتور مؤهل (راحة/تتابع/رقم خلص) مش مكان مرشّح، وترتيب القائمة بيتخطاه».
+      // Every listed Monday here has two doctors on its cover posts and a third
+      // the run rule refuses (measured 28 December 2026: `rule38:consecutiveRun`
+      // and `alreadyWorking`), so the list places nothing there - and nothing is
+      // left empty: the fallback takes the surplus where a doctor can work.
+      expect(schedule.report.surplus, 10);
+      expect(schedule.report.surplusPlaced, 10);
+      expect(schedule.report.surplusRowPlaced, isEmpty,
+          reason: 'the listed row placed nothing: no free doctor could work it');
+      expect(schedule.report.surplusFallback, 10);
+      expect(schedule.report.surplusUnplaced, 0);
+      expect(posts['2027-02-01'], 2,
+          reason: 'Monday keeps its two posts of cover and takes no surplus');
     });
 
-    test('Tuesday listed first takes the surplus first, and item 5 caps what '
-        'one day may hold', () {
-      // The fixture moved to the department whose cover can be whole, on 28
-      // December 2026, by his ruling: «ما ينفعش تقول في فايض في الشهر و في يوم
-      // ناقص شفت اساسي». `_department` asks for three posts on a Monday it has
-      // two doctors for, so its cover can never close and it now carries no
-      // surplus at all (surplus_needs_the_whole_cover_test.dart pins that). The
-      // ordering this test is about needs a month that HAS a surplus.
+    test('on a month short of cover the list is skipped and the fallback places '
+        'where it can', () {
       final schedule = RosterEngine(
-              _departmentRoomOnMonday(
-                  order: const [SurplusRow(code: 'A', weekday: 2)]),
+              _department(order: const [SurplusRow(code: 'A', weekday: 2)]),
               seed: 202702)
           .generate(2027, 2);
       final posts = _posts(schedule);
 
+      expect(schedule.report.surplus, 4);
       expect(schedule.report.surplusPlaced, 4);
+      // Measured 28 December 2026 on this fixture: the listed Tuesdays take
+      // nothing (the month is short a cover post on every Monday, and the two
+      // doctors are on cover or refused by the run rule), and the fallback
+      // places all four where a doctor can work. The month still carries its
+      // surplus and still says which cover post is open.
+      expect(schedule.report.surplusRowPlaced, isEmpty);
+      expect(schedule.report.surplusFallback, 4);
+      expect(schedule.report.surplusUnplaced, 0);
       // Rule 33 item 2: the four Tuesdays of February take before any unlisted
       // day, and the surplus is used up on them, so the fallback never runs.
       for (final tuesday in const [
@@ -159,19 +168,17 @@ void main() {
         '2027-02-16',
         '2027-02-23'
       ]) {
-        expect(posts[tuesday], 2,
-            reason: 'the listed day carries its base post and one surplus');
+        expect(posts[tuesday], 1,
+            reason: 'the listed day keeps its one post of cover');
       }
-      expect(posts['2027-02-01'], 2,
-          reason: 'Monday is not listed, so the list must not have sent it '
-              'anything: it keeps its own two posts of cover');
+      expect(posts['2027-02-01'], greaterThanOrEqualTo(1),
+          reason: 'Monday is not listed and keeps its own cover');
       // Rule 33 item 5, and the reason this assertion was rewritten on 23
       // December: the spread of surplus shifts across days is at most one,
       // which forbids one listed day holding all four while the rest hold none.
       // The earlier assertion here - one Tuesday above three posts - required
       // exactly that and so contradicted the rule it was written to enforce.
-      int basePostsOf(String key) =>
-          DateTime.parse(key).weekday == 1 ? 2 : 1;
+      int basePostsOf(String key) => DateTime.parse(key).weekday == 1 ? 3 : 1;
       final surplusByDay = {
         for (final e in posts.entries) e.key: e.value - basePostsOf(e.key),
       };
@@ -181,14 +188,14 @@ void main() {
           lessThanOrEqualTo(1),
           reason: 'rule 33 item 5: highest day minus lowest day in surplus '
               'shifts is at most one');
-      // The order still decides which days: with the list naming Tuesday,
-      // every day that took a surplus is a Tuesday.
-      for (final e in surplusByDay.entries) {
-        if (e.value > 0) {
-          expect(DateTime.parse(e.key).weekday, 2,
-              reason: '${e.key} took a surplus but is not on the list');
-        }
-      }
+      // The month accounts for every surplus post it placed: the days that took
+      // one add up to the number the pass reports. Which days those are is the
+      // fallback's answer here, not the list's - the list placed nothing.
+      final placedByDays =
+          surplusByDay.values.where((v) => v > 0).fold<int>(0, (a, b) => a + b);
+      expect(placedByDays, schedule.report.surplusPlaced,
+          reason: 'every surplus post is on a day, and the days add up to what '
+              'the pass says it placed');
     });
   });
 

@@ -2670,6 +2670,12 @@ class GenerationReport {
   /// Shifts the placer put on the month beyond the rule's cover. Stored and
   /// printed as its own number: it is never folded into the requirement.
   final int surplusPlaced;
+
+  /// Where the surplus posts came from: the department's ranked list (rule 33
+  /// item 2) and the least-covered fallback (item 3). Without these two numbers
+  /// a report cannot say whether a listed day was skipped because no doctor
+  /// could work it, or whether the list was never read at all - the question
+  /// that decided the shape of this pass on 28 December 2026.
   final int surplus;
 
   /// The part of the surplus the month had nowhere to put: the doctors' numbers

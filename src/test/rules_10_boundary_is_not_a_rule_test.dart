@@ -39,8 +39,18 @@ DepartmentConfig _overstaffed() => const DepartmentConfig(
       // Not distributable and no surplus order: nothing can be placed beyond
       // the cover, so the whole surplus is unplaceable and the arithmetic has
       // to be stated rather than worked around.
+      // AMENDED 28 December 2026: `distributable` now starts true for a new
+      // code (his product decision of 28 December: «ينزل مفتوح افتراضي»), so
+      // the fixture states what its own comment already meant - this code
+      // carries no surplus. Without the line the twelve shifts were placed and
+      // the month grew to 40 posts, which is the exact thing this test forbids.
       shiftCodes: [
-        ShiftCode(code: 'A', startMin: 7 * 60, endMin: 15 * 60, label: 'Day'),
+        ShiftCode(
+            code: 'A',
+            startMin: 7 * 60,
+            endMin: 15 * 60,
+            label: 'Day',
+            distributable: false),
       ],
       doctors: [
         Doctor(id: 'doc-one', name: 'Dr One', targetShifts: 20),

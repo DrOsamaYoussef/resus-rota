@@ -367,7 +367,19 @@ class ReportLine extends StatelessWidget {
     } else if (!countsBelow &&
         !anythingReported &&
         report.perDoctor.isNotEmpty) {
-      parts.add(Text(l.t('everyoneOnNumber'), style: base));
+      // A month can have every doctor on his number and still stand short of
+      // cover: the capacity went onto days that could take it while a cover
+      // post had no doctor. Saying "every doctor on their number" there reads as
+      // "the month is complete", which it is not - so the open cover posts are
+      // named first and the numbers sentence follows it.
+      if (report.shortfall > 0) {
+        parts.add(Text(
+            '${l.count('post', report.shortfall)} ${l.t('coverStillOpen')}',
+            style: base));
+        parts.add(Text(l.t('everyoneOnNumber'), style: base));
+      } else {
+        parts.add(Text(l.t('everyoneOnNumber'), style: base));
+      }
     }
 
     if (!countsBelow && report.breaches.isNotEmpty) {
