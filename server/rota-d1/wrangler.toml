@@ -14,3 +14,8 @@ database_id = "REPLACE_WITH_THE_ID_FROM_d1_create"
 # Sessions are signed with this; the real value is set with
 # `wrangler secret put SESSION_SECRET` and never committed.
 SESSION_TTL_SECONDS = "2592000"
+# Local development only. In production the real value is a secret:
+#   wrangler secret put SESSION_SECRET
+# A secret takes precedence over this, so deploying with the secret set never
+# uses the value below.
+SESSION_SECRET = "local-dev-only-change-in-production"

@@ -173,7 +173,7 @@ const may = (member, permission) =>
 export async function handle(request, env) {
   const url = new URL(request.url);
   const db = env.DB;
-  if (url.pathname === '/health') return json({ ok: true });
+  if (url.pathname === '/health') return json({ ok: true, secret: !!env.SESSION_SECRET, db: !!env.DB });
   // The two doors that need no session.
   if (url.pathname === '/register' && request.method === 'POST') return register(request, env, db);
   if (url.pathname === '/login' && request.method === 'POST') return login(request, env, db);
