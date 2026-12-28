@@ -52,9 +52,7 @@ CREATE TABLE IF NOT EXISTS accounts (
   last_seen_at  TEXT
 );
 
--- Who belongs to which department, and as what. One account, one department in
--- this first version: a doctor who works in two hospitals gets a second account
--- later, and the shape here allows it without a migration of the rows.
+-- Who belongs to which department, and as what.
 --
 -- `permissions` is a column and not a branch in the code: a role is a row of
 -- what it may do, so adding a permission is a row, not a release.
@@ -66,7 +64,10 @@ CREATE TABLE IF NOT EXISTS memberships (
   permissions   TEXT NOT NULL DEFAULT '[]', -- JSON list, read by the routes
   doctor_id     TEXT REFERENCES doctors(id) ON DELETE SET NULL,
   created_at    TEXT NOT NULL,
-  UNIQUE (account_id)
+  -- One row per account per department: a head may run more than one department,
+  -- and a doctor may work in more than one. The active one is the department the
+  -- session carries, and only after this table says the account belongs there.
+  UNIQUE (account_id, department_id)
 );
 CREATE INDEX IF NOT EXISTS memberships_by_department ON memberships(department_id, role);
 

@@ -1,0 +1,16 @@
+# Resus-Rota's own worker and its own database. Nothing here is shared with the
+# platform's worker or its data.
+name = "resus-rota"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "resus-rota"
+# The id is filled in by whoever creates the database: `wrangler d1 create resus-rota`.
+database_id = "REPLACE_WITH_THE_ID_FROM_d1_create"
+
+[vars]
+# Sessions are signed with this; the real value is set with
+# `wrangler secret put SESSION_SECRET` and never committed.
+SESSION_TTL_SECONDS = "2592000"
