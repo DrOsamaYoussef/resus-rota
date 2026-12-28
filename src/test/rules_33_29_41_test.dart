@@ -137,8 +137,15 @@ void main() {
 
     test('Tuesday listed first takes the surplus first, and item 5 caps what '
         'one day may hold', () {
+      // The fixture moved to the department whose cover can be whole, on 28
+      // December 2026, by his ruling: «ما ينفعش تقول في فايض في الشهر و في يوم
+      // ناقص شفت اساسي». `_department` asks for three posts on a Monday it has
+      // two doctors for, so its cover can never close and it now carries no
+      // surplus at all (surplus_needs_the_whole_cover_test.dart pins that). The
+      // ordering this test is about needs a month that HAS a surplus.
       final schedule = RosterEngine(
-              _department(order: const [SurplusRow(code: 'A', weekday: 2)]),
+              _departmentRoomOnMonday(
+                  order: const [SurplusRow(code: 'A', weekday: 2)]),
               seed: 202702)
           .generate(2027, 2);
       final posts = _posts(schedule);
@@ -155,16 +162,18 @@ void main() {
         expect(posts[tuesday], 2,
             reason: 'the listed day carries its base post and one surplus');
       }
-      expect(posts['2027-02-01'], 3,
+      expect(posts['2027-02-01'], 2,
           reason: 'Monday is not listed, so the list must not have sent it '
-              'anything and the fallback must not have run');
+              'anything: it keeps its own two posts of cover');
       // Rule 33 item 5, and the reason this assertion was rewritten on 23
       // December: the spread of surplus shifts across days is at most one,
       // which forbids one listed day holding all four while the rest hold none.
       // The earlier assertion here - one Tuesday above three posts - required
       // exactly that and so contradicted the rule it was written to enforce.
+      int basePostsOf(String key) =>
+          DateTime.parse(key).weekday == 1 ? 2 : 1;
       final surplusByDay = {
-        for (final e in posts.entries) e.key: e.value - _basePosts(e.key),
+        for (final e in posts.entries) e.key: e.value - basePostsOf(e.key),
       };
       final counts = surplusByDay.values.toList();
       expect(counts.reduce((a, b) => a > b ? a : b) -

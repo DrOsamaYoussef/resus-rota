@@ -609,7 +609,17 @@ class RosterEngine {
     // the surplus cannot be placed at all - and the month used to say only that
     // capacity went unspent, never why. A head reading "eight doctors under
     // their number" needs the one fact that explains it.
+    // Rule 33 line 113: a month whose cover is not whole carries no surplus.
+    // The report says the count of open cover days and the surplus that was
+    // refused, so a head reads "no surplus" with the reason, never a bare zero.
+    if (a.surplusBlockedDays > 0 && a.surplusBlockedBy > 0) {
+      notes.add(ReportNote('surplusBlockedByCover', {
+        'days': a.surplusBlockedDays,
+        'surplus': a.surplusBlockedBy,
+      }));
+    }
     if (surplus > 0 &&
+        a.surplusBlockedDays == 0 &&
         !config.shiftCodes.any((c) => c.distributable)) {
       final under = [
         for (final d in numbersConfig.doctors)
@@ -1856,6 +1866,22 @@ class _Attempt {
   /// cover is whole - that is the whole point of closing the cover first.
   void _addSurplus(int surplus) {
     if (surplus <= 0) return;
+    // Rule 33, line 113, in his words of 28 December 2026: «اكيد علي الشهر و
+    // اليوم علي الاتنين يعني ما ينفعش تقول في فايض في الشهر و في يوم ناقص شفت
+    // اساسي» - the cover is a precondition of the month, and a day short of a
+    // core shift is the month short of it. So one open cover post anywhere means
+    // no surplus at all: not "no surplus on that day", no surplus in the month.
+    // The count is kept for the report, which has to say why the surplus was
+    // refused and what it would have been.
+    final shortDays = [
+      for (final date in dates)
+        if (!_coverWhole(dateKey(date))) dateKey(date)
+    ];
+    if (shortDays.isNotEmpty) {
+      surplusBlockedDays = shortDays.length;
+      surplusBlockedBy = surplus;
+      return;
+    }
     var placed = 0;
     final surplusOnDay = <String, int>{};
     final frozen = <String>{
@@ -1986,6 +2012,12 @@ class _Attempt {
 
   /// The posts above the cover this attempt actually added.
   int surplusPlacedPosts = 0;
+
+  /// Rule 33 line 113: the days whose cover was not whole when the surplus pass
+  /// ran, and the surplus that was refused because of them. Zero when the cover
+  /// was whole and the pass ran.
+  int surplusBlockedDays = 0;
+  int surplusBlockedBy = 0;
 
   /// Every cover post the month could not fill, with the doctors who could have
   /// taken it. Written by [_audit], read by the report - nothing acts on it.
