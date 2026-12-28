@@ -5,7 +5,7 @@
     tools workspace put --path /tmp/rules_live.json
     python3 tool/rules_hash.py /tmp/rules_live.json
 
-Method (document version 1.23): for each rule in number order its heading and
+Method (document version 1.24): for each rule in number order its heading and
 then its paragraphs; then the engine and verification section, every line in
 order including its title; then the settings table row by row, one line each
 with the cells joined by a single space. Every line whitespace-collapsed, joined
@@ -22,8 +22,8 @@ import sys
 import time
 
 STALE_MINUTES = 15
-EXPECTED_VERSION = '1.23'
-EXPECTED_HASH = 'e8e0a7c80289ab46ab065dc6dd0e8e92ea88266bc5d822db6713db2467bb440c'
+EXPECTED_VERSION = '1.24'
+EXPECTED_HASH = '8b063e58258c96f267ae6662477c821417499400f5dbab01cbdb30f50880e5ef'
 
 
 def collapse(t):
