@@ -895,8 +895,7 @@ class RosterEngine {
         final key = dateKey(date);
         if (absence.covers(key)) continue;
         if (doctor.unavailableDates.contains(key)) continue;
-        if (!doctor.worksWeekends &&
-            config.weekendDays.contains(date.weekday)) {
+        if (!doctor.worksOn(date.weekday, config.weekendDays)) {
           continue;
         }
         var asked = false;
@@ -996,8 +995,7 @@ class RosterEngine {
               if (doctor.unavailableDates.contains(key)) continue;
               if (a._away(doctor.id, key)) continue;
               if (a._beforeStart(doctor.id, key)) continue;
-              if (!doctor.worksWeekends &&
-                  config.weekendDays.contains(date.weekday)) {
+              if (!doctor.worksOn(date.weekday, config.weekendDays)) {
                 continue;
               }
               if (a.worked[key]!.containsKey(doctor.id)) continue;
@@ -1081,8 +1079,7 @@ class RosterEngine {
         }
         final available = !away &&
             !doctor.unavailableDates.contains(key) &&
-            (doctor.worksWeekends ||
-                !config.weekendDays.contains(date.weekday)) &&
+            doctor.worksOn(date.weekday, config.weekendDays) &&
             asked;
         if (available) days++;
         final code = a.worked[key]?[doctor.id];
@@ -1257,8 +1254,10 @@ class RosterEngine {
         if (start != null && start.isNotEmpty && key.compareTo(start) < 0) {
           breaches.add('$key: ${_name(id)} is before his start date (rule 68)');
         }
-        if (!doctor.worksWeekends && config.weekendDays.contains(date.weekday)) {
-          breaches.add('$key: ${_name(id)} does not work weekends');
+        if (!doctor.worksOn(date.weekday, config.weekendDays)) {
+          breaches.add(doctor.blockedByWeekend(date.weekday, config.weekendDays)
+              ? '$key: ${_name(id)} does not work weekends'
+              : '$key: ${_name(id)} does not work that weekday (rule 24)');
         }
       }
     }
@@ -2376,8 +2375,10 @@ class _Attempt {
     if (doctor.unavailableDates.contains(key)) return 'unavailableDates';
     if (_away(doctor.id, key)) return 'leave';
     if (_beforeStart(doctor.id, key)) return 'startDate';
-    if (!doctor.worksWeekends && config.weekendDays.contains(date.weekday)) {
-      return 'worksWeekends';
+    if (!doctor.worksOn(date.weekday, config.weekendDays)) {
+      return doctor.blockedByWeekend(date.weekday, config.weekendDays)
+          ? 'worksWeekends'
+          : 'allowedWeekdays';
     }
     if (worked[key]?.containsKey(doctor.id) ?? false) return 'alreadyWorking';
     final rest = _restBlock(doctor, date, code);
@@ -3620,8 +3621,7 @@ class _Attempt {
             _away(doctor.id, pin.date) ||
             _beforeStart(doctor.id, pin.date) ||
             (pinDate != null &&
-                !doctor.worksWeekends &&
-                config.weekendDays.contains(pinDate.weekday));
+                !doctor.worksOn(pinDate.weekday, config.weekendDays));
         if (onLeave) {
           notes.add(ReportNote('pinDropped', {
             'doctor': doctor.id,
@@ -3856,7 +3856,7 @@ class _Attempt {
       if (_away(doctor.id, key)) continue;
       // Rule 68: nor are the days before his contract starts.
       if (_beforeStart(doctor.id, key)) continue;
-      if (!doctor.worksWeekends && config.weekendDays.contains(date.weekday)) {
+      if (!doctor.worksOn(date.weekday, config.weekendDays)) {
         continue;
       }
       if (!_restAllows(doctor, date, code)) continue;
@@ -4116,7 +4116,7 @@ class _Attempt {
     if (doctor.unavailableDates.contains(key)) return false;
     if (_away(doctor.id, key)) return false;
     if (_beforeStart(doctor.id, key)) return false;
-    if (!doctor.worksWeekends && config.weekendDays.contains(date.weekday)) {
+    if (!doctor.worksOn(date.weekday, config.weekendDays)) {
       return false;
     }
     return _restAllows(doctor, date, code);
@@ -4153,7 +4153,7 @@ class _Attempt {
             if ((need[holder] ?? 0) >= 0) continue;
             if (!under.allows(slot.code)) continue;
             if (under.unavailableDates.contains(key)) continue;
-            if (!under.worksWeekends && config.weekendDays.contains(date.weekday)) {
+            if (!under.worksOn(date.weekday, config.weekendDays)) {
               continue;
             }
             if (!_restAllows(under, date, slot.code)) continue;
@@ -4956,7 +4956,7 @@ class _Attempt {
     if (doctor.unavailableDates.contains(key)) return false;
     if (_away(doctor.id, key)) return false;
     if (_beforeStart(doctor.id, key)) return false;
-    if (!doctor.worksWeekends && config.weekendDays.contains(date.weekday)) {
+    if (!doctor.worksOn(date.weekday, config.weekendDays)) {
       return false;
     }
     return true;
@@ -5289,7 +5289,7 @@ class _Attempt {
               if (worked[key]!.containsKey(doctor.id)) continue;
               if (!doctor.allows(other.code)) continue;
               if (doctor.unavailableDates.contains(key)) continue;
-              if (!doctor.worksWeekends && config.weekendDays.contains(date.weekday)) {
+              if (!doctor.worksOn(date.weekday, config.weekendDays)) {
                 continue;
               }
               if (!_restAllows(doctor, date, other.code)) continue;
@@ -5334,7 +5334,7 @@ class _Attempt {
             if (worked[key]!.containsKey(doctor.id)) continue;
             if (!doctor.allows(slot.code)) continue;
             if (doctor.unavailableDates.contains(key)) continue;
-            if (!doctor.worksWeekends && config.weekendDays.contains(date.weekday)) {
+            if (!doctor.worksOn(date.weekday, config.weekendDays)) {
               continue;
             }
             if (!_restAllows(doctor, date, slot.code)) continue;

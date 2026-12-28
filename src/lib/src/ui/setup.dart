@@ -2593,6 +2593,9 @@ class _DoctorsTab extends StatelessWidget {
     final startDate = TextEditingController(text: doctor.startDate ?? '');
     final leftDate = TextEditingController(text: doctor.leftDate ?? '');
     final allowed = {...doctor.allowedCodes};
+    // Rule 24: his days, beside his codes and in the same shape. Empty means
+    // every day, so a head who never touches this sees no change at all.
+    final allowedDays = {...doctor.allowedWeekdays};
     var worksWeekends = doctor.worksWeekends;
     // Why Save did nothing, said in the dialog rather than in silence.
     String? problem;
@@ -2705,6 +2708,30 @@ class _DoctorsTab extends StatelessWidget {
                       ),
                   ],
                 ),
+                const SizedBox(height: 10),
+                Text(l.t('allowedWeekdays'),
+                    style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (var day = 1; day <= 7; day++)
+                      FilterChip(
+                        label: Text(l.weekdayShort(day)),
+                        selected: allowedDays.contains(day),
+                        onSelected: (selected) => setDialogState(() {
+                          if (selected) {
+                            allowedDays.add(day);
+                          } else {
+                            allowedDays.remove(day);
+                          }
+                        }),
+                      ),
+                  ],
+                ),
+                Text(l.t('allowedWeekdaysHint'),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: paletteOf(context).muted)),
                 const SizedBox(height: 6),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -2782,6 +2809,7 @@ class _DoctorsTab extends StatelessWidget {
                         doctor.targetShifts,
                     allowedCodes: allowed.toList(),
                     worksWeekends: worksWeekends,
+                    allowedWeekdays: allowedDays,
                     startDate: startKey,
                     clearStartDate: startKey == null,
                     leftDate: leftKey,

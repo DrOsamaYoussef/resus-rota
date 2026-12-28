@@ -520,9 +520,16 @@ class Validator {
               key: 'leaveNotAllowed',
               args: {'code': slot.code}));
         }
-        if (!doctor.worksWeekends && config.weekendDays.contains(date.weekday)) {
-          leave.add(RuleBreach('worked a weekend day',
-              doctor: doctor.name, date: key, key: 'weekend'));
+        if (!doctor.worksOn(date.weekday, config.weekendDays)) {
+          final weekend =
+              doctor.blockedByWeekend(date.weekday, config.weekendDays);
+          leave.add(RuleBreach(
+              weekend
+                  ? 'worked a weekend day'
+                  : 'worked a weekday his row does not allow',
+              doctor: doctor.name,
+              date: key,
+              key: weekend ? 'weekend' : 'weekday'));
         }
       }
     }
@@ -1374,7 +1381,7 @@ class Validator {
           if (start != null && start.isNotEmpty && key.compareTo(start) < 0) {
             continue;
           }
-          if (!doctor.worksWeekends && config.weekendDays.contains(date.weekday)) {
+          if (!doctor.worksOn(date.weekday, config.weekendDays)) {
             continue;
           }
           ladderBreaches.add(RuleBreach(

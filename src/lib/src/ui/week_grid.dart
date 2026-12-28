@@ -611,9 +611,11 @@ class SlotEditSheetState extends State<SlotEditSheet> {
     final key = dateKey(widget.date);
     if (!doctor.allows(code)) return l.t('editNotAllowed');
     if (doctor.unavailableDates.contains(key)) return l.t('editOnLeave');
-    if (!doctor.worksWeekends &&
-        widget.config.weekendDays.contains(widget.date.weekday)) {
-      return l.t('editWeekend');
+    if (!doctor.worksOn(widget.date.weekday, widget.config.weekendDays)) {
+      return doctor.blockedByWeekend(
+              widget.date.weekday, widget.config.weekendDays)
+          ? l.t('editWeekend')
+          : l.t('editWeekday');
     }
     return null;
   }

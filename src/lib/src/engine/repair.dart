@@ -443,7 +443,7 @@ class _Repairer {
     for (final key in keys) {
       if (locked.contains(key)) continue;
       final date = parseDateKey(key);
-      if (!under.worksWeekends && config.weekendDays.contains(date.weekday)) {
+      if (!under.worksOn(date.weekday, config.weekendDays)) {
         continue;
       }
       if (under.unavailableDates.contains(key)) continue;
@@ -562,7 +562,7 @@ class _Repairer {
     if (!doctor.allows(code)) return false;
     if (doctor.unavailableDates.contains(key)) return false;
     final date = parseDateKey(key);
-    if (!doctor.worksWeekends && config.weekendDays.contains(date.weekday)) {
+    if (!doctor.worksOn(date.weekday, config.weekendDays)) {
       return false;
     }
     return _runOk(doctor, key, code) && _gapOk(doctor, key, code);

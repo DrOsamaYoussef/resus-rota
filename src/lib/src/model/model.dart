@@ -580,6 +580,14 @@ class Doctor {
   /// [unavailableDates], so the engine and the sheet agree by construction.
   final List<LeaveRange> leave;
   final bool worksWeekends;
+
+  /// Rule 24: which weekdays he works are properties of his row, the same way
+  /// his codes are. 1 = Monday ... 7 = Sunday, as DateTime.weekday reads it.
+  ///
+  /// Empty means every day, exactly as an empty [allowedCodes] means every
+  /// code, so a row saved before this field existed builds the month it built
+  /// before it - the field cannot move a roster that never set it.
+  final Set<int> allowedWeekdays;
   final List<Pin> pins;
 
   /// Rule 68, item 1: the day this doctor's contract starts, as yyyy-MM-dd.
@@ -615,6 +623,7 @@ class Doctor {
     this.unavailableDates = const [],
     this.leave = const [],
     this.worksWeekends = true,
+    this.allowedWeekdays = const {},
     this.pins = const [],
     this.overtimeShifts = 0,
     this.startDate,
@@ -623,6 +632,24 @@ class Doctor {
 
   bool allows(String code) =>
       allowedCodes.isEmpty || allowedCodes.contains(code);
+
+  /// The department's weekend, and nothing else. Kept apart from the row's own
+  /// days so a reason can say which of the two stopped him.
+  bool blockedByWeekend(int weekday, List<int> weekendDays) =>
+      !worksWeekends && weekendDays.contains(weekday);
+
+  /// His row's own days, and nothing else.
+  bool blockedByWeekdays(int weekday) =>
+      allowedWeekdays.isNotEmpty && !allowedWeekdays.contains(weekday);
+
+  /// The one weekday test the whole app asks.
+  ///
+  /// Rule 24 makes the days properties of his row, so a condition written out
+  /// in one place and forgotten in another is a defect, not a variation: the
+  /// generator, the repair pass, the validator, the open-post reason and the
+  /// grid's edit guard all come through here.
+  bool worksOn(int weekday, List<int> weekendDays) =>
+      !blockedByWeekend(weekday, weekendDays) && !blockedByWeekdays(weekday);
 
   Doctor copyWith({
     String? id,
@@ -636,6 +663,7 @@ class Doctor {
     List<String>? unavailableDates,
     List<LeaveRange>? leave,
     bool? worksWeekends,
+    Set<int>? allowedWeekdays,
     List<Pin>? pins,
     int? overtimeShifts,
     String? startDate,
@@ -660,6 +688,7 @@ class Doctor {
         unavailableDates: unavailableDates ?? this.unavailableDates,
         leave: leave ?? this.leave,
         worksWeekends: worksWeekends ?? this.worksWeekends,
+        allowedWeekdays: allowedWeekdays ?? this.allowedWeekdays,
         pins: pins ?? this.pins,
         overtimeShifts: overtimeShifts ?? this.overtimeShifts,
         startDate: clearStartDate ? null : (startDate ?? this.startDate),
@@ -678,6 +707,10 @@ class Doctor {
         'preferredCodes': preferredCodes,
         'unavailableDates': unavailableDates,
         'worksWeekends': worksWeekends,
+        // Written only when it says something, so every row that never set it
+        // stays byte for byte the row it was.
+        if (allowedWeekdays.isNotEmpty)
+          'allowedWeekdays': (allowedWeekdays.toList()..sort()),
         'pins': pins.map((p) => p.toJson()).toList(),
         if (overtimeShifts != 0) 'overtimeShifts': overtimeShifts,
         if (startDate != null) 'startDate': startDate,
@@ -741,6 +774,9 @@ class Doctor {
             .cast<String>()
             .toList(),
         worksWeekends: (j['worksWeekends'] as bool?) ?? true,
+        allowedWeekdays: ((j['allowedWeekdays'] as List?) ?? const [])
+            .map((e) => (e as num).toInt())
+            .toSet(),
         overtimeShifts: (j['overtimeShifts'] as num?)?.toInt() ?? 0,
         startDate: j['startDate'] as String?,
         leftDate: j['leftDate'] as String?,
@@ -2161,13 +2197,12 @@ String openPostReason(DepartmentConfig config, Map<String, List<Slot>> days,
     Map<String, int> counts, String key, String code) {
   final date = parseDateKey(key);
   final shift = config.shiftByCode(code);
-  final weekend = config.weekendDays.contains(date.weekday);
   var restBlocks = false;
   var blockLimits = false;
   for (final doctor in config.doctors) {
     if (!doctor.allows(code)) continue;
     if (doctor.unavailableDates.contains(key)) continue;
-    if (!doctor.worksWeekends && weekend) continue;
+    if (!doctor.worksOn(date.weekday, config.weekendDays)) continue;
     if ((days[key] ?? const <Slot>[]).any((s) => s.doctorId == doctor.id)) {
       continue; // he already holds a post that day
     }
