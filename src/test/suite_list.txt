@@ -18,6 +18,7 @@ test/departed_left_date_test.dart
 test/department_field_focus_test.dart
 test/device_solver_route_test.dart
 test/doctor_account_month_test.dart
+test/doctor_draft_month_test.dart
 test/doctor_link_entry_test.dart
 test/doctor_row_link_test.dart
 test/doctor_target_test.dart
