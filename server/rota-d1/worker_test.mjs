@@ -268,5 +268,39 @@ const check = (name, ok, detail = '') => {
     && membership.params[2] === 'dept-a' && doctorRow.params[1] === 'dept-a');
 }
 
+// 13. The doctor's month is the one he asked for: February asked for is not
+// January handed over, and a month that is not approved answers not_found.
+{
+  const doctorA = { account_id: 'acc-doc', department_id: 'dept-a', role: 'doctor',
+    permissions: '[]', doctor_id: 'doc-1' };
+  const tA = await token('acc-doc', 'dept-a');
+  const dbJan = fakeDb({ member: doctorA, month: { id: 'dept-a|2027-01', year: 2027,
+    month: 1, document: '{"days":{}}', document_sha256: 'x', approved_at: 'now' } });
+  const jan = await handle(req('/doctor/month?year=2027&month=1', { bearer: tA }), env(dbJan));
+  const janQuery = dbJan.calls.find((c) => c.sql.includes('FROM months'));
+  check('asking for January filters on January',
+    jan.status === 200 && janQuery.sql.includes('year = ?2') && janQuery.params[1] === 2027
+      && janQuery.params[2] === 1);
+  const dbFeb = fakeDb({ member: doctorA, month: null });
+  const feb = await handle(req('/doctor/month?year=2027&month=2', { bearer: tA }), env(dbFeb));
+  check('asking for a month that is not approved answers not_found, not another month',
+    feb.status === 404 && (await feb.json()).error === 'not_found');
+  const dbNone = fakeDb({ member: doctorA, month: null });
+  const newest = await handle(req('/doctor/month', { bearer: tA }), env(dbNone));
+  const noneQuery = dbNone.calls.find((c) => c.sql.includes('FROM months'));
+  check('with no month asked for it answers the newest approved one',
+    newest.status === 404 && !noneQuery.sql.includes('year = ?2'));
+}
+
+// 14. A session signed for a department the account is not a member of: 403 on
+// the doctor route too, with no query sent.
+{
+  const t = await token('acc-doc', 'dept-c');
+  const db = fakeDb({ member: null });
+  const res = await handle(req('/doctor/month?year=2027&month=1', { bearer: t }), env(db));
+  check('a doctor\'s session naming a department he is not in is refused, no query sent',
+    res.status === 403 && !db.calls.some((c) => c.sql.includes('FROM months')));
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

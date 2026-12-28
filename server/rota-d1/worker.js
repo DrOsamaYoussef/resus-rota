@@ -272,20 +272,29 @@ export async function handle(request, env) {
     return json({ doctor_id: doctorId, account_id: accountId, department_id: member.departmentId }, 201);
   }
 
-  // The doctor's month: the newest approved one in his own department, and
-  // nothing else. A draft is never returned here, whatever it is called.
+  // The doctor's month: the month he asked for, and only if it is approved, in
+  // his own department. A month that is not there, or is not approved, answers
+  // not_found - it never falls back to another month, because a doctor handed
+  // January when he asked for February is being shown a month he did not choose.
+  // With no year and month given, the newest approved month is the answer.
   if (url.pathname === '/doctor/month' && request.method === 'GET') {
     if (!member.doctorId) return json({ error: 'not_a_doctor' }, 403);
+    const askedYear = url.searchParams.get('year');
+    const askedMonth = url.searchParams.get('month');
+    const scoped = askedYear !== null && askedMonth !== null;
     const row = await db
       .prepare(
         `SELECT id, year, month, document, document_sha256, approved_at
            FROM months
           WHERE department_id = ?1 AND state = 'approved'
+            ${scoped ? 'AND year = ?2 AND month = ?3' : ''}
           ORDER BY year DESC, month DESC LIMIT 1`,
       )
-      .bind(member.departmentId)
+      .bind(...(scoped
+        ? [member.departmentId, Number(askedYear), Number(askedMonth)]
+        : [member.departmentId]))
       .first();
-    if (!row) return json({ error: 'no_approved_month' }, 404);
+    if (!row) return json({ error: 'not_found' }, 404);
     return json({ month: { ...row, document: JSON.parse(row.document) } });
   }
 
