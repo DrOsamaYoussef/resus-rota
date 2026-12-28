@@ -1103,6 +1103,14 @@ class _SevenDaysCard extends StatelessWidget {
       final known = cov != null;
       final covered = cov?.filled ?? 0;
       final needed = cov?.required.length ?? 0;
+      // His decision of 28 December 2026: «المهم يدل علي عدد الاطباء مش
+      // البوستات». The strip showed the cover ratio - filled cover posts over
+      // required ones - so a day with five doctors working read "4/4" and the
+      // head counted five. The number is the doctors with a shift on that day,
+      // cover and surplus alike, and it is the same list the day sheet shows.
+      final onDuty = (schedule?.days[dateKey(day)] ?? const <Slot>[])
+          .where((slot) => slot.doctorId != null)
+          .length;
       final short = needed > 0 && covered < needed;
       // The day's number is navy on today, amber on a short day, ink on the
       // rest; the ratio under it is quiet unless the day is short.
@@ -1151,9 +1159,7 @@ class _SevenDaysCard extends StatelessWidget {
                 Text(
                   // No rota, no ratio: one dash in the quiet ink, so the strip
                   // never reads an unknown day as an empty one.
-                  known
-                      ? '${l.digits('$covered')}/${l.digits('$needed')}'
-                      : '\u2014',
+                  known ? l.digits('$onDuty') : '\u2014',
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
