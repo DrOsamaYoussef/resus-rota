@@ -49,24 +49,42 @@ void main() {
         ],
       );
 
-  /// The JSON as it crosses the isolate boundary, with the generation clock set
-  /// to one fixed value. A JSON round trip, so both sides are compared as the
-  /// same shape they are actually serialised to.
+  /// The fields that record how the run went, not what the month is.
+  ///
+  /// A named exception, written down here rather than handled quietly inside
+  /// the comparison: two runs of the same inputs cannot agree on the clock, so
+  /// these are pinned before comparing and every other path must match to the
+  /// character. A NEW field that differs is not excused - it fails the test -
+  /// because the alternative is a property that erodes one pin at a time until
+  /// "same inputs, same month" means "except whatever we decided not to look
+  /// at". Adding a field here is a decision, and it has to be written on this
+  /// list with its reason:
+  ///
+  ///   terms.takenAt         when the month's terms were taken (rule 8/66)
+  ///   report.searchMs       how long the search took
+  ///   report.searchAttempts how many attempts it spent before the clock or the
+  ///                         budget stopped it
+  const generationClockPaths = <String>{
+    'terms.takenAt',
+    'report.searchMs',
+    'report.searchAttempts',
+  };
+
+  /// The JSON as it crosses the isolate boundary, with the fields on
+  /// [generationClockPaths] set to one fixed value. A JSON round trip, so both
+  /// sides are compared as the same shape they are actually serialised to.
   Map<String, dynamic> neutral(Map<String, dynamic> json) {
     final copy = jsonDecode(jsonEncode(json)) as Map<String, dynamic>;
-    final terms = copy['terms'];
-    if (terms is Map<String, dynamic> && terms.containsKey('takenAt')) {
-      terms['takenAt'] = '1970-01-01T00:00:00';
-    }
-    // The search's own clock is the second wall-clock the month now carries:
-    // how long it took and how many attempts it spent. Both are properties of
-    // the run, not of the month, and two runs of the same inputs cannot agree on
-    // them - so they are neutralised the same way takenAt is, and for the same
-    // reason. Every other path still has to match exactly.
-    final report = copy['report'];
-    if (report is Map<String, dynamic>) {
-      if (report.containsKey('searchMs')) report['searchMs'] = 0;
-      if (report.containsKey('searchAttempts')) report['searchAttempts'] = 0;
+    for (final path in generationClockPaths) {
+      final parts = path.split('.');
+      Object? node = copy;
+      for (var i = 0; i < parts.length - 1; i++) {
+        node = node is Map ? node[parts[i]] : null;
+      }
+      final last = parts.last;
+      if (node is Map<String, dynamic> && node.containsKey(last)) {
+        node[last] = last == 'takenAt' ? '1970-01-01T00:00:00' : 0;
+      }
     }
     return copy;
   }
@@ -112,7 +130,16 @@ void main() {
       // ignore: avoid_print
       print('DIFF PATH $path');
     }
-    expect(paths, isEmpty, reason: '$reason. Differing paths: $paths');
+    // A field that differs is either a declared run-clock exception or a real
+    // disagreement. Nothing else is allowed to slip through, which is what stops
+    // a third timing field being added and pinned the same quiet way.
+    final undeclared = [
+      for (final path in paths)
+        if (!generationClockPaths.contains(path)) path
+    ];
+    expect(undeclared, isEmpty,
+        reason: '$reason. Fields that differ and are NOT on the run-clock list: '
+            '$undeclared');
     expect(backgroundJson, equals(directJson), reason: reason);
   }
 
