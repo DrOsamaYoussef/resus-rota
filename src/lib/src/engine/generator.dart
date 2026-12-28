@@ -1930,8 +1930,14 @@ class _Attempt {
         if (days[key]!.isEmpty) continue;
         final code = days[key]!.first.code;
         if (!canCarry(key, code)) continue;
-        if (named.contains('$key|$code')) continue;
-        named.add('$key|$code');
+        // Rule 33 item 4: there is no per-day maximum on the surplus posts, only
+        // the fairness tolerance in item 5. This loop used to remember the pair
+        // it had just used and skip it for ever, which made one extra per day a
+        // cap nobody wrote: a month with capacity for 51 extras stopped at 31
+        // (one per day) and left every doctor under his number, then reported
+        // the rest of the surplus as unplaced beside a complete cover. The
+        // tolerance inside [canCarry] is what stops the pass, not a memory of
+        // what it already did.
         put(key, code);
         moved = true;
       }
