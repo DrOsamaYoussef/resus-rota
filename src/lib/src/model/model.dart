@@ -133,7 +133,14 @@ class ShiftCode {
     this.night = false,
     this.noHours = false,
     this.kind = 'clinical',
-    this.distributable = false,
+    // His decision of 28 December 2026, 07:00: a new code starts OPEN. A
+    // department that never touched the switch kept a cover-only month - eight
+    // doctors at eighteen placing 93 of 144 posts and all eight finishing under
+    // their number - because the default was closed and nothing said so. The
+    // default is the new code's; a stored department keeps the value it saved,
+    // and `fromJson` still reads a missing flag as false so old settings do not
+    // change under a head who never chose this.
+    this.distributable = true,
   });
 
   /// Rule 20: only a clinical shift covers a day.
