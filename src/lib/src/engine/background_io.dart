@@ -26,7 +26,8 @@ class BackgroundGeneration {
       DateTime? frozenUntil,
       YearLedger? ledger,
       int attempts = 600,
-      void Function(int done, int total)? onProgress}) async {
+      void Function(int done, int total)? onProgress,
+      void Function(GenerationStatus status)? onStatus}) async {
     final port = ReceivePort();
     _port = port;
     final payload = <String, dynamic>{
@@ -50,6 +51,8 @@ class BackgroundGeneration {
       if (progress is List) {
         onProgress?.call(
             (progress[0] as num).toInt(), (progress[1] as num).toInt());
+        final status = got['status'];
+        if (status is Map) onStatus?.call(_statusFrom(status));
         continue;
       }
       map = got;
@@ -72,6 +75,23 @@ class BackgroundGeneration {
     _isolate = null;
     _port?.close();
     _port = null;
+  }
+
+  /// The status as it crossed the isolate: plain values, no objects.
+  static GenerationStatus _statusFrom(Map raw) {
+    final map = raw.cast<String, dynamic>();
+    int at(String key) => (map[key] as num?)?.toInt() ?? 0;
+    return GenerationStatus(
+      stage: (map['stage'] as String?) ?? '',
+      stageIndex: at('stageIndex'),
+      stages: at('stages'),
+      attempts: at('attempts'),
+      attemptBudget: at('attemptBudget'),
+      covered: at('covered'),
+      required: at('required'),
+      elapsedMs: at('elapsedMs'),
+      ceilingMs: at('ceilingMs'),
+    );
   }
 
   static void _entry(List<Object> args) {
@@ -106,6 +126,20 @@ class BackgroundGeneration {
               (payload['month'] as num).toInt(),
               onAttempt: (done, total) => send.send({
                     'progress': [done, total]
+                  }),
+              onStatus: (status) => send.send({
+                    'progress': [status.attempts, status.attemptBudget],
+                    'status': {
+                      'stage': status.stage,
+                      'stageIndex': status.stageIndex,
+                      'stages': status.stages,
+                      'attempts': status.attempts,
+                      'attemptBudget': status.attemptBudget,
+                      'covered': status.covered,
+                      'required': status.required,
+                      'elapsedMs': status.elapsedMs,
+                      'ceilingMs': status.ceilingMs,
+                    },
                   }));
       send.send({'ok': schedule.toJson()});
     } catch (e) {

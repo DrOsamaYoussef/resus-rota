@@ -108,6 +108,42 @@ class GatherGuard {
   }
 }
 
+/// What the search is doing, as the four numbers the head watches.
+///
+/// Every field is something that changes while the build runs; a number that
+/// does not move is not on the bar. The stage is one of the seven in
+/// [FairnessStage], named by the first one the best month so far has not yet
+/// cleared - the thing the search is still being held back by, which is the
+/// only stage worth showing while the attempts are running.
+class GenerationStatus {
+  /// The stage's own name, from the seven. The screen turns it into words.
+  final String stage;
+  final int stageIndex;
+  final int stages;
+
+  final int attempts;
+  final int attemptBudget;
+
+  /// Posts of the cover the best month so far holds, of the posts asked for.
+  final int covered;
+  final int required;
+
+  final int elapsedMs;
+  final int ceilingMs;
+
+  const GenerationStatus({
+    required this.stage,
+    required this.stageIndex,
+    required this.stages,
+    required this.attempts,
+    required this.attemptBudget,
+    required this.covered,
+    required this.required,
+    required this.elapsedMs,
+    required this.ceilingMs,
+  });
+}
+
 class RosterEngine {
   final DepartmentConfig config;
 
@@ -199,10 +235,12 @@ class RosterEngine {
   /// caller that can wait - the isolate, a test - shows a real count instead of
   /// a spinner that says nothing.
   MonthSchedule generate(int year, int month,
-      {void Function(int done, int total)? onAttempt}) {
+      {void Function(int done, int total)? onAttempt,
+      void Function(GenerationStatus status)? onStatus}) {
     final search = _beginSearch(year, month);
     while (search.step()) {
       onAttempt?.call(search.done(), search.total);
+      onStatus?.call(search.status());
     }
     return search.result();
   }
@@ -223,16 +261,19 @@ class RosterEngine {
     int year,
     int month, {
     void Function(int done, int total)? onProgress,
+    void Function(GenerationStatus status)? onStatus,
     bool Function()? cancelled,
     Duration pause = Duration.zero,
   }) async {
     final search = _beginSearch(year, month);
     onProgress?.call(0, search.total);
+    onStatus?.call(search.status());
     // One frame before the first attempt, so the progress the caller just set
     // reaches the screen before the engine takes the thread.
     await Future<void>.delayed(pause);
     while (search.step()) {
       onProgress?.call(search.done(), search.total);
+      onStatus?.call(search.status());
       if (cancelled?.call() ?? false) return null;
       await Future<void>.delayed(pause);
     }
@@ -399,8 +440,13 @@ class RosterEngine {
     // first, and changeable (rule 74 item 3). The ceiling is the department's;
     // the work estimate below only lowers it so the screen answers in time.
     final ceiling = config.rules.searchBudgetAttempts;
-    final deadline = DateTime.now()
-        .add(Duration(minutes: config.rules.searchBudgetMinutes));
+    final started = DateTime.now();
+    final deadline =
+        started.add(Duration(minutes: config.rules.searchBudgetMinutes));
+    // The two live numbers besides the attempts: what the best month so far
+    // holds of the cover, and the first of the seven stages it has not cleared.
+    var coveredNow = 0;
+    var stageNow = (FairnessStage.values.first.name, 0);
     final budget =
         (attempts <= 8 ? attempts : scaled.clamp(8, attempts)).clamp(1, ceiling);
     var a = 0;
@@ -446,6 +492,16 @@ class RosterEngine {
       // the months in the pool. Checking every candidate made a thirty-doctor
       // department take minutes.
       final values = attempt.stageValues(ledger);
+      // The cover this month holds, and the stage it is still held back by. A
+      // stage whose value is zero is cleared; the first that is not is the one
+      // the search is still working on, and the only one worth naming.
+      coveredNow = requirement - values.coverUnfilled;
+      for (var i = 0; i < FairnessStage.values.length; i++) {
+        if (values.valueOf(FairnessStage.values[i]) > 0) {
+          stageNow = (FairnessStage.values[i].name, i);
+          break;
+        }
+      }
       final entry = _Pooled(attempt, values);
       if (pool.length < 6) {
         pool.add(entry);
@@ -530,7 +586,17 @@ class RosterEngine {
       return built;
     }
 
-    return _Search(step, result, budget, () => a);
+    return _Search(step, result, budget, () => a, () => GenerationStatus(
+          stage: stageNow.$1,
+          stageIndex: stageNow.$2,
+          stages: FairnessStage.values.length,
+          attempts: a,
+          attemptBudget: budget,
+          covered: coveredNow,
+          required: requirement,
+          elapsedMs: DateTime.now().difference(started).inMilliseconds,
+          ceilingMs: deadline.difference(started).inMilliseconds,
+        ));
   }
 
   GenerationReport _report(_Attempt a, List<DateTime> dates,
@@ -5740,10 +5806,11 @@ class UnspentCapacity {
 /// [done] is how many have run; [total] is the budget the department's settings
 /// allowed; [result] is the month, and only answers once [step] has said no.
 class _Search {
-  _Search(this.step, this.result, this.total, this.done);
+  _Search(this.step, this.result, this.total, this.done, this.status);
 
   final bool Function() step;
   final MonthSchedule Function() result;
   final int total;
   final int Function() done;
+  final GenerationStatus Function() status;
 }

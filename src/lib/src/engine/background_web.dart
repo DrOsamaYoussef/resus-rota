@@ -22,7 +22,8 @@ class BackgroundGeneration {
       DateTime? frozenUntil,
       YearLedger? ledger,
       int attempts = 600,
-      void Function(int done, int total)? onProgress}) async {
+      void Function(int done, int total)? onProgress,
+      void Function(GenerationStatus status)? onStatus}) async {
     _stopped = false;
     // One frame for the progress dialog to reach the screen before the engine
     // takes the thread.
@@ -39,7 +40,9 @@ class BackgroundGeneration {
             frozenUntil: frozenUntil,
             ledger: ledger)
         .generateChunked(year, month,
-            onProgress: onProgress, cancelled: () => _stopped);
+            onProgress: onProgress,
+            onStatus: onStatus,
+            cancelled: () => _stopped);
   }
 
   /// Stops the work. The engine leaves at the next attempt boundary - a safe

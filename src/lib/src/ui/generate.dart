@@ -9,6 +9,7 @@ import '../engine/device_engine.dart';
 import '../engine/device_host.dart';
 import '../engine/device_solve.dart';
 import '../engine/engine_route.dart';
+import '../engine/generator.dart' show GenerationStatus;
 import '../engine/month_engine.dart';
 import '../l10n/l10n.dart';
 import '../model/model.dart';
@@ -438,6 +439,11 @@ class GenerationProgressDialog extends StatelessWidget {
   /// How many attempts the search has run of how many it was allowed. Null when
   /// the caller cannot say, in which case the dialog says nothing about it.
   final ValueListenable<(int, int)?>? progress;
+
+  /// The search's four live numbers: the stage it is held back by, the attempt
+  /// it is on, the cover the best month so far holds, and the clock. Null when
+  /// the caller has nothing to say, and then the dialog says nothing.
+  final ValueListenable<GenerationStatus?>? status;
   final VoidCallback? onStop;
 
   const GenerationProgressDialog(
@@ -445,6 +451,7 @@ class GenerationProgressDialog extends StatelessWidget {
       required this.elapsed,
       this.ceiling,
       this.progress,
+      this.status,
       this.onStop});
 
   @override
@@ -496,6 +503,32 @@ class GenerationProgressDialog extends StatelessWidget {
                       ),
                       Text(l.t('generateProgressLabel'),
                           style: Theme.of(context).textTheme.bodySmall),
+                      if (status != null)
+                        ValueListenableBuilder<GenerationStatus?>(
+                          valueListenable: status!,
+                          builder: (context, s, _) {
+                            if (s == null) return const SizedBox.shrink();
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${l.t('generateStage')} '
+                                  '${l.t('stage_${s.stage}')}',
+                                  style:
+                                      Theme.of(context).textTheme.bodyMedium,
+                                ),
+                                Text(
+                                  l.t('generateCoverage')
+                                      .replaceAll('{done}', l.digits('${s.covered}'))
+                                      .replaceAll('{total}', l.digits('${s.required}')),
+                                  style:
+                                      Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ],
+                            );
+                          },
+                        ),
                     ],
                   ),
                 );
@@ -737,6 +770,7 @@ Future<MonthGeneration> generateMonthWithProgress(
   }
   final elapsed = ValueNotifier<Duration>(Duration.zero);
   final progress = ValueNotifier<(int, int)?>(null);
+  final status = ValueNotifier<GenerationStatus?>(null);
   final watch = Stopwatch()..start();
   final ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
     elapsed.value = watch.elapsed;
@@ -754,13 +788,15 @@ Future<MonthGeneration> generateMonthWithProgress(
         ceiling: Duration(
             minutes: store.activeDepartment?.rules.searchBudgetMinutes ?? 2),
         progress: progress,
+        status: status,
         onStop: store.stopGeneration,
       );
     },
   );
   try {
     return await store.generateMonth(year: year, month: month,
-        onProgress: (done, total) => progress.value = (done, total));
+        onProgress: (done, total) => progress.value = (done, total),
+        onStatus: (s) => status.value = s);
   } finally {
     ticker.cancel();
     watch.stop();
@@ -771,5 +807,6 @@ Future<MonthGeneration> generateMonthWithProgress(
     await dialog;
     elapsed.dispose();
     progress.dispose();
+    status.dispose();
   }
 }

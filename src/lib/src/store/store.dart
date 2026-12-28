@@ -2134,7 +2134,8 @@ class AppStore extends ChangeNotifier implements RosterStore {
   Future<MonthGeneration> generateMonth(
       {int? year,
       int? month,
-      void Function(int done, int total)? onProgress}) async {
+      void Function(int done, int total)? onProgress,
+      void Function(GenerationStatus status)? onStatus}) async {
     final blocked = generationBlockerKey(year: year, month: month);
     if (blocked != null) return MonthGeneration(blockedKey: blocked);
     generationStopped = false;
@@ -2218,6 +2219,7 @@ class AppStore extends ChangeNotifier implements RosterStore {
         previousMonth: previous,
         existing: standing,
         onProgress: onProgress,
+        onStatus: onStatus,
       );
       if (schedule == null) {
         return MonthGeneration(

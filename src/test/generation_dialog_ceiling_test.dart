@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:resus_rota/src/engine/generator.dart' show GenerationStatus;
 import 'package:resus_rota/src/ui/generate.dart';
 
 /// The bar's time line: how long it has taken, against what it is allowed.
@@ -42,14 +43,29 @@ void main() {
     addTearDown(tester.view.reset);
     final elapsed = ValueNotifier(const Duration(milliseconds: 41200));
     final progress = ValueNotifier<(int, int)?>((37, 200));
+    final status = ValueNotifier<GenerationStatus?>(
+      const GenerationStatus(
+        stage: 'numbers',
+        stageIndex: 1,
+        stages: 7,
+        attempts: 37,
+        attemptBudget: 200,
+        covered: 168,
+        required: 186,
+        elapsedMs: 41200,
+        ceilingMs: 120000,
+      ),
+    );
     addTearDown(elapsed.dispose);
     addTearDown(progress.dispose);
+    addTearDown(status.dispose);
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: GenerationProgressDialog(
           elapsed: elapsed,
           ceiling: const Duration(minutes: 2),
           progress: progress,
+          status: status,
           onStop: () {},
         ),
       ),
