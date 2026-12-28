@@ -71,6 +71,31 @@ void main() {
         reason: 'nothing in the number path may raise a written zero to one');
   });
 
+  test('a written four and a written two are built as four and two', () {
+    // The backup of 28 December 2026 carried 4 and 2 on the month and the build
+    // reported "4 shifts against a number of 8": the numbers the head wrote were
+    // prorated a second time on the way to the build.
+    final config = department();
+    final terms = const MonthTerms(numbers: {'doc-part': 4, 'doc-two': 2});
+    final month = RosterEngine(config, seed: 5, existing: MonthSchedule(
+      year: 2026,
+      month: 12,
+      days: const {},
+      report: const GenerationReport(required: 31, filled: 0),
+      terms: terms,
+    )).generate(2026, 12);
+    expect(month.report.targets['doc-part'], 4,
+        reason: 'a written 4 is built as 4, whatever the contract days are');
+    expect(month.report.targets['doc-two'], 2,
+        reason: 'a written 2 is built as 2');
+    final lines = month.report.notes
+        .where((n) => n.code == 'overTarget')
+        .map((n) => '${n.params['detail'] ?? n.params}')
+        .join(' | ');
+    expect(lines.contains('of 8'), isFalse,
+        reason: 'nothing may judge either of them against 8: $lines');
+  });
+
   test('the built month holds the number the month carries', () {
     final config = department();
     final terms = const MonthTerms(numbers: {'doc-part': 8});

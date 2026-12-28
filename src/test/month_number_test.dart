@@ -33,6 +33,27 @@ void main() {
         reason: 'nothing else is left behind on the record');
   });
 
+  test('a written zero is a number, not an empty field', () {
+    // His decision of 28 December 2026: a doctor away for the whole month is
+    // written as 0 and the month gives him 0 shifts. The dialog used to read
+    // "0" as "no number" and put the department's number back, so the month
+    // asked him for shifts he could not work.
+    const terms = MonthTerms();
+    final zero = terms.withNumber('doc-one', 0);
+    expect(zero.numberFor('doc-one'), 0,
+        reason: 'zero is a stored number');
+    expect(terms.numberFor('doc-one'), isNull,
+        reason: 'and an empty field is still the absence of a number');
+    expect(numberForMonth(
+            const Doctor(id: 'doc-one', name: 'Dr One', targetShifts: 18),
+            zero,
+            2026,
+            12,
+            prorate: true),
+        0,
+        reason: 'the build takes the written zero, not the default 18');
+  });
+
   Future<AppStore> freshStore() async {
     SharedPreferences.setMockInitialValues({});
     final store = AppStore();

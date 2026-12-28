@@ -65,10 +65,14 @@ Future<void> _setMonthNumber(BuildContext context, AppStore store,
   );
   if (asked == null) return;
   final number = int.tryParse(asked);
+  // An empty field is "as the department has it"; a zero is a number. The two
+  // used to be one value, so a doctor away for the whole month could not be
+  // written as zero and fell back to the department's number instead - the
+  // month then asked him for shifts he cannot work.
   await store.setMonthNumber(
       schedule: schedule,
       doctorId: doctorId,
-      number: number == null || number <= 0 ? null : number);
+      number: asked.isEmpty ? null : (number ?? 0) < 0 ? null : (number ?? 0));
 }
 
 /// A tap on a cell in the grid.
