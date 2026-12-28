@@ -1659,6 +1659,12 @@ class MonthSchedule {
   /// before the record existed. The live one is computed, never remembered.
   final String? storedRotaHash;
 
+  /// Rule 33 stage 0: the drawing this month was built from. The month's posts
+  /// are its posts - a post in the grid that the map does not carry is a post
+  /// the app cannot account for. Null on a month read back from storage before
+  /// the map existed, and on a month that never went through this engine.
+  final Object? map;
+
   MonthSchedule({
     required this.year,
     required this.month,
@@ -1681,6 +1687,7 @@ class MonthSchedule {
     this.terms = const MonthTerms(),
     this.review,
     this.storedRotaHash,
+    this.map,
   });
 
   bool get isApproved => state == MonthState.approved;
@@ -1733,6 +1740,7 @@ class MonthSchedule {
     MonthTerms? terms,
     MonthReview? review,
     String? storedRotaHash,
+    Object? map,
   }) =>
       MonthSchedule(
         year: year,
@@ -1756,6 +1764,7 @@ class MonthSchedule {
         terms: terms ?? this.terms,
         review: review ?? this.review,
         storedRotaHash: storedRotaHash ?? this.storedRotaHash,
+        map: map ?? this.map,
       );
 
   List<String> get orderedDates => days.keys.toList()..sort();

@@ -34,9 +34,18 @@ enum MapLayer { pinned, base, surplus }
 class MapPost {
   final String code;
   final MapLayer layer;
-  final String? doctorId;
+  final String? _doctorId;
 
-  const MapPost({required this.code, required this.layer, this.doctorId});
+  /// The post in the month's own grid that this map post IS, when the map is
+  /// the record the engine builds from. Every move, every fill and every
+  /// clearing in the engine then shows in the map without a second bookkeeping
+  /// call - and there is nothing left to disagree.
+  Slot? slot;
+
+  MapPost({required this.code, required this.layer, String? doctorId, this.slot})
+      : _doctorId = doctorId;
+
+  String? get doctorId => slot?.doctorId ?? _doctorId;
 
   bool get hasDoctor => doctorId != null;
 }
@@ -221,6 +230,43 @@ class MonthMap {
       requirement: requirement,
       tolerance: config.rules.fairnessTolerance,
     );
+  }
+
+  /// A post the drawing added after the draft: a surplus post, or a pin on a
+  /// day the cover does not ask for. Rule 33 makes the map the record, so a post
+  /// that is in the month and not in the map is a post the app cannot account
+  /// for - [recordPost] is the only way in.
+  void recordPost(String dateKey, String code,
+      {required MapLayer layer, String? doctorId, Slot? slot}) {
+    final cell = cells.firstWhere(
+      (c) => c.dateKey == dateKey && c.code == code,
+      orElse: () {
+        final made = MapCell(
+            dateKey: dateKey,
+            code: code,
+            posts: <MapPost>[],
+            cover: 0,
+            eligible: 0);
+        cells.add(made);
+        return made;
+      },
+    );
+    cell.posts.add(
+        MapPost(code: code, layer: layer, doctorId: doctorId, slot: slot));
+  }
+
+  /// The doctor who takes an empty post of this day and code. The map keeps the
+  /// same layer: a base post stays base when it is filled, and the surplus post
+  /// stays surplus.
+  void assignDoctor(String dateKey, String code, String doctorId) {
+    for (final cell in cells) {
+      if (cell.dateKey != dateKey || cell.code != code) continue;
+      final i = cell.posts.indexWhere((p) => !p.hasDoctor);
+      if (i < 0) continue;
+      cell.posts[i] = MapPost(
+          code: code, layer: cell.posts[i].layer, doctorId: doctorId);
+      return;
+    }
   }
 
   /// Every post the month carries, which is R plus the surplus it placed.

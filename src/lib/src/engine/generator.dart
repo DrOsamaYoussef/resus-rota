@@ -11,6 +11,7 @@ import 'dart:math' as math;
 import '../model/model.dart';
 import 'corpus_dump.dart';
 import 'fairness_stages.dart';
+import 'month_map.dart';
 import 'feasibility.dart';
 import 'ledger.dart';
 import 'repair.dart';
@@ -424,6 +425,8 @@ class RosterEngine {
       year: year,
       month: month,
       days: chosen.days,
+      // Rule 33 stage 0: the month carries the drawing it was built from.
+      map: chosen.map,
       report: report,
       seed: seed,
       solverVersion: solverVersion,
@@ -1445,12 +1448,25 @@ class _Attempt {
       this.traceScores = false,
       this.traceGather = false,
       required this.monthBreaches}) {
+    // Rule 33 stage 0, his confirmation of 28 December 2026: «الخريطة المفروض
+    // أولوية، دي اللي التطبيق قايم عليها». The month's posts are read off the
+    // drawing rather than built beside it: the map is made first, from the
+    // department's own cover, and every post in the day table is one of its
+    // posts. A post that is not in the map has no way into the month.
+    map = MonthMap.draft(config: config, monthStart: dates.first);
     for (final d in dates) {
       final key = dateKey(d);
-      days[key] = [
-        for (final code in config.postsFor(d)) Slot(code: code),
-      ];
+      days[key] = [];
       worked[key] = {};
+    }
+    for (final cell in map.cells) {
+      final list = days[cell.dateKey];
+      if (list == null) continue;
+      for (final post in cell.posts) {
+        final slot = Slot(code: post.code);
+        post.slot = slot;
+        list.add(slot);
+      }
     }
     for (final d in config.doctors) {
       // Rule 35: the card's allowance is capacity, so the need starts above the
@@ -1473,6 +1489,10 @@ class _Attempt {
   /// The posts the doctors' numbers paid for above the cover. Placed only after
   /// the cover is closed.
   int _surplusToPlace = 0;
+
+  /// Rule 33 stage 0: the drawing this month is built from. Every post in
+  /// [days] came from one of its cells.
+  late final MonthMap map;
 
   /// Rule 27: the days that have already been worked are copied in as they
   /// stand and never moved. The rest of the month is built around them.
@@ -2036,6 +2056,7 @@ class _Attempt {
       if (taker == null) return false;
       final slot = Slot(code: code);
       days[key]!.add(slot);
+      map.recordPost(key, code, layer: MapLayer.surplus, slot: slot);
       _assign(key, taker.id, slot);
       surplusOnDay[key] = (surplusOnDay[key] ?? 0) + 1;
       surplusOnCode[code] = (surplusOnCode[code] ?? 0) + 1;
@@ -3629,7 +3650,11 @@ class _Attempt {
           }
           // The department pinned a shift the weekday does not ask for. It is
           // still a real shift for that doctor, so it is added, not dropped.
-          slots.add(Slot(code: pin.code, doctorId: doctor.id, pinned: true));
+          final added =
+              Slot(code: pin.code, doctorId: doctor.id, pinned: true);
+          slots.add(added);
+          map.recordPost(pin.date, pin.code,
+              layer: MapLayer.pinned, slot: added);
           worked[pin.date]![doctor.id] = pin.code;
           _countPlacement(pin.date, doctor.id, pin.code);
         }
@@ -5222,6 +5247,9 @@ class _Attempt {
 
 
   void _assign(String key, String doctorId, Slot slot) {
+    // Every doctor lands on a post through here, so the map learns it here: a
+    // post in the month that the map does not carry the doctor for is the one
+    // disagreement the whole rebuild exists to make impossible.
     slot.doctorId = doctorId;
     worked[key]![doctorId] = slot.code;
     need[doctorId] = (need[doctorId] ?? 0) - 1;
