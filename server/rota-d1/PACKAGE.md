@@ -1,12 +1,20 @@
 # Resus-Rota server — package for deployment
 
+## 0. Before any command: the worker's name must be free
+
+**Check the account's worker list first. If `resus-rota-api` already exists, change
+the name - do not deploy over it.** `wrangler deploy` with an existing name
+replaces that worker, and on 28 December 2026 a deploy under the site's own name
+took the site down for six minutes. The database name (`resus-rota`) is a
+different thing and does not clash.
+
 ## 1. What this is
 
 The rota's own database and its own worker, on the same Cloudflare account as the
 platform and separate from it: no table, no binding, no name is shared.
 
 - Database name: **`resus-rota`** (its own D1, not a table inside the platform's).
-- Worker name: **`resus-rota`**.
+- Worker name: **`resus-rota-api`** (not the site's worker's name).
 - Files: `schema.sql`, `wrangler.toml`, `worker.js`.
 
 ## 2. The commands, verbatim

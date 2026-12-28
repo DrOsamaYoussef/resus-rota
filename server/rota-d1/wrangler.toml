@@ -1,21 +1,24 @@
 # Resus-Rota's own worker and its own database. Nothing here is shared with the
 # platform's worker or its data.
-name = "resus-rota"
+#
+# The worker's name. It must not be the name of any worker already in the account:
+# a deploy under the site's worker name replaced it and took the site down for six
+# minutes on 28 December 2026. `wrangler deploy` with an existing name REPLACES it.
+name = "resus-rota-api"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "resus-rota"
-# The id is filled in by whoever creates the database: `wrangler d1 create resus-rota`.
+# Filled in from the output of `wrangler d1 create resus-rota`.
 database_id = "REPLACE_WITH_THE_ID_FROM_d1_create"
 
 [vars]
-# Sessions are signed with this; the real value is set with
-# `wrangler secret put SESSION_SECRET` and never committed.
+# Session lifetime in seconds.
 SESSION_TTL_SECONDS = "2592000"
 # Local development only. In production the real value is a secret:
 #   wrangler secret put SESSION_SECRET
-# A secret takes precedence over this, so deploying with the secret set never
-# uses the value below.
+# A secret takes precedence over this, so a deploy with the secret set never uses
+# the value below.
 SESSION_SECRET = "local-dev-only-change-in-production"
