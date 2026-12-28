@@ -606,6 +606,13 @@ const Map<String, String> _en = {
   'approved': 'Approved',
   'approve': 'Approve',
   'savedStillEditable': 'Saved, still editable',
+  'deleteMonth': 'Delete this month',
+  'deleteMonthDone': '{month} deleted.',
+  'deleteMonthBody': 'Delete {month}? Its days go with it. The department, the '
+      'doctors and every other month stay as they are.',
+  'deleteMonthApprovedBody': 'Delete {month}? It is APPROVED, and deleting it '
+      'removes the approved sheet this department signed. The department, the '
+      'doctors and every other month stay as they are.',
   'revertToDraft': 'Back to draft',
   'saveMonth': 'Save',
   'approvedBy': 'Approved by',
@@ -1496,6 +1503,12 @@ const Map<String, String> _ar = {
   'approved': 'معتمد',
   'approve': 'اعتماد',
   'savedStillEditable': 'محفوظ، وقابل للتعديل',
+  'deleteMonth': 'حذف هذا الشهر',
+  'deleteMonthDone': '{month} اتحذف.',
+  'deleteMonthBody': 'حذف {month}؟ أيامه هتتشال معاه. القسم والدكاترة وكل شهر '
+      'تاني ما بيتلمسوش.',
+  'deleteMonthApprovedBody': 'حذف {month}؟ الشهر ده معتمد، وحذفه بيشيل الورقة '
+      'المعتمدة اللي القسم وقّعها. القسم والدكاترة وكل شهر تاني ما بيتلمسوش.',
   'revertToDraft': 'إرجاع إلى مسودة',
   'saveMonth': 'حفظ',
   'approvedBy': 'اعتمده',

@@ -189,6 +189,42 @@ class _HomeShellState extends State<HomeShell> {
     await importRosterFlow(context, store, year, month);
   }
 
+  /// His decision of 28 December 2026: a month can be deleted, with the month
+  /// named in the question and the approved sheet called out when it is
+  /// approved. What goes is the month and its days: the department, its doctors
+  /// and every other month are not touched.
+  Future<void> _deleteMonth() async {
+    final store = AppScope.of(context);
+    final schedule = store.monthFor(year, month);
+    if (schedule == null) return;
+    final l = L10n.of(context);
+    final approved = schedule.state == MonthState.approved;
+    final name = l.monthYear(schedule.year, schedule.month);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.t('deleteMonth')),
+        content: Text((approved
+                ? l.t('deleteMonthApprovedBody')
+                : l.t('deleteMonthBody'))
+            .replaceAll('{month}', name)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.t('cancel'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l.t('delete'))),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    final gone = await store.deleteActive(schedule,
+        by: store.config?.headName ?? '');
+    if (!mounted) return;
+    if (gone) _say(l.t('deleteMonthDone').replaceAll('{month}', name));
+  }
+
   void _say(String text) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(text)));
 
@@ -362,6 +398,7 @@ class _HomeShellState extends State<HomeShell> {
                 onGenerate: _generate,
                 generating: _generating,
                 onImport: _import,
+                onDelete: _deleteMonth,
                 // The department's own room: the blocked sentence names what
                 // the department has not answered, so the door beside it goes
                 // there and not to the app's settings.
@@ -781,10 +818,11 @@ class _MonthTab extends StatelessWidget {
   /// The blocked state's one door: the department's own room.
   final VoidCallback? onOpenSettings;
   final VoidCallback? onImport;
+  final VoidCallback? onDelete;
 
   const _MonthTab({required this.config, required this.schedule,
       required this.label, required this.onShiftMonth, this.blocker,
-      this.onGenerate, this.onOpenSettings, this.onImport,
+      this.onGenerate, this.onOpenSettings, this.onImport, this.onDelete,
       this.generating = false, this.focusDay});
 
   @override
@@ -839,6 +877,7 @@ class _MonthTab extends StatelessWidget {
           embedded: true,
           onGenerate: onGenerate,
           onImport: onImport,
+          onDelete: onDelete,
           generating: generating,
         ),
       ),

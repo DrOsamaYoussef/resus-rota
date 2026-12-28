@@ -88,6 +88,11 @@ class AppStore extends ChangeNotifier implements RosterStore {
   static const _kDepartments = 'resusrota.departments';
   static const _kActive = 'resusrota.active';
   static const _kMonths = 'resusrota.months';
+
+  /// His decision of 28 December 2026: a month can be deleted. The record of
+  /// the deletion outlives the month, because a month that is gone cannot say
+  /// who removed it.
+  static const _kDeletedMonths = 'resusrota.deleted_months';
   static const _kRequests = 'resusrota.requests';
   static const _kLeaves = 'resusrota.leaves';
   static const _kLocale = 'resusrota.locale';
@@ -109,6 +114,7 @@ class AppStore extends ChangeNotifier implements RosterStore {
   final List<DepartmentConfig> _departments = [];
   String? _activeId;
   final Map<String, MonthSchedule> _months = {};
+  final List<Map<String, dynamic>> _deletedMonths = [];
 
   /// Each department's year, keyed "deptId|yyyy": what every doctor has already
   /// worked, so the next month is judged over the year rather than alone.
@@ -233,6 +239,17 @@ class AppStore extends ChangeNotifier implements RosterStore {
 
     _activeId = prefs.getString(_kActive) ?? _departments.firstOrNull?.id;
 
+    final rawDeleted = prefs.getString(_kDeletedMonths);
+    if (rawDeleted != null && rawDeleted.isNotEmpty) {
+      try {
+        final list = jsonDecode(rawDeleted) as List;
+        _deletedMonths
+          ..clear()
+          ..addAll(list.map((e) => (e as Map).cast<String, dynamic>()));
+      } catch (_) {
+        _deletedMonths.clear();
+      }
+    }
     final rawMonths = prefs.getString(_kMonths);
     if (rawMonths != null && rawMonths.isNotEmpty) {
       try {
@@ -635,6 +652,7 @@ class AppStore extends ChangeNotifier implements RosterStore {
         _kLedgers, jsonEncode(_ledgers.map((k, v) => MapEntry(k, v.toJson()))));
     await prefs.setString(
         _kSettingsHistory, jsonEncode(_settingsHistory));
+    await prefs.setString(_kDeletedMonths, jsonEncode(_deletedMonths));
     await prefs.setString(_kRequests,
         jsonEncode(_requests.map((r) => r.toJson()).toList()));
     await prefs.setString(_kLeaves,
@@ -1637,6 +1655,41 @@ class AppStore extends ChangeNotifier implements RosterStore {
     );
     notifyListeners();
     await _persist();
+  }
+
+  /// Rule 18, and his decision of 28 December 2026: a month can be deleted.
+  ///
+  /// The month and its days go; the department, its doctors, its settings and
+  /// every other month stay exactly as they were. An approved month may be
+  /// deleted too - the head is the head - and the screen says so before it
+  /// happens. The deletion is written down, because a month that is gone cannot
+  /// say who removed it.
+  Future<bool> deleteMonth(String departmentId, MonthSchedule schedule,
+      {String by = ''}) async {
+    final key = monthKeyFor(departmentId, schedule.year, schedule.month);
+    if (!_months.containsKey(key)) return false;
+    _months.remove(key);
+    _deletedMonths.add({
+      'departmentId': departmentId,
+      'year': schedule.year,
+      'month': schedule.month,
+      'state': schedule.state.name,
+      'revision': schedule.revision,
+      'by': by,
+      'at': DateTime.now().toIso8601String(),
+    });
+    notifyListeners();
+    await _persist();
+    return true;
+  }
+
+  /// Every month this device has deleted, newest last.
+  List<Map<String, dynamic>> get deletedMonths => List.unmodifiable(_deletedMonths);
+
+  Future<bool> deleteActive(MonthSchedule schedule, {String by = ''}) async {
+    final id = activeDepartment?.id;
+    if (id == null) return false;
+    return deleteMonth(id, schedule, by: by);
   }
 
   Future<void> revertActive(MonthSchedule schedule) async {

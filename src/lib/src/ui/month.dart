@@ -174,10 +174,14 @@ class MonthPage extends StatefulWidget {
   /// are absent rather than dead.
   final Future<void> Function()? onGenerate;
   final VoidCallback? onImport;
+
+  /// His decision of 28 December 2026: a month can be deleted. The screen only
+  /// offers the door; the shell asks the question and does the deleting.
+  final VoidCallback? onDelete;
   final bool generating;
   const MonthPage({super.key, required this.schedule, this.isPreview = false,
       this.focusDoctorId, this.focusDay, this.embedded = false,
-      this.onGenerate, this.onImport, this.generating = false});
+      this.onGenerate, this.onImport, this.onDelete, this.generating = false});
 
   @override
   State<MonthPage> createState() => _MonthPageState();
@@ -405,6 +409,7 @@ class _MonthPageState extends State<MonthPage> {
                     onSelected: (choice) {
                       if (choice == 'regenerate') widget.onGenerate?.call();
                       if (choice == 'import') widget.onImport?.call();
+                      if (choice == 'delete') widget.onDelete?.call();
                       // Printing lives where the month is, not on a bar the
                       // reader has to guess at: the sheet, the pages and the
                       // export all come from here (rule 50).
@@ -421,6 +426,10 @@ class _MonthPageState extends State<MonthPage> {
                         PopupMenuItem(
                             value: 'import',
                             child: Text(l.t('importRoster'))),
+                      if (widget.onDelete != null)
+                        PopupMenuItem(
+                            value: 'delete',
+                            child: Text(l.t('deleteMonth'))),
                       PopupMenuItem(
                           value: 'print', child: Text(l.t('exportHtml'))),
                     ],
