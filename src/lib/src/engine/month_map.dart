@@ -1,0 +1,236 @@
+// Rule 33, stage 0 - the map.
+//
+// His wording of 28 December 2026: «الناتج: خريطة الشهر: لكل يوم، بوستات
+// التغطية بالكود، وبوستات الفايض بالكود. وتلات طبقات: مثبت لطبيب، أساسي عام،
+// فايض. ومعاها أرقامها: بوستات اليوم، بوستات الكود، المثبت.» The drawing is a
+// thing a head can read before anyone is distributed: every post the month
+// carries, what layer it belongs to, and whether it has a doctor.
+//
+// The map is read off the month's own table rather than kept as a second plan.
+// A parallel structure would be one more thing that can disagree with the sheet
+// the head is looking at, and the clause it serves - "a post without a doctor is
+// a failure" - is only worth anything if it is asked of the posts that are
+// really there.
+//
+// Layers:
+//   pinned  a post the head fixed to a doctor (rule 21's day cover, a hand
+//           placement); it is not the pass's to move.
+//   base    the cover the panel asks for on that day and code.
+//   surplus the posts above the cover, which is what rule 33 distributes.
+//
+// The count of eligible doctors is who may hold that day and code at all: the
+// code is theirs to work (rule 24's allowed codes). The month's own constraints
+// - rest, the run, the night ceiling - are what the audit names per post, and
+// they are deliberately not folded in here: a map that said "nobody eligible"
+// because of a run would hide the post that the ladder of rule 33 has to try
+// before it may leave it open (stage 0.1, widen the eligible).
+
+import '../model/model.dart';
+
+/// Which layer of the drawing a post belongs to.
+enum MapLayer { pinned, base, surplus }
+
+/// One post in the map: its code, its layer, and the doctor holding it.
+class MapPost {
+  final String code;
+  final MapLayer layer;
+  final String? doctorId;
+
+  const MapPost({required this.code, required this.layer, this.doctorId});
+
+  bool get hasDoctor => doctorId != null;
+}
+
+/// One day and code: the posts it carries, the cover the panel asked for, and
+/// how many doctors could hold that code at all.
+class MapCell {
+  final String dateKey;
+  final String code;
+  final List<MapPost> posts;
+  final int cover;
+
+  /// How many doctors could take this day and code when the drawing reached it,
+  /// or who may hold the code at all when the pass never reached it.
+  final int eligible;
+
+  /// True when [eligible] is the drawing's own count rather than the standing
+  /// "who may hold this code" number.
+  final bool eligibilityKnown;
+
+  const MapCell({
+    required this.dateKey,
+    required this.code,
+    required this.posts,
+    required this.cover,
+    required this.eligible,
+    this.eligibilityKnown = false,
+  });
+
+  int get postsCount => posts.length;
+  int get surplusPosts => posts.where((p) => p.layer == MapLayer.surplus).length;
+  int get basePosts => posts.where((p) => p.layer == MapLayer.base).length;
+  int get pinnedPosts => posts.where((p) => p.layer == MapLayer.pinned).length;
+
+  /// Posts nobody holds. Rule 33 stage 1 allows them only with a stated reason.
+  List<MapPost> get open => [for (final p in posts) if (!p.hasDoctor) p];
+}
+
+/// The month's drawing: every post, its layer, its doctor, and the numbers the
+/// head reads beside it.
+class MonthMap {
+  final List<MapCell> cells;
+
+  /// C, the sum of the doctors' numbers.
+  final int capacity;
+
+  /// R, the cover summed over the month.
+  final int requirement;
+
+  /// S41, `fairness_tolerance`: how far apart two days may be in surplus
+  /// posts. Rule 33 item 5, and the tolerance stage 0's table clause reads.
+  final int tolerance;
+
+  const MonthMap({
+    required this.cells,
+    required this.capacity,
+    required this.requirement,
+    this.tolerance = 1,
+  });
+
+  /// Read the drawing off a month's table.
+  factory MonthMap.of({
+    required Map<String, List<Slot>> days,
+    required DepartmentConfig config,
+    required DateTime monthStart,
+    Map<String, int> eligibility = const {},
+    int? capacity,
+  }) {
+    final cells = <MapCell>[];
+    var requirement = 0;
+    final lastDay = DateTime(monthStart.year, monthStart.month + 1, 0).day;
+    for (var d = 1; d <= lastDay; d++) {
+      final date = DateTime(monthStart.year, monthStart.month, d);
+      final key = dateKey(date);
+      final slots = days[key] ?? const <Slot>[];
+      final cover = config.postsFor(date);
+      final codes = <String>[];
+      for (final code in cover) {
+        if (!codes.contains(code)) codes.add(code);
+      }
+      // A post whose code is no longer in the cover (a hand edit, rule 57) is
+      // still a post of the month and still belongs in the map.
+      for (final slot in slots) {
+        if (!codes.contains(slot.code)) codes.add(slot.code);
+      }
+      for (final code in codes) {
+        final coverCount = cover.where((c) => c == code).length;
+        requirement += coverCount;
+        final own = [for (final s in slots) if (s.code == code) s];
+        final posts = <MapPost>[];
+        for (var i = 0; i < own.length; i++) {
+          final slot = own[i];
+          final layer = slot.pinned
+              ? MapLayer.pinned
+              : (i < coverCount ? MapLayer.base : MapLayer.surplus);
+          posts.add(MapPost(
+              code: code, layer: layer, doctorId: slot.doctorId));
+        }
+        // The drawing's own count where the pass recorded one, and otherwise
+        // who may hold the code at all. The difference matters: a day the pass
+        // skipped because every doctor was on his number is not a day that
+        // could have taken the post, and stage 0's fairness clause reads that
+        // count, not a guess made after the month closed.
+        cells.add(MapCell(
+          dateKey: key,
+          code: code,
+          posts: posts,
+          cover: coverCount,
+          eligible: eligibility['$key|$code'] ??
+              config.doctors.where((doc) => doc.allows(code)).length,
+          eligibilityKnown: eligibility.containsKey('$key|$code'),
+        ));
+      }
+    }
+    // C is the numbers the panel declared, plus whatever the overtime card
+    // added BEFORE the drawing (rule 33 stage 0.2). Read from the report when
+    // the caller has it: a map that counted only the declared numbers would
+    // show a month short of its cover while the card had already widened it.
+    final declared =
+        config.doctors.fold<int>(0, (sum, d) => sum + d.targetShifts);
+    return MonthMap(
+      cells: cells,
+      capacity: capacity ?? declared,
+      requirement: requirement,
+      tolerance: config.rules.fairnessTolerance,
+    );
+  }
+
+  /// Every post the month carries, which is R plus the surplus it placed.
+  int get posts => cells.fold(0, (sum, c) => sum + c.postsCount);
+
+  int get basePosts => cells.fold(0, (sum, c) => sum + c.basePosts);
+  int get surplusPosts => cells.fold(0, (sum, c) => sum + c.surplusPosts);
+  int get pinnedPosts => cells.fold(0, (sum, c) => sum + c.pinnedPosts);
+
+  /// Posts nobody holds, flattened with their day and code.
+  List<MapCell> get cellsWithOpenPosts =>
+      [for (final c in cells) if (c.open.isNotEmpty) c];
+
+  int get openPosts =>
+      cells.fold(0, (sum, c) => sum + c.open.length);
+
+  Map<String, int> get postsOfDay {
+    final out = <String, int>{};
+    for (final c in cells) {
+      out[c.dateKey] = (out[c.dateKey] ?? 0) + c.postsCount;
+    }
+    return out;
+  }
+
+  Map<String, int> get postsOfCode {
+    final out = <String, int>{};
+    for (final c in cells) {
+      out[c.code] = (out[c.code] ?? 0) + c.postsCount;
+    }
+    return out;
+  }
+
+  Map<String, int> get surplusOfCode {
+    final out = <String, int>{};
+    for (final c in cells) {
+      out[c.code] = (out[c.code] ?? 0) + c.surplusPosts;
+    }
+    return out;
+  }
+
+  /// Stage 0's table-fairness clause: no day takes a surplus post while another
+  /// day carries fewer in the same code, unless that other day has nobody who
+  /// may hold the code. Returns the breaches, each one stated.
+  List<String> tableFairnessBreaches() {
+    final breaches = <String>[];
+    final byCode = <String, List<MapCell>>{};
+    for (final c in cells) {
+      byCode.putIfAbsent(c.code, () => []).add(c);
+    }
+    for (final entry in byCode.entries) {
+      final rows = entry.value;
+      for (final a in rows) {
+        if (a.surplusPosts == 0) continue;
+        for (final b in rows) {
+          if (identical(a, b)) continue;
+          // The clause is about a day that carries fewer posts of that code.
+          if (a.postsCount - b.postsCount <= tolerance) continue;
+          // "unless the other is not eligible": a day no doctor could take
+          // when the drawing reached it is not a day the drawing passed over.
+          if (!b.eligibilityKnown) continue;
+          if (b.eligible == 0) continue;
+          breaches.add('${a.dateKey} carries a surplus post on ${entry.key} '
+              '(${a.postsCount} posts) while ${b.dateKey} carries '
+              '${b.postsCount} and ${b.eligible} doctors could take it: the '
+              'difference is more than the tolerance of $tolerance');
+        }
+      }
+    }
+    return breaches;
+  }
+}

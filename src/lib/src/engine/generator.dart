@@ -642,6 +642,14 @@ class RosterEngine {
     // line: the days short of cover, the surplus it did place, and the surplus
     // it could not place. No reader can then take "surplus placed" for "the
     // month is complete".
+    // Rule 33 stage 0: the map's own numbers - for each day and code the
+    // surplus pass looked at, how many doctors could take it when it looked.
+    // Carried as a note because it is a fact about the drawing, not a figure
+    // the head acts on.
+    if (a.surplusEligibleAtDraw.isNotEmpty) {
+      notes.add(ReportNote(
+          'surplusEligibility', {'cells': a.surplusEligibleAtDraw}));
+    }
     if (shortfall > 0) {
       notes.add(ReportNote('coverShortBesideSurplus', {
         'openCoverPosts': shortfall,
@@ -1935,6 +1943,30 @@ class _Attempt {
           _mayTake(doctor, date, code));
     }
 
+    /// Who could take this day and code at the moment the pass reaches it:
+    /// the same predicate [put] uses, counted instead of taken. Rule 33 stage 0
+    /// asks the map for "the posts and the eligible" per day and code, and an
+    /// eligibility read after the month is finished says zero everywhere -
+    /// every doctor is on his number by then. So the drawing records it as it
+    /// goes, once per cell, the first time it looks.
+    int takers(String key, String code) {
+      final date = dateByKey[key];
+      if (date == null) return 0;
+      var n = 0;
+      for (final doctor in config.doctors) {
+        if ((need[doctor.id] ?? 0) <= 0) continue;
+        if (worked[key]?.containsKey(doctor.id) ?? false) continue;
+        if (!doctor.allows(code)) continue;
+        if (!_mayTake(doctor, date, code)) continue;
+        n++;
+      }
+      return n;
+    }
+
+    void noteEligible(String key, String code) {
+      surplusEligibleAtDraw.putIfAbsent('$key|$code', () => takers(key, code));
+    }
+
     // The extras per code, so the fallback can spread them over the codes as
     // rule 33 item 5 asks, not pile them on the day's first code.
     final surplusOnCode = <String, int>{};
@@ -1975,6 +2007,7 @@ class _Attempt {
         if (placed >= surplus) break;
         if (date.weekday != row.weekday) continue;
         final key = dateKey(date);
+        noteEligible(key, row.code);
         if (!canCarry(key, row.code)) continue;
         if (!put(key, row.code)) continue;
         while (surplusRowPlacedPosts.length <= rowIndex) {
@@ -2011,6 +2044,7 @@ class _Attempt {
               .any((c) => c.code == candidate.code && c.distributable)) {
             continue;
           }
+          noteEligible(key, candidate.code);
           if (!canCarry(key, candidate.code)) continue;
           if (code == null ||
               (surplusOnCode[candidate.code] ?? 0) < (surplusOnCode[code] ?? 0)) {
@@ -2046,6 +2080,10 @@ class _Attempt {
   /// Rule 33 item 3: the posts the least-covered fallback placed after the
   /// listed rows ran out.
   int surplusFallbackPosts = 0;
+
+  /// Rule 33 stage 0: for each day and code the surplus pass looked at, how
+  /// many doctors could take it when it looked. Keyed `dateKey|code`.
+  final Map<String, int> surplusEligibleAtDraw = {};
 
   /// Every cover post the month could not fill, with the doctors who could have
   /// taken it. Written by [_audit], read by the report - nothing acts on it.
