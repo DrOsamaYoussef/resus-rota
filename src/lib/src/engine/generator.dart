@@ -187,8 +187,10 @@ class RosterEngine {
   /// the ones handed in otherwise.
   List<MonthAbsence> _absencesOf() {
     final fromMonth = existing?.terms.absences ?? const <MonthAbsence>[];
-    if (fromMonth.isNotEmpty && absences.isEmpty) return fromMonth;
-    return absences;
+    if (fromMonth.isNotEmpty && absences.isEmpty) {
+      return withoutDuplicateAbsences(fromMonth);
+    }
+    return withoutDuplicateAbsences(absences);
   }
 
   MonthSchedule generate(int year, int month) {
