@@ -234,5 +234,39 @@ const check = (name, ok, detail = '') => {
     pickA.status === 200 && pickBody.token.startsWith('acc-both:dept-a.'));
 }
 
+// 11. A doctor added to one department: he reads that one, cannot reach the
+// other, and nothing in the answer says the other exists.
+{
+  const doctorA = { account_id: 'acc-doc', department_id: 'dept-a', role: 'doctor',
+    permissions: '[]', doctor_id: 'doc-1' };
+  const tA = await token('acc-doc', 'dept-a');
+  const tB = await token('acc-doc', 'dept-b');
+  const dbA = fakeDb({ member: doctorA, month: { id: 'dept-a|2027-01', year: 2027, month: 1,
+    document: '{"days":{}}', document_sha256: 'x', approved_at: 'now' } });
+  const dbB = fakeDb({ member: null });
+  const inA = await handle(req('/doctor/month', { bearer: tA }), env(dbA));
+  const inB = await handle(req('/doctor/month', { bearer: tB }), env(dbB));
+  const bodyB = await inB.json();
+  check('a doctor reads the department he was added to', inA.status === 200);
+  check('and the other department is refused', inB.status === 403);
+  check('and the refusal does not mention any other department',
+    JSON.stringify(bodyB) === JSON.stringify({ error: 'not_a_member' }), JSON.stringify(bodyB));
+  check('and no query was sent for the other department\'s month',
+    !dbB.calls.some((c) => c.sql.includes('FROM months')));
+}
+
+// 12. Adding a doctor takes the department from the head's session, not the body.
+{
+  const db = fakeDb({ member: head('dept-a') });
+  const t = await token('acc-a', 'dept-a');
+  const res = await handle(req('/member', { method: 'POST', bearer: t, body: {
+    name: 'Dr New', email: 'new@example.com', password: 'a-long-password',
+    department_id: 'dept-b', targetShifts: 18 } }), env(db));
+  const membership = db.calls.find((c) => c.sql.includes('INSERT INTO memberships'));
+  const doctorRow = db.calls.find((c) => c.sql.includes('INSERT INTO doctors'));
+  check('the doctor is added to the head\'s own department', res.status === 201
+    && membership.params[2] === 'dept-a' && doctorRow.params[1] === 'dept-a');
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

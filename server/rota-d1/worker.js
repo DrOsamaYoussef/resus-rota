@@ -222,6 +222,56 @@ export async function handle(request, env) {
     return json({ month: { ...row, document: JSON.parse(row.document) } });
   }
 
+
+  // Adding a doctor: the doctor row and his membership are created in the
+  // session's department, and a department_id in the body is not read. A head who
+  // runs two departments adds the same person to each separately; a doctor added
+  // to one never learns the other exists.
+  if (url.pathname === '/member' && request.method === 'POST') {
+    if (!may(member, 'member.write')) return json({ error: 'forbidden' }, 403);
+    const body = await request.json();
+    const email = String(body.email || '').trim().toLowerCase();
+    const password = String(body.password || '');
+    if (!email.includes('@') || password.length < 8) {
+      return json({ error: 'email_or_password' }, 400);
+    }
+    const now = new Date().toISOString();
+    const doctorId = crypto.randomUUID();
+    await db
+      .prepare(
+        `INSERT INTO doctors (id, department_id, name, role, email, target_shifts, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)`,
+      )
+      .bind(doctorId, member.departmentId, body.name || '', body.role || '',
+        email, Number(body.targetShifts || 0), now)
+      .run();
+    // An account for the doctor if the address is new; otherwise the existing
+    // account gains a membership here. Either way the membership is this
+    // department's.
+    let account = await db.prepare('SELECT id FROM accounts WHERE email = ?1').bind(email).first();
+    let accountId = account && account.id;
+    if (!accountId) {
+      accountId = crypto.randomUUID();
+      const salt = newSalt();
+      await db
+        .prepare(
+          `INSERT INTO accounts (id, email, password_hash, salt, name, created_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
+        )
+        .bind(accountId, email, await hashPassword(password, salt), salt, body.name || '', now)
+        .run();
+    }
+    await db
+      .prepare(
+        `INSERT INTO memberships (id, account_id, department_id, role, permissions, doctor_id, created_at)
+         VALUES (?1, ?2, ?3, 'doctor', '[]', ?4, ?5)
+         ON CONFLICT(account_id, department_id) DO UPDATE SET doctor_id = ?4`,
+      )
+      .bind(crypto.randomUUID(), accountId, member.departmentId, doctorId, now)
+      .run();
+    return json({ doctor_id: doctorId, account_id: accountId, department_id: member.departmentId }, 201);
+  }
+
   // The doctor's month: the newest approved one in his own department, and
   // nothing else. A draft is never returned here, whatever it is called.
   if (url.pathname === '/doctor/month' && request.method === 'GET') {
