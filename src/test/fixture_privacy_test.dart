@@ -75,6 +75,11 @@ const Set<String> inventedDepartments = {
 
 /// Invented people: heads of department and doctors.
 const Set<String> inventedPeople = {
+  // Added 28 Dec 2026 for rules_24_doctor_restrictions_test.dart, whose weekday
+  // fixture is one doctor allowed a single weekday and one allowed every day.
+  // Both names are invented for that fixture: the check was right and the list
+  // was the short half again, so the names are added rather than renamed.
+  'Dr Sunday', 'Dr All',
   // Added 27 Dec 2026 for rule36_allowed_set_test.dart, which invents an
   // eight-doctor cast. Invented, and the list was the incomplete half again:
   // nothing was renamed to satisfy the check.
