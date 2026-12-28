@@ -430,13 +430,22 @@ Future<DeviceSolveOutcome?> _withDeviceDialog(
 class GenerationProgressDialog extends StatelessWidget {
   final ValueListenable<Duration> elapsed;
 
+  /// The search's own ceiling, when the caller knows it: the head is told what
+  /// the wait is against, not only how long it has been. Null leaves the line
+  /// as it was - a caller that cannot say must not invent a limit.
+  final Duration? ceiling;
+
   /// How many attempts the search has run of how many it was allowed. Null when
   /// the caller cannot say, in which case the dialog says nothing about it.
   final ValueListenable<(int, int)?>? progress;
   final VoidCallback? onStop;
 
   const GenerationProgressDialog(
-      {super.key, required this.elapsed, this.progress, this.onStop});
+      {super.key,
+      required this.elapsed,
+      this.ceiling,
+      this.progress,
+      this.onStop});
 
   @override
   Widget build(BuildContext context) {
@@ -455,8 +464,15 @@ class GenerationProgressDialog extends StatelessWidget {
             // The seconds the build has taken: a number and its unit as one
             // left-to-right run (item 50), so "12.3 s" cannot come out "s 3.12".
             builder: (context, value, _) => Text(
-              l.digits(
-                  '${(value.inMilliseconds / 1000).toStringAsFixed(1)} s'),
+              // Elapsed against the ceiling: one number beside the number it is
+              // measured against, so "12.3 s" and "of 2:00" cannot be read as
+              // two separate facts.
+              ceiling == null
+                  ? l.digits(
+                      '${(value.inMilliseconds / 1000).toStringAsFixed(1)} s')
+                  : '${l.digits('${(value.inMilliseconds / 1000).toStringAsFixed(1)} s')}'
+                      ' ${l.t('generateOfCeiling')} '
+                      '${l.digits('${ceiling!.inMinutes}:${(ceiling!.inSeconds % 60).toString().padLeft(2, '0')}')}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
@@ -733,6 +749,10 @@ Future<MonthGeneration> generateMonthWithProgress(
       dialogContext = inner;
       return GenerationProgressDialog(
         elapsed: elapsed,
+        // Setting S40: the department's own budget, the number the search is
+        // actually held to.
+        ceiling: Duration(
+            minutes: store.activeDepartment?.rules.searchBudgetMinutes ?? 2),
         progress: progress,
         onStop: store.stopGeneration,
       );

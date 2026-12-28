@@ -431,6 +431,7 @@ class RosterEngine {
           absences: monthAbsences,
           traceScores: traceScores,
           traceGather: traceGather,
+          searchDeadline: deadline,
           startDates: startDates,
           overtimeExtra: overtimeExtra,
           overtimeDays: cardDays,
@@ -1413,6 +1414,21 @@ class _Pooled {
 }
 
 /// One pass of the search. Kept private: the engine only exposes a month.
+/// How long one inner walk may run: its own ceiling, or what is left of the
+/// search's budget when that is shorter.
+///
+/// One rule in one place, because the walk and the search disagreeing about the
+/// clock is exactly the overrun this is written against. A deadline already
+/// passed gives zero, not a negative number: "no time left" and "minus four
+/// seconds left" are the same instruction to a loop.
+int innerWalkCapMs(DateTime? searchDeadline,
+    {DateTime? now, int ceilingMs = 20000}) {
+  if (searchDeadline == null) return ceilingMs;
+  final left = searchDeadline.difference(now ?? DateTime.now()).inMilliseconds;
+  if (left <= 0) return 0;
+  return left < ceilingMs ? left : ceilingMs;
+}
+
 class _Attempt {
   final DepartmentConfig config;
   final List<DateTime> dates;
@@ -1438,6 +1454,15 @@ class _Attempt {
   /// on a day before his contract.
   final List<MonthAbsence> absences;
   final Map<String, String> startDates;
+
+  /// When the whole search must be over, carried down into the inner walk.
+  ///
+  /// The walk has its own twenty-second ceiling, and a search with one second
+  /// left of its budget used to spend twenty in a single walk: the deadline was
+  /// checked between attempts only, so the last attempt could overrun it by
+  /// nineteen seconds. A stepped search pays that on the screen's thread, which
+  /// is the freeze the head reported. Null means no deadline to inherit.
+  final DateTime? searchDeadline;
 
   /// date -> its position in the month, computed once: the rest and run checks
   /// walk days, and looking the position up by scanning made a thirty-doctor
@@ -1519,6 +1544,7 @@ class _Attempt {
       this.overtimeDays = const {},
       this.traceScores = false,
       this.traceGather = false,
+      this.searchDeadline,
       required this.monthBreaches}) {
     // Rule 33 stage 0, his confirmation of 28 December 2026: «الخريطة المفروض
     // أولوية، دي اللي التطبيق قايم عليها». The month's posts are read off the
@@ -3257,8 +3283,12 @@ class _Attempt {
           var steps = 0;
           var admissible = 0;
           final tabuUntil = <String, int>{};
+          // The deadline the search gave this attempt, and never more than the
+          // walk's own ceiling.
+          final capMs = innerWalkCapMs(searchDeadline);
+          if (capMs <= 0) break;
           for (var step = 0; step < 300; step++) {
-            if (walk.elapsedMilliseconds > 20000) break;
+            if (walk.elapsedMilliseconds > capMs) break;
             final now = counts();
             Map<String, double>? pickOffsets;
             String? px;
