@@ -10,6 +10,7 @@ import '../config.dart';
 import '../engine/background.dart';
 import '../engine/month_engine.dart';
 import '../engine/generator.dart';
+import 'number_checks.dart';
 import '../engine/ledger.dart';
 import '../model/leave_flow.dart';
 import '../model/model.dart';
@@ -2063,6 +2064,19 @@ class AppStore extends ChangeNotifier implements RosterStore {
       logoDataUri: copy.logoDataUri,
       logoPosition: copy.logoPosition,
     ));
+  }
+
+  /// Reads the month's numbers against its own calendar: the doctors whose
+  /// number is more than the days they can work, and the department's total
+  /// against the days it has. A warning, never a wall - the number is the head's
+  /// and the build goes ahead if he says so.
+  NumberCheck numberCheckFor({int? year, int? month}) {
+    final department = activeDepartment;
+    if (department == null) return const NumberCheck();
+    final now = DateTime.now();
+    final y = year ?? now.year;
+    final m = month ?? now.month;
+    return numberCheck(department, y, m, terms: monthFor(y, m)?.terms);
   }
 
   /// Why the month cannot be built, as one l10n key, or null when it can.

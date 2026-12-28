@@ -657,6 +657,63 @@ Future<MonthGeneration> generateMonthWithProgress(
   int? year,
   int? month,
 }) async {
+  // A number larger than the days the doctor can work is not a wall: the
+  // number is the head's. It is said before the build, with the numbers, so the
+  // month is never built short by a figure the calendar could not hold without
+  // him having been told (measured 28 December 2026: 8 for a doctor who left on
+  // 8 January, and the month ended 7/8).
+  final check = store.numberCheckFor(year: year, month: month);
+  if (!check.isEmpty && context.mounted) {
+    final said = await showDialog<bool>(
+      context: context,
+      builder: (inner) {
+        final li = L10n.of(inner);
+        return AlertDialog(
+          title: Text(li.t('numberBeyondTitle')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final warning in check.doctors)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(li
+                      .t('numberBeyondLine')
+                      .replaceAll('{name}', warning.doctorName)
+                      .replaceAll('{number}', li.digits('${warning.number}'))
+                      .replaceAll('{days}', li.digits('${warning.availableDays}'))
+                      .replaceAll('{max}', li.digits('${warning.maxPossible}'))),
+                ),
+              if (check.totalBeyond)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(li
+                      .t('numbersBeyondTotal')
+                      .replaceAll('{numbers}', li.digits('${check.numbersTotal}'))
+                      .replaceAll('{days}', li.digits('${check.daysTotal}'))),
+                ),
+              Text(li.t('numberBeyondBody'),
+                  style: Theme.of(inner).textTheme.bodySmall),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.of(inner).pop(false),
+                child: Text(li.t('cancel'))),
+            TextButton(
+                onPressed: () => Navigator.of(inner).pop(true),
+                child: Text(li.t('continueAnyway'))),
+          ],
+        );
+      },
+    );
+    if (said != true) {
+      return const MonthGeneration(errorKey: 'generateCancelled');
+    }
+    if (!context.mounted) {
+      return const MonthGeneration(errorKey: 'generateCancelled');
+    }
+  }
   final elapsed = ValueNotifier<Duration>(Duration.zero);
   final progress = ValueNotifier<(int, int)?>(null);
   final watch = Stopwatch()..start();
