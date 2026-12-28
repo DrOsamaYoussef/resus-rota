@@ -990,7 +990,7 @@ class AppStore extends ChangeNotifier implements RosterStore {
           ? month.terms
           : month.terms.withNumber(
               record.doctorId,
-              doctor.targetFor(month.year, month.month,
+              numberForMonth(doctor, month.terms, month.year, month.month,
                   prorate: department.prorateTarget));
       _months[key] = month.copyWith(
         days: table,
@@ -2067,16 +2067,11 @@ class AppStore extends ChangeNotifier implements RosterStore {
       // month itself is what this build is handed, and the department's own row
       // is left exactly as it is - which is why changing one month cannot move
       // the next one.
-      final monthNumbers = standing?.terms.numbers ?? const <String, int>{};
-      final department = monthNumbers.isEmpty
-          ? active
-          : active.copyWith(doctors: [
-              for (final doctor in active.doctors)
-                monthNumbers[doctor.id] == null
-                    ? doctor
-                    : doctor.copyWith(
-                        targetShifts: monthNumbers[doctor.id]!),
-            ]);
+      // The month's numbers travel in the month's own terms and are resolved
+      // by the engine (numberForMonth): a written number is taken literally.
+      // Writing them onto the department's rows here is what made a written
+      // number prorated a second time on its way to the build.
+      final department = active;
       // Rule 27: a month rebuilt while it is running keeps the days that have
       // already passed, exactly as the other two routes do.
       final freeze = standing != null && now.year == y && now.month == m

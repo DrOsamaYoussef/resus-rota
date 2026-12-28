@@ -288,10 +288,12 @@ class _Repairer {
   /// already computes exactly that; this is the same number, read from one
   /// place, so the repair cannot hold him to a number the engine never gave him.
   int _numberFor(Doctor doctor) {
-    if (keys.isEmpty) return doctor.targetShifts;
-    final first = DateTime.tryParse(keys.first);
-    if (first == null) return doctor.targetShifts;
-    return doctor.targetFor(first.year, first.month);
+    // The number this month was built against, already resolved by the build:
+    // a written month number literally, the settings' number prorated. Calling
+    // targetFor again here prorated a written number a second time - the repair
+    // asked for 4 where the month said 8, and neither was the number the head
+    // wrote.
+    return doctor.targetShifts;
   }
 
   /// True when his contract ends on a day this month holds: the reason a

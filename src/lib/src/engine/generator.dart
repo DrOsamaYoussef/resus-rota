@@ -228,15 +228,21 @@ class RosterEngine {
     // own number to the shift because the ratio is exactly one, so every month
     // built before this rule keeps the month it had; the identity is asserted in
     // test/item9_month_target_test.dart rather than argued here.
+    // One number, one place: a number written on the month is taken literally
+    // and the settings' number is the default that rule 31 prorates. The build
+    // used to prorate whatever it was handed, so a written number was rounded a
+    // second time and the month was judged against a number nobody set.
+    final monthTerms = existing?.terms;
     final targetsMove = present.any((doctor) =>
-        doctor.targetFor(year, month, prorate: this.config.prorateTarget) !=
+        numberForMonth(doctor, monthTerms, year, month,
+            prorate: this.config.prorateTarget) !=
         doctor.targetShifts);
     final config = present.length == this.config.doctors.length && !targetsMove
         ? this.config
         : this.config.copyWith(doctors: [
             for (final doctor in present)
               doctor.copyWith(
-                targetShifts: doctor.targetFor(year, month,
+                targetShifts: numberForMonth(doctor, monthTerms, year, month,
                     prorate: this.config.prorateTarget),
               ),
           ]);

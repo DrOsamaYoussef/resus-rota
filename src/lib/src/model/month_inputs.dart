@@ -95,8 +95,9 @@ class MonthInputs {
     // one written after it for every department that has no joiners or leavers.
     final byId = <String, int>{
       for (final d in config.doctors)
-        d.id: d.targetFor(year, month, prorate: config.prorateTarget),
-      ...?numbers,
+        d.id: numberForMonth(
+            d, MonthTerms(numbers: numbers ?? const {}), year, month,
+            prorate: config.prorateTarget),
     };
     final leave = <String, List<String>>{};
     for (final d in config.doctors) {

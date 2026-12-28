@@ -212,7 +212,8 @@ class RemoteEngine implements MonthEngine {
                   .copyWith(doctors: [
                     for (final d in config.doctors)
                       d.copyWith(
-                        targetShifts: d.targetFor(year, month,
+                        targetShifts: numberForMonth(
+                            d, existing?.terms, year, month,
                             prorate: config.prorateTarget),
                       ),
                   ])
@@ -266,7 +267,7 @@ class RemoteEngine implements MonthEngine {
     var jobId = handedIn['jobId'] as String?;
     if (jobId == null) {
       // A server that answers the solve in one request is still accepted.
-      return scheduleFromServer(config, year, month, handedIn);
+      return scheduleFromServer(config, year, month, handedIn, existing?.terms);
     }
     while (DateTime.now().difference(started) < timeout) {
       await Future<void>.delayed(pollInterval);
@@ -314,7 +315,7 @@ class RemoteEngine implements MonthEngine {
         handedIn = jsonDecode(accepted.body) as Map<String, dynamic>;
         jobId = handedIn['jobId'] as String?;
         if (jobId == null) {
-          return scheduleFromServer(config, year, month, handedIn);
+          return scheduleFromServer(config, year, month, handedIn, existing?.terms);
         }
         continue;
       }
@@ -332,8 +333,8 @@ class RemoteEngine implements MonthEngine {
       if (result is! Map) {
         throw const EngineUnavailable('the server sent no month');
       }
-      return scheduleFromServer(
-          config, year, month, result.cast<String, dynamic>());
+      return scheduleFromServer(config, year, month,
+          result.cast<String, dynamic>(), existing?.terms);
     }
     throw const EngineUnavailable('the solve did not finish in time');
   }
@@ -379,8 +380,8 @@ class EngineRefused implements Exception {
 
 /// Builds the app's month from the server's answer: the assignments, the solver
 /// version, the status and the seed travel with it.
-MonthSchedule scheduleFromServer(
-    DepartmentConfig config, int year, int month, Map<String, dynamic> body) {
+MonthSchedule scheduleFromServer(DepartmentConfig config, int year, int month,
+    Map<String, dynamic> body, [MonthTerms? terms]) {
   final assignments =
       (body['assignments'] as List? ?? const []).cast<Map<String, dynamic>>();
   final days = <String, List<Slot>>{};
@@ -427,10 +428,15 @@ MonthSchedule scheduleFromServer(
   // local reading of the month it sent back.
   final targets = {
     for (final d in config.doctors)
-      d.id: d.targetFor(year, month, prorate: config.prorateTarget)
+      d.id: numberForMonth(d, terms, year, month,
+          prorate: config.prorateTarget)
   };
-  final capacity = config.doctors.fold<int>(0,
-      (s, d) => s + d.targetFor(year, month, prorate: config.prorateTarget));
+  final capacity = config.doctors.fold<int>(
+      0,
+      (s, d) =>
+          s +
+          numberForMonth(d, terms, year, month,
+              prorate: config.prorateTarget));
   final ruleCover = coverageRequirement(config, year, month);
   // The engine reports where the surplus went and how evenly; when it does, its
   // numbers are the record, because it placed the posts.
@@ -576,7 +582,8 @@ MonthSchedule scheduleFromServer(
     terms: MonthTerms(
       numbers: {
         for (final d in config.doctors)
-          d.id: d.targetFor(year, month, prorate: config.prorateTarget)
+          d.id: numberForMonth(d, terms, year, month,
+              prorate: config.prorateTarget)
       },
       settings: config.toJson(),
       settingsVersion: config.settingsVersion,

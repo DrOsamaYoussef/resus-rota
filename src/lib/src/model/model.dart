@@ -50,14 +50,14 @@ MonthSchedule recountMonth(DepartmentConfig config, MonthSchedule schedule) {
   // taken off the department would be re-judged against a different target.
   final targets = {
     for (final d in config.doctors)
-      d.id: d.targetFor(schedule.year, schedule.month,
+      d.id: numberForMonth(d, schedule.terms, schedule.year, schedule.month,
           prorate: config.prorateTarget)
   };
   final capacity = config.doctors.fold<int>(
       0,
       (sum, d) =>
           sum +
-          d.targetFor(schedule.year, schedule.month,
+          numberForMonth(d, schedule.terms, schedule.year, schedule.month,
               prorate: config.prorateTarget));
   final rule = coverageRequirement(config, schedule.year, schedule.month);
   final old = schedule.report;
@@ -2925,3 +2925,26 @@ class GenerationReport {
 /// store read 'id|2027-01', and every seed looked like an empty department.
 String rotaMonthKey(String departmentId, int year, int month) =>
     '$departmentId|$year-${month.toString().padLeft(2, '0')}';
+
+/// The number a doctor is asked for in one month.
+///
+/// His decision of 28 December 2026: a number written on the month is a hard
+/// number - «لو اتعدل ف هو بيضغط ويكون هو الرقم القابل للتنفيذ بدون تقريب او
+/// تصغير». It is taken literally: not prorated, not rounded, not capped, and it
+/// beats [targetShifts]. The settings' own number keeps rule 31's reading, and
+/// [prorate] governs that default alone.
+///
+/// Measured on the backup of 28 December 2026: a written 8 came out as 4 and a
+/// written 8 as 2, because the written number was written onto targetShifts and
+/// then prorated a second time by the build.
+int numberForMonth(
+  Doctor doctor,
+  MonthTerms? terms,
+  int year,
+  int month, {
+  required bool prorate,
+}) {
+  final written = terms?.numberFor(doctor.id);
+  if (written != null) return written;
+  return doctor.targetFor(year, month, prorate: prorate);
+}
