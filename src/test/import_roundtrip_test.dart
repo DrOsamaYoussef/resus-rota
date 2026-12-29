@@ -14,9 +14,21 @@ DepartmentConfig exampleDepartment() => DepartmentConfig.fromJson(jsonDecode(
     as Map<String, dynamic>);
 
 void main() {
+  // One generation for the file, not one per test. The engine takes ~53 s to
+  // build this department's month (measured 29 December 2026: `dart run
+  // tool/seed.dart`, same fixture, 53 s), and both tests below generated the
+  // same month with the same seed before reading anything. Neither test is
+  // about the generation - one reads the workbook back, the other reads three
+  // cell fills - so sharing it changes how long the file takes and nothing
+  // about what it proves.
+  late final DepartmentConfig config;
+  late final MonthSchedule month;
+  setUpAll(() {
+    config = exampleDepartment();
+    month = RosterEngine(config, seed: 7).generate(2026, 12);
+  });
+
   test('a month we write is a month we can read back', () {
-    final config = exampleDepartment();
-    final month = RosterEngine(config, seed: 7).generate(2026, 12);
     final bytes = XlsxWriter.month(config, month);
 
     final book = XlsxArchive.open(bytes);
@@ -83,12 +95,11 @@ void main() {
   // to index. Its failure means the export changed, not that a roster rule
   // broke.
   //
-  // Its timeout is raised because it generates a whole month before it writes
-  // anything: a timeout on a test that is working, not waiting, is reported as
-  // a failure and is not one - which is worse than not having the test.
-  test('a code cell carries its own fill', timeout: const Timeout(Duration(minutes: 3)), () {
-    final config = exampleDepartment();
-    final month = RosterEngine(config, seed: 7).generate(2026, 12);
+  // The month it reads is the one setUpAll built, so what is left here is
+  // writing the workbook and parsing it: seconds, not minutes. The timeout is
+  // 60 s against a measured cost of a few seconds, which leaves room for a
+  // slow machine without hiding a real stall behind three minutes.
+  test('a code cell carries its own fill', timeout: const Timeout(Duration(seconds: 60)), () {
     final book = XlsxArchive.open(XlsxWriter.month(config, month));
     // Diagnostic, 23 December 2026. A run on an older tree reported the code
     // cell's fill as null rather than the neighbour's colour, and a null can
