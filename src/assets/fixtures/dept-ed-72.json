@@ -1,0 +1,68 @@
+{
+  "id": "dept-ed",
+  "name": "ED",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "headTitle": "Consultant",
+  "weekendDays": [
+    5,
+    6
+  ],
+  "coverage": {
+    "1": [
+      "A"
+    ],
+    "2": [
+      "A"
+    ],
+    "3": [
+      "A"
+    ],
+    "4": [
+      "A"
+    ],
+    "5": [
+      "A"
+    ],
+    "6": [
+      "A"
+    ],
+    "7": [
+      "A"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "start": "07:00",
+      "end": "15:00",
+      "distributable": false
+    },
+    {
+      "code": "B*",
+      "start": "19:00",
+      "end": "03:00",
+      "night": true,
+      "distributable": false
+    }
+  ],
+  "rules": {
+    "maxBlocks": 1,
+    "maxSingleDayBlocks": 0,
+    "maxFamilySwitches": 0,
+    "blockMaxDays": 1
+  },
+  "doctors": [
+    {
+      "id": "doc-a",
+      "name": "Dr Alpha",
+      "targetShifts": 16
+    },
+    {
+      "id": "doc-b",
+      "name": "Dr Beta",
+      "targetShifts": 16
+    }
+  ],
+  "settingsVersion": 1
+}

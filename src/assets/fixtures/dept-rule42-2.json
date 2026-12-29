@@ -1,0 +1,80 @@
+{
+  "id": "dept-rule42",
+  "name": "Rule 42 ED",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "headTitle": "Consultant",
+  "weekendDays": [
+    5
+  ],
+  "coverage": {
+    "1": [
+      "ON",
+      "BEFORE"
+    ],
+    "2": [
+      "ON",
+      "BEFORE"
+    ],
+    "3": [
+      "ON",
+      "BEFORE"
+    ],
+    "4": [
+      "ON",
+      "BEFORE"
+    ],
+    "5": [
+      "ON",
+      "BEFORE"
+    ],
+    "6": [
+      "ON",
+      "BEFORE"
+    ],
+    "7": [
+      "ON",
+      "BEFORE"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "ON",
+      "label": "On the boundary",
+      "start": "18:00",
+      "end": "02:00"
+    },
+    {
+      "code": "BEFORE",
+      "label": "A minute early",
+      "start": "17:59",
+      "end": "02:00"
+    }
+  ],
+  "rules": {
+    "nightStart": "20:00",
+    "nightWindowSet": true
+  },
+  "doctors": [
+    {
+      "id": "doc-a",
+      "name": "Dr Alpha",
+      "targetShifts": 14
+    },
+    {
+      "id": "doc-b",
+      "name": "Dr Beta",
+      "targetShifts": 14
+    },
+    {
+      "id": "doc-c",
+      "name": "Dr Gamma",
+      "targetShifts": 14
+    },
+    {
+      "id": "doc-d",
+      "name": "Dr Delta",
+      "targetShifts": 14
+    }
+  ]
+}

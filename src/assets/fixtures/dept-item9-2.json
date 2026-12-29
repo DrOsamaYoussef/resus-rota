@@ -1,0 +1,53 @@
+{
+  "id": "dept-item9",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "D"
+    ],
+    "2": [
+      "D"
+    ],
+    "3": [
+      "D"
+    ],
+    "4": [
+      "D"
+    ],
+    "5": [
+      "D"
+    ],
+    "6": [
+      "D"
+    ],
+    "7": [
+      "D"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "D",
+      "start": "08:00",
+      "end": "20:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-one",
+      "name": "Dr One",
+      "targetShifts": 14
+    },
+    {
+      "id": "doc-two",
+      "name": "Dr Two",
+      "targetShifts": 14
+    }
+  ],
+  "prorateTarget": false
+}

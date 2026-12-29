@@ -1,0 +1,220 @@
+{
+  "id": "ed",
+  "name": "ED",
+  "hospital": "A Hospital",
+  "headName": "Dr Head",
+  "headTitle": "Consultant",
+  "weekendDays": [],
+  "coverage": {
+    "1": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "2": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "3": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "4": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "5": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "6": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "7": [
+      "A",
+      "A",
+      "B",
+      "B*",
+      "C"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "start": "07:00",
+      "end": "15:00"
+    },
+    {
+      "code": "A*",
+      "start": "11:00",
+      "end": "19:00"
+    },
+    {
+      "code": "B",
+      "start": "15:00",
+      "end": "23:00"
+    },
+    {
+      "code": "B*",
+      "start": "19:00",
+      "end": "03:00",
+      "night": true
+    },
+    {
+      "code": "C",
+      "start": "23:00",
+      "end": "07:00",
+      "night": true
+    }
+  ],
+  "rules": {},
+  "doctors": [
+    {
+      "id": "d0",
+      "name": [
+        "Dr. One",
+        "Dr. Two",
+        "Dr. Three",
+        "Dr. Four",
+        "Dr. Five",
+        "Dr. Six",
+        "Dr. Seven",
+        "Dr. Eight",
+        "Dr. Nine"
+      ],
+      "targetShifts": 18
+    },
+    {
+      "id": "d1",
+      "name": [
+        "Dr. One",
+        "Dr. Two",
+        "Dr. Three",
+        "Dr. Four",
+        "Dr. Five",
+        "Dr. Six",
+        "Dr. Seven",
+        "Dr. Eight",
+        "Dr. Nine"
+      ],
+      "targetShifts": 18
+    },
+    {
+      "id": "d2",
+      "name": [
+        "Dr. One",
+        "Dr. Two",
+        "Dr. Three",
+        "Dr. Four",
+        "Dr. Five",
+        "Dr. Six",
+        "Dr. Seven",
+        "Dr. Eight",
+        "Dr. Nine"
+      ],
+      "targetShifts": 18
+    },
+    {
+      "id": "d3",
+      "name": [
+        "Dr. One",
+        "Dr. Two",
+        "Dr. Three",
+        "Dr. Four",
+        "Dr. Five",
+        "Dr. Six",
+        "Dr. Seven",
+        "Dr. Eight",
+        "Dr. Nine"
+      ],
+      "targetShifts": 18
+    },
+    {
+      "id": "d4",
+      "name": [
+        "Dr. One",
+        "Dr. Two",
+        "Dr. Three",
+        "Dr. Four",
+        "Dr. Five",
+        "Dr. Six",
+        "Dr. Seven",
+        "Dr. Eight",
+        "Dr. Nine"
+      ],
+      "targetShifts": 18
+    },
+    {
+      "id": "d5",
+      "name": [
+        "Dr. One",
+        "Dr. Two",
+        "Dr. Three",
+        "Dr. Four",
+        "Dr. Five",
+        "Dr. Six",
+        "Dr. Seven",
+        "Dr. Eight",
+        "Dr. Nine"
+      ],
+      "targetShifts": 18
+    },
+    {
+      "id": "d6",
+      "name": [
+        "Dr. One",
+        "Dr. Two",
+        "Dr. Three",
+        "Dr. Four",
+        "Dr. Five",
+        "Dr. Six",
+        "Dr. Seven",
+        "Dr. Eight",
+        "Dr. Nine"
+      ],
+      "targetShifts": 18
+    },
+    {
+      "id": "d7",
+      "name": [
+        "Dr. One",
+        "Dr. Two",
+        "Dr. Three",
+        "Dr. Four",
+        "Dr. Five",
+        "Dr. Six",
+        "Dr. Seven",
+        "Dr. Eight",
+        "Dr. Nine"
+      ],
+      "targetShifts": 18
+    },
+    {
+      "id": "d8",
+      "name": [
+        "Dr. One",
+        "Dr. Two",
+        "Dr. Three",
+        "Dr. Four",
+        "Dr. Five",
+        "Dr. Six",
+        "Dr. Seven",
+        "Dr. Eight",
+        "Dr. Nine"
+      ],
+      "targetShifts": 18
+    }
+  ]
+}

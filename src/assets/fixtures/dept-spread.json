@@ -1,0 +1,71 @@
+{
+  "id": "dept-spread",
+  "name": "Spread",
+  "hospital": "Test",
+  "weekendDays": [
+    5
+  ],
+  "coverage": {
+    "1": [
+      "A",
+      "B"
+    ],
+    "2": [
+      "A",
+      "B"
+    ],
+    "3": [
+      "A",
+      "B"
+    ],
+    "4": [
+      "A",
+      "B"
+    ],
+    "5": [
+      "A"
+    ],
+    "6": [
+      "A",
+      "B"
+    ],
+    "7": [
+      "A",
+      "B"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "start": "07:00",
+      "end": "15:00"
+    },
+    {
+      "code": "B",
+      "start": "19:00",
+      "end": "03:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "d1",
+      "name": "Dr Alpha",
+      "targetShifts": 14
+    },
+    {
+      "id": "d2",
+      "name": "Dr Beta",
+      "targetShifts": 14
+    },
+    {
+      "id": "d3",
+      "name": "Dr Gamma",
+      "targetShifts": 14
+    },
+    {
+      "id": "d4",
+      "name": "Dr Delta",
+      "targetShifts": 14
+    }
+  ]
+}

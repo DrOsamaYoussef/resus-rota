@@ -1,0 +1,61 @@
+{
+  "id": "dept-short",
+  "name": "ED",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "A",
+      "A"
+    ],
+    "2": [
+      "A",
+      "A"
+    ],
+    "3": [
+      "A",
+      "A"
+    ],
+    "4": [
+      "A",
+      "A"
+    ],
+    "5": [
+      "A",
+      "A"
+    ],
+    "6": [
+      "A",
+      "A"
+    ],
+    "7": [
+      "A",
+      "A"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "start": "07:00",
+      "end": "15:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-alpha",
+      "name": "Dr Alpha",
+      "targetShifts": 10,
+      "overtimeShifts": 0
+    },
+    {
+      "id": "doc-beta",
+      "name": "Dr Beta",
+      "targetShifts": 10,
+      "overtimeShifts": 0
+    }
+  ]
+}

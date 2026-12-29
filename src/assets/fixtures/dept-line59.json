@@ -1,0 +1,102 @@
+{
+  "id": "dept-line59",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "2": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "3": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "4": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "5": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "6": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "7": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Morning",
+      "start": "07:00",
+      "end": "15:00"
+    },
+    {
+      "code": "A*",
+      "label": "Late",
+      "start": "11:00",
+      "end": "19:00"
+    },
+    {
+      "code": "B*",
+      "label": "Evening",
+      "start": "19:00",
+      "end": "03:00"
+    },
+    {
+      "code": "C",
+      "label": "Night",
+      "start": "23:00",
+      "end": "07:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-a",
+      "name": "Dr Alpha",
+      "targetShifts": 8
+    },
+    {
+      "id": "doc-b",
+      "name": "Dr Beta",
+      "targetShifts": 8
+    },
+    {
+      "id": "doc-c",
+      "name": "Dr Gamma",
+      "targetShifts": 8
+    },
+    {
+      "id": "doc-d",
+      "name": "Dr Delta",
+      "targetShifts": 8
+    }
+  ]
+}

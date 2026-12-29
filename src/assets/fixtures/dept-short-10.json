@@ -1,0 +1,50 @@
+{
+  "id": "dept-short",
+  "name": "Short",
+  "hospital": "Test",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "A"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "start": "07:00",
+      "end": "15:00"
+    },
+    {
+      "code": "B",
+      "start": "15:00",
+      "end": "23:00"
+    },
+    {
+      "code": "C",
+      "start": "23:00",
+      "end": "07:00",
+      "night": true
+    }
+  ],
+  "doctors": [
+    {
+      "id": "d1",
+      "name": "Dr One",
+      "targetShifts": 3,
+      "allowedCodes": [
+        "A"
+      ]
+    },
+    {
+      "id": "d2",
+      "name": "Dr Two",
+      "targetShifts": 3,
+      "allowedCodes": [
+        "B"
+      ]
+    }
+  ]
+}

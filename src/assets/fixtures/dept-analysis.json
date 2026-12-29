@@ -1,0 +1,46 @@
+{
+  "id": "dept-analysis",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "A",
+      "B"
+    ],
+    "2": [
+      "A",
+      "B"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Day",
+      "start": "07:00",
+      "end": "15:00"
+    },
+    {
+      "code": "B",
+      "label": "Night",
+      "start": "19:00",
+      "end": "03:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-one",
+      "name": "Dr One",
+      "targetShifts": 28
+    },
+    {
+      "id": "doc-two",
+      "name": "Dr Two",
+      "targetShifts": 28
+    }
+  ]
+}

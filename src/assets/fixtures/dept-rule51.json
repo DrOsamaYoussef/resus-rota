@@ -1,0 +1,68 @@
+{
+  "id": "dept-rule51",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "A",
+      "N"
+    ],
+    "2": [
+      "A",
+      "N"
+    ],
+    "3": [
+      "A",
+      "N"
+    ],
+    "4": [
+      "A",
+      "N"
+    ],
+    "5": [
+      "A",
+      "N"
+    ],
+    "6": [
+      "A",
+      "N"
+    ],
+    "7": [
+      "A",
+      "N"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Day",
+      "start": "08:00",
+      "end": "20:00",
+      "distributable": true
+    },
+    {
+      "code": "N",
+      "label": "Night",
+      "start": "20:00",
+      "end": "08:00",
+      "night": true
+    }
+  ],
+  "doctors": [
+    {
+      "id": "d1",
+      "name": "Dr 1",
+      "targetShifts": 3
+    },
+    {
+      "id": "d2",
+      "name": "Dr 2",
+      "targetShifts": 3
+    }
+  ]
+}

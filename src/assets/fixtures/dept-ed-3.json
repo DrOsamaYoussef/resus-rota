@@ -1,0 +1,54 @@
+{
+  "id": "dept-ed",
+  "name": "ED",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    5,
+    6
+  ],
+  "coverage": {
+    "1": [
+      "A"
+    ],
+    "2": [
+      "A"
+    ],
+    "3": [
+      "A"
+    ],
+    "4": [
+      "A"
+    ],
+    "5": [
+      "A"
+    ],
+    "6": [
+      "A"
+    ],
+    "7": [
+      "A"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "start": "07:00",
+      "end": "15:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-alpha",
+      "name": "Dr Alpha",
+      "targetShifts": 12,
+      "leftDate": "2026-11-30"
+    },
+    {
+      "id": "doc-beta",
+      "name": "Dr Beta",
+      "targetShifts": 12,
+      "leftDate": "2026-12-15"
+    }
+  ]
+}

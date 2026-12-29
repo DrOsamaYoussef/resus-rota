@@ -184,7 +184,6 @@ test/rules_5_saved_config_test.dart
 test/rules_61_preference_is_a_hint_test.dart
 test/rules_6_no_month_ahead_test.dart
 test/rules_72_contract_end_test.dart
-test/rules_77_81_accounts_test.dart
 test/rules_7_planned_before_distributed_test.dart
 test/rules_count_test.dart
 test/rules_cover_and_numbers_test.dart

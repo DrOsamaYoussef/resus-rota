@@ -1,0 +1,123 @@
+{
+  "id": "dept-geo",
+  "name": "Emergency Department",
+  "hospital": "Rev I Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "A",
+      "B",
+      "C"
+    ],
+    "2": [
+      "A",
+      "B",
+      "C"
+    ],
+    "3": [
+      "A",
+      "B",
+      "C"
+    ],
+    "4": [
+      "A",
+      "B",
+      "C"
+    ],
+    "5": [
+      "A",
+      "B",
+      "C"
+    ],
+    "6": [
+      "A",
+      "B",
+      "C"
+    ],
+    "7": [
+      "A",
+      "B",
+      "C"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Day",
+      "start": "07:00",
+      "end": "15:00"
+    },
+    {
+      "code": "B",
+      "label": "Evening",
+      "start": "15:00",
+      "end": "23:00"
+    },
+    {
+      "code": "C",
+      "label": "Night",
+      "start": "23:00",
+      "end": "07:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-one",
+      "name": "Dr Alpha",
+      "targetShifts": 21,
+      "phone": "+966500000001",
+      "unavailableDates": [
+        "2026-12-15"
+      ]
+    },
+    {
+      "id": "doc-two",
+      "name": "Dr Beta",
+      "targetShifts": 21,
+      "phone": "+966500000002",
+      "unavailableDates": [
+        "2026-12-16"
+      ]
+    },
+    {
+      "id": "doc-three",
+      "name": "Dr Gamma",
+      "targetShifts": 21,
+      "phone": "+966500000003"
+    },
+    {
+      "id": "doc-four",
+      "name": "Dr Delta",
+      "targetShifts": 21,
+      "phone": "+966500000004"
+    },
+    {
+      "id": "doc-five",
+      "name": "Dr Epsilon",
+      "targetShifts": 21,
+      "phone": "+966500000005"
+    },
+    {
+      "id": "doc-six",
+      "name": "Dr Zeta",
+      "targetShifts": 21,
+      "phone": "+966500000006"
+    },
+    {
+      "id": "doc-seven",
+      "name": "Dr Eta",
+      "targetShifts": 21,
+      "phone": "+966500000007"
+    },
+    {
+      "id": "doc-eight",
+      "name": "Dr Theta",
+      "targetShifts": 21,
+      "phone": "+966500000008"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "id": "dept-invented",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "AA",
+      "BB"
+    ],
+    "2": [
+      "AA",
+      "BB"
+    ],
+    "3": [
+      "AA",
+      "BB"
+    ],
+    "4": [
+      "AA",
+      "BB"
+    ],
+    "5": [
+      "AA",
+      "BB"
+    ],
+    "6": [
+      "AA",
+      "BB"
+    ],
+    "7": [
+      "AA",
+      "BB"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "AA",
+      "label": "Early",
+      "start": "06:00",
+      "end": "14:00"
+    },
+    {
+      "code": "BB",
+      "label": "Long evening",
+      "start": "19:00",
+      "end": "03:00",
+      "night": true
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-one",
+      "name": "Dr One",
+      "targetShifts": 28
+    },
+    {
+      "id": "doc-two",
+      "name": "Dr Two",
+      "targetShifts": 28
+    }
+  ]
+}

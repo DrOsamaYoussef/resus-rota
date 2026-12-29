@@ -1,0 +1,55 @@
+{
+  "id": "dept-leaver",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "A"
+    ],
+    "2": [
+      "A"
+    ],
+    "3": [
+      "A"
+    ],
+    "4": [
+      "A"
+    ],
+    "5": [
+      "A"
+    ],
+    "6": [
+      "A"
+    ],
+    "7": [
+      "A"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Day",
+      "start": "07:00",
+      "end": "15:00",
+      "distributable": true
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-leaver",
+      "name": "Dr One",
+      "targetShifts": 10,
+      "leftDate": "2027-02-10"
+    },
+    {
+      "id": "doc-stays",
+      "name": "Dr Two",
+      "targetShifts": 18
+    }
+  ]
+}

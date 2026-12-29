@@ -1,0 +1,9 @@
+{
+  "id": "dept-new",
+  "name": "New",
+  "hospital": "Example Hospital",
+  "weekendDays": [],
+  "coverage": {},
+  "shiftCodes": [],
+  "doctors": []
+}
