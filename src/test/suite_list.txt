@@ -11,9 +11,11 @@ test/backup_restore_test.dart
 test/boot_timing_in_about_test.dart
 test/check_breach_grouping_test.dart
 test/check_soft_rule_not_a_breach_test.dart
+test/chunked_generation_test.dart
 test/cover_arithmetic_test.dart
 test/cover_fill_test.dart
 test/cover_short_is_stated_beside_the_surplus_test.dart
+test/delete_month_test.dart
 test/departed_left_date_test.dart
 test/department_field_focus_test.dart
 test/device_solver_route_test.dart
@@ -41,6 +43,8 @@ test/family_trace_test.dart
 test/fixture_privacy_test.dart
 test/gather_nights_guard_test.dart
 test/generate_stays_alive_test.dart
+test/generation_dialog_ceiling_test.dart
+test/generation_status_test.dart
 test/generator_repair_reasons_test.dart
 test/head_identity_no_config_test.dart
 test/import_blank_day_test.dart
@@ -53,12 +57,14 @@ test/import_synthetic_workbook_test.dart
 test/import_table_test.dart
 test/import_unknown_blocks_test.dart
 test/inbox_folded_width_test.dart
+test/inner_walk_deadline_test.dart
 test/invite_checksum_test.dart
 test/item50_language_rule_test.dart
 test/item9_month_target_test.dart
 test/item9_target_print_test.dart
 test/lcg_platform_test.dart
 test/leave_dialog_one_day_test.dart
+test/leave_is_not_duplicated_test.dart
 test/ledger_availability_test.dart
 test/legend_hours_test.dart
 test/line29_import_button_test.dart
@@ -82,6 +88,8 @@ test/new_code_starts_distributable_test.dart
 test/night_definition_test.dart
 test/night_window_gate_test.dart
 test/night_window_setting_test.dart
+test/number_beyond_days_test.dart
+test/number_cases_zero_to_eighteen_test.dart
 test/on_duty_ended_semantics_test.dart
 test/on_duty_never_blank_test.dart
 test/on_duty_opens_the_day_test.dart
@@ -90,6 +98,7 @@ test/package3_overtime_least_covered_test.dart
 test/package5_day_cover_and_inputs_test.dart
 test/panel_rules_reach_month_test.dart
 test/panel_stepper_writes_test.dart
+test/prorate_target_is_on_the_screen_test.dart
 test/refresh_button_test.dart
 test/report_notes_test.dart
 test/request_state_returned_test.dart
@@ -97,6 +106,7 @@ test/requests_compose_test.dart
 test/requests_inbox_test.dart
 test/rota_departed_doctor_test.dart
 test/rota_hash_test.dart
+test/rule18_month_number_is_hard_test.dart
 test/rule23_reads_the_month_it_judges_test.dart
 test/rule31_contract_window_test.dart
 test/rule32_quota_proportion_test.dart
@@ -191,4 +201,6 @@ test/today_geometry_test.dart
 test/today_reads_month_of_today_test.dart
 test/today_resume_test.dart
 test/today_screen_test.dart
+test/today_strip_counts_doctors_test.dart
 test/two_paths_one_store_test.dart
+test/ui_sweep_test.dart

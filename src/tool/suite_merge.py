@@ -29,15 +29,32 @@ def norm(s):
     return re.sub(r'\s+', ' ', s).strip()
 
 
+LITERAL = re.compile(r"\s*(?:'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\")")
+
+
 def declared():
+    """Every test name a file declares, with adjacent literals joined.
+
+    A Dart test name is often written as several literals on several lines -
+    'one half, ' 'the other half' - and the runner reports the joined sentence.
+    Reading only the first literal made 181 real results fall out of every
+    column into "unknown", which is the same class of mistake as the shared ids:
+    a number that describes the parser, not the suite.
+    """
     out = []
     for path in sorted(glob.glob('test/*.dart')):
         src = open(path, encoding='utf-8').read()
-        for m in re.finditer(
-                r"\b(?:testWidgets|test)\(\s*(?:'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\")",
-                src):
-            name = m.group(1) if m.group(1) is not None else m.group(2)
-            out.append((path, norm(name)))
+        for m in re.finditer(r"\b(?:testWidgets|test)\(", src):
+            pos = m.end()
+            parts = []
+            while True:
+                lit = LITERAL.match(src, pos)
+                if not lit:
+                    break
+                parts.append(lit.group(1) if lit.group(1) is not None else lit.group(2))
+                pos = lit.end()
+            if parts:
+                out.append((path, norm(''.join(parts))))
     return out
 
 
@@ -115,15 +132,32 @@ def main():
     decl = declared()
     cut = cut_files()
     started, finished = chunks()
+    # The runner prefixes a group name to the test's own, so a declared name is
+    # matched as a SUFFIX of what the runner reported. Exact matches win; a
+    # declared name with more than one suffix match is left ambiguous and said
+    # so rather than guessed.
     by_name = {}
     for tid, name in started.items():
         by_name.setdefault(name, []).append(tid)
 
+    def ids_for(declared_name):
+        if declared_name in by_name:
+            return by_name[declared_name], 'exact'
+        hits = []
+        for name, tids in by_name.items():
+            if name.endswith(' ' + declared_name):
+                hits.extend(tids)
+        return hits, ('suffix' if len(hits) == 1 else
+                      ('ambiguous' if hits else 'none'))
+
     lists = {'pass': [], 'fail': [], 'timeout': [], 'notrun': []}
     seen = set()
+    ambiguous = []
     for path, name in decl:
         seen.add(name)
-        ids = by_name.get(name) or []
+        ids, how = ids_for(name)
+        if how == 'ambiguous':
+            ambiguous.append((path, name, len(ids)))
         verdict = None
         for tid in ids:
             if tid in finished:
@@ -166,8 +200,10 @@ def main():
         f.write(stamp)
     print(stamp.strip())
     print('declared {} · pass {} · fail {} · timeout {} · not-run {} · unknown {}'
+          ' · ambiguous {}'
           .format(len(decl), len(lists['pass']), len(lists['fail']),
-                  len(lists['timeout']), len(lists['notrun']), len(extra)))
+                  len(lists['timeout']), len(lists['notrun']), len(extra),
+                  len(ambiguous)))
 
 
 if __name__ == '__main__':
