@@ -2078,6 +2078,8 @@ class AppStore extends ChangeNotifier implements RosterStore {
     final department = activeDepartment;
     if (department == null) return 'generateBlockedNoDepartment';
     if (department.doctors.isEmpty) return 'generateBlockedNoDoctors';
+    // Rule 2: the numbers he never confirmed are not his answers.
+    if (!department.allStepsConfirmed) return 'generateBlockedUnconfirmed';
     final now = DateTime.now();
     final y = year ?? now.year;
     final m = month ?? now.month;

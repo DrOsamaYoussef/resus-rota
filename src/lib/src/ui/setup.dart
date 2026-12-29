@@ -3056,6 +3056,42 @@ class _GuidedSetupPageState extends State<GuidedSetupPage> {
       }
     }
 
+    // Rule 2: the step's own screen carries the one button that confirms its
+    // numbers - "confirmed", or "keep the default" for a step whose numbers are
+    // already the panel's defaults. One more button confirms all five, because a
+    // head in a hurry should not have to walk five screens to say yes to five
+    // defaults. Both write the same mark the gate reads.
+    final stepKey = setupStepKeys[_step];
+    final stepConfirmed = draft.confirmedSteps.contains(stepKey);
+    final confirmRow = Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 2),
+      // A Wrap, not a Row: at 360 the two labels do not fit side by side, and a
+      // button that runs off the screen is a door nobody can reach.
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          OutlinedButton.icon(
+            key: const Key('confirm-step'),
+            onPressed: stepConfirmed
+                ? null
+                : () => _update(draft.confirming([stepKey])),
+            icon: Icon(stepConfirmed ? Icons.check : Icons.check_box_outline_blank,
+                size: 18),
+            label: Text(l.t(stepConfirmed ? 'stepConfirmed' : 'confirmStep')),
+          ),
+          TextButton(
+            key: const Key('confirm-all-steps'),
+            onPressed: draft.allStepsConfirmed
+                ? null
+                : () => _update(draft.confirming(setupStepKeys)),
+            child: Text(l.t('confirmAllDefaults')),
+          ),
+        ],
+      ),
+    );
+
     final bar = SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
@@ -3096,6 +3132,7 @@ class _GuidedSetupPageState extends State<GuidedSetupPage> {
         children: [
           Padding(padding: const EdgeInsets.only(top: 12), child: strip),
           Expanded(child: _editor(_step)),
+          confirmRow,
           bar,
         ],
       );
@@ -3110,7 +3147,8 @@ class _GuidedSetupPageState extends State<GuidedSetupPage> {
         ),
       ),
       body: _editor(_step),
-      bottomNavigationBar: bar,
+      bottomNavigationBar:
+          Column(mainAxisSize: MainAxisSize.min, children: [confirmRow, bar]),
     );
   }
 }

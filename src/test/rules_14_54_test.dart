@@ -33,6 +33,9 @@ DepartmentConfig _department() => DepartmentConfig(
         Doctor(id: 'doc-a', name: 'Dr Alpha', targetShifts: 6),
         Doctor(id: 'doc-b', name: 'Dr Beta', targetShifts: 6),
       ],
+      // Rule 2: a month is not built for a department whose steps were never
+      // confirmed. This fixture is a set-up department, so it says so.
+      confirmedSteps: {'hospital', 'codes', 'cover', 'limits', 'doctors'},
     );
 
 /// A plain sheet: a name column and thirty-one numbered day columns.

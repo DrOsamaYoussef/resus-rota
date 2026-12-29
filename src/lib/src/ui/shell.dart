@@ -490,6 +490,12 @@ bool canBuild(DepartmentConfig? config, {int? year, int? month}) {
   for (final c in config.shiftCodes) {
     if (c.label.trim().isEmpty) return false;
   }
+  // Rule 2: "no month is built until he answers ... every number is confirmed,
+  // even when he keeps the default." A department whose steps are answered but
+  // never confirmed is a set of numbers nobody stood behind, so it does not
+  // build. The gate and the confirm buttons ship together: a gate with no door
+  // is worse than no gate.
+  if (!config.allStepsConfirmed) return false;
   return true;
 }
 

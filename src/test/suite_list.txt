@@ -150,6 +150,7 @@ test/rules_19_code_is_a_record_test.dart
 test/rules_1_two_departments_test.dart
 test/rules_22_25_60_71_departments_own_test.dart
 test/rules_24_doctor_restrictions_test.dart
+test/rule_2_confirm_buttons_test.dart
 test/rules_2_nothing_inherited_test.dart
 test/rules_30_capacity_is_the_sum_test.dart
 test/rules_31_32_18_28_13_test.dart

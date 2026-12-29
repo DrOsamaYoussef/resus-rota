@@ -50,6 +50,8 @@ DepartmentConfig _answered() => const DepartmentConfig(
         ShiftCode(code: 'A', startMin: 7 * 60, endMin: 15 * 60, label: 'Day'),
       ],
       doctors: [Doctor(id: 'doc-one', name: 'Dr One', targetShifts: 26)],
+      // Rule 2: answered is not the same as confirmed. This one is both.
+      confirmedSteps: {'hospital', 'codes', 'cover', 'limits', 'doctors'},
     );
 
 
@@ -198,6 +200,59 @@ void main() {
     final ids = store.departments.map((d) => d.id).toSet();
     expect(ids.length, 3,
         reason: 'every copy carries its own id');
+  });
+
+
+  // ---- Added 29 December 2026 on b1ac033 by the build lane, for the decision
+  // of 29 December 13:12: rule 2 is implemented, not reworded. ----
+
+  test('an answered but unconfirmed department does not build, and the same '
+      'numbers confirmed do', () {
+    final confirmed = _answered();
+    expect(canBuild(confirmed), isTrue,
+        reason: 'the premise: with every step confirmed the gate is open');
+
+    // The same department with nothing confirmed: the numbers are there, but
+    // nobody has stood behind them.
+    final unconfirmed = confirmed.copyWith(confirmedSteps: const {});
+    expect(canBuild(unconfirmed), isFalse,
+        reason: 'rule 2: no month is built until he answers - a default nobody '
+            'confirmed is not his answer');
+
+    // Each step on its own holds the gate shut, so a gate that only looked at
+    // one of the five would fail here.
+    for (final step in setupStepKeys) {
+      final missing = confirmed.copyWith(
+          confirmedSteps: {
+            for (final other in setupStepKeys)
+              if (other != step) other
+          });
+      expect(canBuild(missing), isFalse,
+          reason: 'the step "$step" is unconfirmed, and that alone keeps the '
+              'month from being built');
+      expect(missing.unconfirmedSteps, [step],
+          reason: 'and the department can name the one that is open');
+    }
+  });
+
+  test('a confirmed step is saved with the department and read back', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = AppStore();
+    await store.load();
+    final fresh = _answered().copyWith(confirmedSteps: const {});
+    await store.saveDepartment(fresh);
+    expect(store.activeDepartment!.allStepsConfirmed, isFalse);
+
+    await store.saveDepartment(fresh.confirming(['hospital', 'codes']));
+    await store.load();
+    final readBack = store.activeDepartment!;
+    expect(readBack.confirmedSteps, {'hospital', 'codes'},
+        reason: 'the marks are part of the department, not of the screen that '
+            'made them');
+    expect(readBack.unconfirmedSteps, ['cover', 'limits', 'doctors']);
+    expect(canBuild(readBack), isFalse,
+        reason: 'a department read back with three steps unconfirmed still does '
+            'not build');
   });
 
 }

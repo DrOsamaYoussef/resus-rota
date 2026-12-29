@@ -788,6 +788,17 @@ class Doctor {
 
 /// A whole department: its shifts, what each weekday asks for, its rules and
 /// its doctors.
+/// The five steps of the guided path, in the order they are asked (rule 2 and
+/// rule 64). Named here so the gate, the wizard and a saved department agree on
+/// what "every step" means without a second list to drift.
+const List<String> setupStepKeys = [
+  'hospital',
+  'codes',
+  'cover',
+  'limits',
+  'doctors',
+];
+
 class DepartmentConfig {
   /// Stable for the life of the department: it is what an account-backed store
   /// keys on, and what a month belongs to. Never reused for another department.
@@ -880,6 +891,19 @@ class DepartmentConfig {
   /// a flat target for a part-timer sets it false and gets today's behaviour.
   final bool prorateTarget;
 
+  /// Rule 2, in its own words: "no month is built until he answers ... every
+  /// number is confirmed, even when he keeps the default." The five steps of
+  /// the guided path, each confirmed by the user on the screen that holds its
+  /// numbers. A step absent from this set has not been confirmed, and a
+  /// department with any step unconfirmed cannot build: a number nobody
+  /// confirmed is not a decision he made.
+  ///
+  /// Empty by default, deliberately. A default that assumed the answers were
+  /// confirmed would be the silent edit rule 2 exists to stop, and a department
+  /// saved before this field existed reads back with nothing confirmed - which
+  /// is the truth about it.
+  final Set<String> confirmedSteps;
+
   const DepartmentConfig({
     required this.id,
     this.owner,
@@ -907,6 +931,7 @@ class DepartmentConfig {
     this.holidays = const [],
     this.leaveTypes = const [],
     this.prorateTarget = true,
+    this.confirmedSteps = const {},
   });
 
   /// Whether this shift is a night in *this* department's window.
@@ -917,6 +942,22 @@ class DepartmentConfig {
       : [headName.trim(), headTitle.trim()]
           .where((p) => p.isNotEmpty)
           .join(', ');
+
+  /// Every step of the guided path confirmed, which is what rule 2 asks before
+  /// a month is built.
+  bool get allStepsConfirmed =>
+      setupStepKeys.every((step) => confirmedSteps.contains(step));
+
+  /// The steps still unanswered. Named rather than counted, so a screen can say
+  /// which one is open instead of "something is missing".
+  List<String> get unconfirmedSteps => [
+        for (final step in setupStepKeys)
+          if (!confirmedSteps.contains(step)) step
+      ];
+
+  /// This department with [steps] confirmed.
+  DepartmentConfig confirming(Iterable<String> steps) =>
+      copyWith(confirmedSteps: {...confirmedSteps, ...steps});
 
   bool isNightShift(String code) {
     final shift = shiftByCode(code);
@@ -1058,6 +1099,7 @@ class DepartmentConfig {
     bool? isStarter,
     String? paperSize,
     List<String>? holidays,
+    Set<String>? confirmedSteps,
     int? settingsVersion,
     int? reviewHours,
     List<String>? leaveTypes,
@@ -1090,6 +1132,7 @@ class DepartmentConfig {
         reviewHours: reviewHours ?? this.reviewHours,
         leaveTypes: leaveTypes ?? this.leaveTypes,
         prorateTarget: prorateTarget ?? this.prorateTarget,
+        confirmedSteps: confirmedSteps ?? this.confirmedSteps,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1119,6 +1162,7 @@ class DepartmentConfig {
         'settingsVersion': settingsVersion,
         'reviewHours': reviewHours,
         'leaveTypes': leaveTypes,
+        'confirmedSteps': confirmedSteps.toList(),
       };
 
   static DepartmentConfig fromJson(Map<String, dynamic> j) => DepartmentConfig(
@@ -1159,6 +1203,9 @@ class DepartmentConfig {
         holidays: ((j['holidays'] as List?) ?? const []).cast<String>().toList(),
         settingsVersion: (j['settingsVersion'] as num?)?.toInt() ?? 1,
         reviewHours: (j['reviewHours'] as num?)?.toInt() ?? 72,
+        confirmedSteps: ((j['confirmedSteps'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toSet(),
         leaveTypes: ((j['leaveTypes'] as List?) ?? const [])
             .cast<String>()
             .toList(),
