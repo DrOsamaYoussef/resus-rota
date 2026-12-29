@@ -3135,15 +3135,6 @@ class _Attempt {
                 if (dateX == null || dateY == null) continue;
                 if (!_mayTake(lowDoctor, dateX, code)) continue;
                 if (!_mayTake(highDoctor, dateY, other)) continue;
-                // DIAGNOSTIC (not for commit): why is the same-day A/B swap
-                // between the two doctors furthest apart refused?
-                if (high == 'd11' && low == 'd1' && code == 'A') {
-                  // ignore: avoid_print
-                  print('WHY pair d11/d1 code A x=$x y=$y '
-                      'xHoldsLow=${worked[x]!.containsKey(low)} '
-                      'yHoldsHigh=${worked[y]!.containsKey(high)} '
-                      'sameDay=${x == y}');
-                }
                 final trial = <String, Map<String, int>>{
                   for (final id in ids) id: {...before[id]!},
                 };
