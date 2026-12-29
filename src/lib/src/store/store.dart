@@ -1638,6 +1638,12 @@ class AppStore extends ChangeNotifier implements RosterStore {
   @override
   Future<void> revertToDraft(String departmentId, MonthSchedule schedule) async {
     final key = monthKeyFor(departmentId, schedule.year, schedule.month);
+    // A copy carries every field it is not changing, named. The default of a
+    // field is not innocent: it is a silent edit to everything unnamed, which is
+    // how an edit turned a month built on the phone into 'local-greedy-1' and an
+    // imported month into one that had forgotten it was imported. copyWith
+    // cannot be used here because it treats null as "keep" and this copy has to
+    // clear the approval, so the fields are named one by one.
     _months[key] = MonthSchedule(
       year: schedule.year,
       month: schedule.month,
@@ -1653,6 +1659,15 @@ class AppStore extends ChangeNotifier implements RosterStore {
       updatedAt: DateTime.now().toIso8601String(),
       terms: schedule.terms,
       seed: schedule.seed,
+      provisional: schedule.provisional,
+      imported: schedule.imported,
+      solverVersion: schedule.solverVersion,
+      audit: schedule.audit,
+      departedNames: schedule.departedNames,
+      overrides: schedule.overrides,
+      review: schedule.review,
+      storedRotaHash: schedule.storedRotaHash,
+      map: schedule.map,
     );
     notifyListeners();
     await _persist();
@@ -1837,26 +1852,13 @@ class AppStore extends ChangeNotifier implements RosterStore {
           ? null
           : breaches.map((b) => 'rule ${b.rule}: ${b.detail}').join('; '),
     );
-    final updated = MonthSchedule(
-      year: schedule.year,
-      month: schedule.month,
-      days: schedule.days,
-      report: schedule.report,
-      state: schedule.state,
-      approvedBy: schedule.approvedBy,
-      approvedAt: schedule.approvedAt,
+    // copyWith carries every field it is not changing - the provenance, the
+    // imports, the overrides, the map - because the copy is the month, and a
+    // field nobody named would otherwise be silently reset to its default.
+    final updated = schedule.copyWith(
       // Every edit is a new revision: the number on screen moves with it.
       revision: schedule.revision + 1,
-      exportCount: schedule.exportCount,
-      exportSuperseded: schedule.exportSuperseded,
       updatedAt: DateTime.now().toIso8601String(),
-      seed: schedule.seed,
-      // A copy of a month keeps the answer it was given. Without this the
-      // new default - not proven until proven - would turn every edited or
-      // reverted month provisional, and an approved month would come back
-      // from an edit claiming it had never been proven.
-      provisional: schedule.provisional,
-      terms: schedule.terms,
       audit: [...schedule.audit, entry],
     );
     // An approved month takes the edit and stays approved. saveMonth cannot
@@ -1945,25 +1947,10 @@ class AppStore extends ChangeNotifier implements RosterStore {
           ? null
           : breaches.map((b) => 'rule ${b.rule}: ${b.detail}').join('; '),
     );
-    final updated = MonthSchedule(
-      year: schedule.year,
-      month: schedule.month,
-      days: schedule.days,
-      report: schedule.report,
-      state: schedule.state,
-      approvedBy: schedule.approvedBy,
-      approvedAt: schedule.approvedAt,
+    // As above: the copy carries everything it is not changing.
+    final updated = schedule.copyWith(
       revision: schedule.revision + 1,
-      exportCount: schedule.exportCount,
-      exportSuperseded: schedule.exportSuperseded,
       updatedAt: DateTime.now().toIso8601String(),
-      seed: schedule.seed,
-      // A copy of a month keeps the answer it was given. Without this the
-      // new default - not proven until proven - would turn every edited or
-      // reverted month provisional, and an approved month would come back
-      // from an edit claiming it had never been proven.
-      provisional: schedule.provisional,
-      terms: schedule.terms,
       audit: [...schedule.audit, entry],
     );
     final key = monthKeyFor(department.id, schedule.year, schedule.month);
@@ -1991,23 +1978,11 @@ class AppStore extends ChangeNotifier implements RosterStore {
     final terms = number == null
         ? schedule.terms.withoutNumber(doctorId)
         : schedule.terms.withNumber(doctorId, number);
-    final updated = MonthSchedule(
-      year: schedule.year,
-      month: schedule.month,
-      days: schedule.days,
-      report: schedule.report,
-      state: schedule.state,
-      approvedBy: schedule.approvedBy,
-      approvedAt: schedule.approvedAt,
+    // The copy carries everything it is not changing; only the numbers move.
+    final updated = schedule.copyWith(
       revision: schedule.revision + 1,
-      exportCount: schedule.exportCount,
-      exportSuperseded: schedule.exportSuperseded,
       updatedAt: DateTime.now().toIso8601String(),
-      seed: schedule.seed,
-      // The answer travels with the copy: see the note on the edit above.
-      provisional: schedule.provisional,
       terms: terms,
-      audit: schedule.audit,
     );
     final key = monthKeyFor(department.id, schedule.year, schedule.month);
     _months[key] = updated;
