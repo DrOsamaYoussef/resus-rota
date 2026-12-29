@@ -214,6 +214,11 @@ class Validator {
     74: 'عند نقص الطاقة عن الغطاء، يُعالج النقص بسلّم مرتّب، ولا يُخفَّض المطلوب ولا تُكسر قواعد الأمان',
     75: "On an approved month the department's primary account alone edits; anyone else sends a request",
     76: "One account carries more than one department, and each department has its own staff",
+    77: "The roster's data is its own database",
+    78: 'Every department has a head account with a sign-in',
+    79: 'One account may manage more than one department',
+    80: 'A doctor belongs to one department and sees only it',
+    81: 'The department comes from the signed session, not from the request',
   };
 
   /// The one door to the title table. Rule 74 shipped while the table stopped
