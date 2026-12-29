@@ -76,6 +76,9 @@ void main() {
           Doctor(id: 'doc-three', name: 'Dr Three', targetShifts: 14),
           Doctor(id: 'doc-four', name: 'Dr Four', targetShifts: 14),
         ],
+        // Rule 2: a month is not built for a department whose steps were never
+        // confirmed, and this fixture is a department that has been set up.
+        confirmedSteps: {'hospital', 'codes', 'cover', 'limits', 'doctors'},
       );
 
   Future<AppStore> readyStore() async {

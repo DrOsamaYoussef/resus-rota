@@ -56,6 +56,12 @@ const Set<String> inventedHospitals = {
   // was not renamed to satisfy a check.
   'Alder Hospital',
   'Northwind Hospital',
+  // Added 29 Dec 2026 for rules_2_nothing_inherited_test.dart, whose fixture is
+  // a department somebody already set up on the device, with values that are
+  // not the shipped example's. The name is invented for that case and
+  // identifies no institution: the list was the short half again, and nothing
+  // was renamed to satisfy the check.
+  'His Own Hospital',
   'Example Hospital',
   // The two departments the second-department test builds from scratch.
   'Alpha Hospital',
@@ -84,6 +90,9 @@ const Set<String> inventedPeople = {
   // doctor who is away and one who leaves: the two states that file is about.
   // Both names are invented for it, and the list was the short half again.
   'Dr Left', 'Dr Away',
+  // Added 29 Dec 2026 for rules_2_nothing_inherited_test.dart: the one doctor in
+  // the device's own department. Invented, and the list was the short half.
+  'Dr His',
   // Added 27 Dec 2026 for rule36_allowed_set_test.dart, which invents an
   // eight-doctor cast. Invented, and the list was the incomplete half again:
   // nothing was renamed to satisfy the check.
