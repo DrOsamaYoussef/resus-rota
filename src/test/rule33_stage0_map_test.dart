@@ -118,8 +118,8 @@ void main() {
     // the same words. A COVER post may stand open, but only with its reason
     // and its alternative, which is stage 1's business, not stage 0's.
     for (final entry in [
-      ['_twelve', _twelve(), 2027, 1, 202701],
-      ['_department', _department(), 2027, 2, 202702],
+      ['twelve', _twelve(), 2027, 1, 202701],
+      ['department', _department(), 2027, 2, 202702],
     ]) {
       final config = entry[1] as DepartmentConfig;
       final map = _mapOf(entry[0] as String, config, entry[2] as int,
@@ -162,8 +162,8 @@ void main() {
   test('0.5 the drawing never puts surplus on a day while another day in the '
       'same code carries fewer, unless the other is not eligible', () {
     for (final entry in [
-      ['_twelve', _twelve(), 2027, 1, 202701],
-      ['_department', _department(), 2027, 2, 202702],
+      ['twelve', _twelve(), 2027, 1, 202701],
+      ['department', _department(), 2027, 2, 202702],
     ]) {
       final config = entry[1] as DepartmentConfig;
       final map = _mapOf(entry[0] as String, config, entry[2] as int,
