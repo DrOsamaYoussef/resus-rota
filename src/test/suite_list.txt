@@ -210,4 +210,5 @@ test/copy_keeps_provenance_test.dart
 test/slot_approval_test.dart
 test/slot_edit_rights_test.dart
 test/month_drag_mark_test.dart
+test/month_cell_geometry_test.dart
 test/swap_request_test.dart
