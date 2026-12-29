@@ -55,57 +55,57 @@
   "doctors": [
     {
       "id": "d0",
-      "name": "Dr. ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda']",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
       "targetShifts": 14
     },
     {
       "id": "d1",
-      "name": "Dr. ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda']",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
       "targetShifts": 14
     },
     {
       "id": "d2",
-      "name": "Dr. ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda']",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
       "targetShifts": 14
     },
     {
       "id": "d3",
-      "name": "Dr. ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda']",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
       "targetShifts": 14
     },
     {
       "id": "d4",
-      "name": "Dr. ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda']",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
       "targetShifts": 14
     },
     {
       "id": "d5",
-      "name": "Dr. ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda']",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
       "targetShifts": 14
     },
     {
       "id": "d6",
-      "name": "Dr. ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda']",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
       "targetShifts": 14
     },
     {
       "id": "d7",
-      "name": "Dr. ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda']",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
       "targetShifts": 14
     },
     {
       "id": "d8",
-      "name": "Dr. ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda']",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
       "targetShifts": 14
     },
     {
       "id": "d9",
-      "name": "Dr. ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda']",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
       "targetShifts": 14
     },
     {
       "id": "d10",
-      "name": "Dr. ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda']",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
       "targetShifts": 14
     }
   ]

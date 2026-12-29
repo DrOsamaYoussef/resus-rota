@@ -261,6 +261,22 @@ def unquote(s):
     return ''.join(out)
 
 
+def dart_str(v):
+    """How Dart prints a value inside a string.
+
+    A List<String> prints as `[Alpha, Beta]` - no quotes around the items - and
+    a map as `{1: [A]}`. Python's repr would write `['Alpha', 'Beta']`, which is
+    not the name the test builds, so the difference matters here.
+    """
+    if isinstance(v, list):
+        return '[' + ', '.join(dart_str(x) for x in v) + ']'
+    if isinstance(v, dict):
+        return '{' + ', '.join(f'{dart_str(k)}: {dart_str(x)}' for k, x in v.items()) + '}'
+    if isinstance(v, bool):
+        return 'true' if v else 'false'
+    return str(v)
+
+
 class Env:
     def __init__(self, vars=None, parent=None, file_globals=None):
         self.vars = dict(vars or {})
@@ -544,7 +560,7 @@ class Parser:
                 if j < 0:
                     raise Unresolved(raw, 'unclosed interpolation')
                 expr = text[i + 2:j]
-                out.append(str(self.sub(expr)))
+                out.append(dart_str(self.sub(expr)))
                 i = j + 1
                 continue
             m = re.match(r'\$([A-Za-z_]\w*)', text[i:])
@@ -552,7 +568,7 @@ class Parser:
                 out.append('$')
                 i += 1
                 continue
-            out.append(str(self.sub(m.group(1))))
+            out.append(dart_str(self.sub(m.group(1))))
             i += m.end()
         return ''.join(out)
 
