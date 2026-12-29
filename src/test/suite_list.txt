@@ -68,6 +68,7 @@ test/item9_target_print_test.dart
 test/lcg_platform_test.dart
 test/leave_dialog_one_day_test.dart
 test/leave_is_not_duplicated_test.dart
+test/leave_proration_probe_test.dart
 test/ledger_availability_test.dart
 test/legend_hours_test.dart
 test/line29_import_button_test.dart
