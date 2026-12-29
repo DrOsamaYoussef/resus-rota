@@ -3,10 +3,67 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../model/model.dart';
 import '../model/month_edit.dart';
+import '../model/review.dart' show RosterRequest, RequestKind, SwapLeg;
+import '../model/slot_approval.dart';
 import '../store/store.dart';
 import '../validation/validator.dart';
 import '../theme/theme.dart';
 import 'widgets.dart';
+
+/// The request a doctor's edit turns into, in the store's own request model:
+/// a swap with its two legs, or a change to his own shift tied to its day.
+///
+/// Nothing here saves anything. Rule 5 of his decision of 29 December 2026: the
+/// approval is one answer, the engine's verdict is another, and neither stands
+/// in for the other.
+Future<void> raiseEditRequest(
+  BuildContext context, {
+  required AppStore store,
+  required DepartmentConfig config,
+  required MonthSchedule live,
+  required DateTime date,
+  required String fromCode,
+  required EditSeat seat,
+  required SlotEdit edit,
+}) async {
+  final l = L10n.of(context);
+  final now = DateTime.now();
+  final monthKey = '${live.year}-${live.month.toString().padLeft(2, '0')}';
+  final swap = edit.right == EditRight.askColleagueThenHead;
+  final request = swap
+      ? RosterRequest(
+          id: 'swap-${now.microsecondsSinceEpoch}',
+          kind: RequestKind.swap,
+          byDoctorId: seat.actorId,
+          againstDoctorId: edit.doctorId,
+          month: monthKey,
+          createdAt: now.toIso8601String(),
+          targetDate: dateKey(date),
+          legs: [
+            SwapLeg(dates: [dateKey(date)], codes: [fromCode]),
+            SwapLeg(dates: [dateKey(date)], codes: [edit.code]),
+          ],
+        )
+      : RosterRequest(
+          id: 'change-${now.microsecondsSinceEpoch}',
+          kind: RequestKind.special,
+          byDoctorId: seat.actorId,
+          month: monthKey,
+          createdAt: now.toIso8601String(),
+          targetDate: dateKey(date),
+          suggestion: edit.code,
+        );
+  await store.addRequest(request);
+  if (!context.mounted) return;
+  final other = edit.doctorId.isEmpty
+      ? ''
+      : displayName(config.doctorById(edit.doctorId)?.name ?? edit.doctorId);
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    content: Text(swap
+        ? l.t('editSwapSent').replaceAll('{name}', other)
+        : l.t('editRequestSent')),
+  ));
+}
 
 /// Rule 57 with his answer of 21 December 2026.
 ///
@@ -28,6 +85,9 @@ Future<void> editSlotOn(
   final slots = live.days[dateKey(date)] ?? const <Slot>[];
   if (index >= slots.length) return;
 
+  final seat = seatFor(store);
+  final approved = live.state == MonthState.approved;
+
   final edit = await showModalBottomSheet<SlotEdit>(
     context: context,
     isScrollControlled: true,
@@ -36,9 +96,27 @@ Future<void> editSlotOn(
       date: date,
       slot: slots[index],
       config: config,
+      seat: seat,
+      monthApproved: approved,
     ),
   );
   if (edit == null) return;
+
+  // Who was entitled to this edit decides what happens to it. Only the head's
+  // own edit is saved here; anyone else's is a request, and the sheet already
+  // named who it goes to (his decision of 29 December 2026).
+  if (edit.right == EditRight.none) return;
+  if (edit.right != EditRight.direct) {
+    await raiseEditRequest(context,
+        store: store,
+        config: config,
+        live: live,
+        date: date,
+        fromCode: slots[index].code,
+        seat: seat,
+        edit: edit);
+    return;
+  }
 
   final breaches = await store.editSlot(
     schedule: live,
@@ -91,6 +169,8 @@ Future<void> addSlotOn(
       ? [for (final c in config.shiftCodes) c.code]
       : doctor.allowedCodes.toList();
   if (allowed.isEmpty) return;
+  final seat = seatFor(store);
+  final approved = live.state == MonthState.approved;
   final edit = await showModalBottomSheet<SlotEdit>(
     context: context,
     isScrollControlled: true,
@@ -99,9 +179,25 @@ Future<void> addSlotOn(
       date: date,
       slot: Slot(code: allowed.first, doctorId: doctorId),
       config: config,
+      seat: seat,
+      monthApproved: approved,
     ),
   );
   if (edit == null || edit.code.isEmpty) return;
+  // The empty cell answers to the same rule: the head writes it, and a doctor
+  // asks him for it on his own row. Nobody writes on someone else's row.
+  if (edit.right == EditRight.none) return;
+  if (edit.right != EditRight.direct) {
+    await raiseEditRequest(context,
+        store: store,
+        config: config,
+        live: live,
+        date: date,
+        fromCode: '',
+        seat: seat,
+        edit: edit);
+    return;
+  }
   final breaches = await store.addSlot(
     schedule: live,
     date: dateKey(date),
@@ -173,6 +269,20 @@ bool canEditMonth(AppStore store, MonthSchedule month) => canEditMonthAs(
       signedInUserId: store.identity?.userId,
     );
 
+/// Who is holding the phone, for the approval rule of 29 December 2026.
+///
+/// The head is the department's own account, the same test rule 75 uses; a
+/// department no account has claimed yet is the local case the app ships with
+/// and its holder is the head, so the phone stays usable. Everyone else is a
+/// doctor, and the sheet reads his row from the account rather than from a name.
+EditSeat seatFor(AppStore store) {
+  final identity = store.identity;
+  final owner = store.activeDepartment?.owner ?? '';
+  if (identity == null || owner.isEmpty) return const EditSeat.head();
+  if (identity.userId == owner) return const EditSeat.head();
+  return EditSeat.doctor(identity.doctorId ?? '');
+}
+
 /// True when an approved month is editable only because no account owns the
 /// department. The month screen prints the notice, so nothing is allowed in
 /// silence.
@@ -186,17 +296,214 @@ bool needsOwnerNotice(AppStore store, MonthSchedule month) =>
 class SlotEdit {
   final String code;
   final String doctorId;
-  const SlotEdit(this.code, this.doctorId);
+
+  /// What the person who made this choice was entitled to do with it. The
+  /// caller saves only a [EditRight.direct]; anything else is a request, and
+  /// the sheet has already said who it goes to.
+  final EditRight right;
+  const SlotEdit(this.code, this.doctorId,
+      [this.right = EditRight.direct]);
+}
+
+/// The two cells a drag named, as `date#doctorId`, resolved against the month
+/// and handed to the swap sheet. A drag that lands on an empty cell, or on a
+/// cell the month no longer holds, does nothing: there is no second shift to
+/// exchange.
+Future<void> swapCellsOn(
+  BuildContext context, {
+  required AppStore store,
+  required MonthSchedule schedule,
+  required DepartmentConfig config,
+  required String from,
+  required String to,
+}) async {
+  String? codeOf(String cell) {
+    final parts = cell.split('#');
+    if (parts.length != 2) return null;
+    final slots = schedule.days[parts[0]] ?? const <Slot>[];
+    final i = slots.indexWhere((slot) => slot.doctorId == parts[1]);
+    return i < 0 ? null : slots[i].code;
+  }
+
+  final a = from.split('#');
+  final b = to.split('#');
+  if (a.length != 2 || b.length != 2) return;
+  final codeA = codeOf(from);
+  final codeB = codeOf(to);
+  if (codeA == null || codeB == null) return;
+  await swapSheetOn(context,
+      store: store,
+      config: config,
+      dateA: parseDateKey(a[0]),
+      doctorA: a[1],
+      codeA: codeA,
+      dateB: parseDateKey(b[0]),
+      doctorB: b[1],
+      codeB: codeB);
+}
+
+/// A swap between two cells: rule 3 of his decision of 29 December 2026.
+///
+/// The colleague on the other side agrees first, and the head takes it after
+/// him. The head who drags it asks the colleague too - the shift being moved is
+/// the colleague's, so his agreement is not something the head can give for him.
+Future<void> swapSheetOn(
+  BuildContext context, {
+  required AppStore store,
+  required DepartmentConfig config,
+  required DateTime dateA,
+  required String doctorA,
+  required String codeA,
+  required DateTime dateB,
+  required String doctorB,
+  required String codeB,
+}) async {
+  final l = L10n.of(context);
+  final p = paletteOf(context);
+  final seat = seatFor(store);
+  final approved =
+      store.monthFor(dateA.year, dateA.month)?.state == MonthState.approved;
+
+  // Who may start it: the head, or the doctor whose shift it is.
+  if (!seat.isHead && seat.actorId != doctorA) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l.t('editNotYours'))));
+    return;
+  }
+
+  final nameA = displayName(config.doctorById(doctorA)?.name ?? doctorA);
+  final nameB = displayName(config.doctorById(doctorB)?.name ?? doctorB);
+  final confirmed = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${l.number(dateA.day)} ${l.month(dateA.month)} · '
+              '${l.weekday(dateA.weekday)}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            _SwapLine(name: nameA, code: codeA, note: l.t('editGivesHis')),
+            _SwapLine(name: nameB, code: codeB, note: l.t('editTakesHis')),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.swap_horiz, size: 15, color: p.warning),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                          l
+                              .t('editSwapColleague')
+                              .replaceAll('{name}', nameB),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(fontWeight: FontWeight.w700)),
+                      Text(l.t('editSwapBody'),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: p.muted)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(
+                    l.t('editAskColleague').replaceAll('{name}', nameB)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (confirmed != true) return;
+
+  final now = DateTime.now();
+  final monthKey = '${dateA.year}-${dateA.month.toString().padLeft(2, '0')}';
+  await store.addRequest(RosterRequest(
+    id: 'swap-${now.microsecondsSinceEpoch}',
+    kind: RequestKind.swap,
+    byDoctorId: seat.isHead ? doctorA : seat.actorId,
+    againstDoctorId: doctorB,
+    month: monthKey,
+    createdAt: now.toIso8601String(),
+    targetDate: dateKey(dateA),
+    legs: [
+      SwapLeg(dates: [dateKey(dateA)], codes: [codeA]),
+      SwapLeg(dates: [dateKey(dateB)], codes: [codeB]),
+    ],
+  ));
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(l.t('editSwapSent').replaceAll('{name}', nameB))));
+}
+
+/// One side of a swap: who holds it, and which shift.
+class _SwapLine extends StatelessWidget {
+  final String name;
+  final String code;
+  final String note;
+  const _SwapLine({required this.name, required this.code, required this.note});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paletteOf(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        border: Border.all(color: p.border),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+              child: Text(name,
+                  style: const TextStyle(fontWeight: FontWeight.w700))),
+          Text('$code · $note',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: p.muted)),
+        ],
+      ),
+    );
+  }
 }
 
 class SlotEditSheet extends StatefulWidget {
   final DateTime date;
   final Slot slot;
   final DepartmentConfig config;
+
+  /// Who opened the sheet, and whether the month is approved. Both feed the
+  /// right; neither changes what the sheet shows about the shift itself.
+  final EditSeat seat;
+  final bool monthApproved;
   const SlotEditSheet({
     required this.date,
     required this.slot,
     required this.config,
+    this.seat = const EditSeat.head(),
+    this.monthApproved = false,
   });
 
   @override
@@ -235,6 +542,46 @@ class SlotEditSheetState extends State<SlotEditSheet> {
     final cost = doctor == null ? null : _cost(l, doctor, code);
     final codes = widget.config.shiftCodes;
     final maxHeight = MediaQuery.of(context).size.height * 0.86;
+
+    // Who may do what, before any rule is read (his decision of 29 December).
+    final right = editRightFor(
+      seat: widget.seat,
+      monthApproved: widget.monthApproved,
+      slotDoctorId: widget.slot.doctorId,
+      newDoctorId: doctorId.isEmpty ? null : doctorId,
+    );
+    final action = actionFor(right);
+    final other = doctorId.isEmpty
+        ? ''
+        : displayName(widget.config.doctorById(doctorId)?.name ?? doctorId);
+    final (String?, String?) strip = switch (right) {
+      EditRight.direct => widget.monthApproved
+          ? (l.t('editApprovedHeadsOnly'), l.t('editWillBeMarked'))
+          : (null, null),
+      EditRight.askHead => (
+          widget.monthApproved
+              ? l.t('editApprovedHeadApproves')
+              : l.t('editYourShiftHead'),
+          l.t('editSendOnly')
+        ),
+      EditRight.askColleagueThenHead => (
+          l.t('editSwapColleague').replaceAll('{name}', other),
+          l.t('editSwapBody')
+        ),
+      EditRight.none => (l.t('editNotYours'), null),
+    };
+    final stripTitle = strip.$1;
+    final stripBody = strip.$2;
+    final stripIcon = right == EditRight.askColleagueThenHead
+        ? Icons.swap_horiz
+        : Icons.lock_outline;
+    final actionLabel = switch (action) {
+      EditAction.save => l.t('save'),
+      EditAction.sendToHead => l.t('editSendToHead'),
+      EditAction.askColleague =>
+        l.t('editAskColleague').replaceAll('{name}', other),
+      EditAction.none => l.t('save'),
+    };
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
@@ -322,42 +669,96 @@ class SlotEditSheetState extends State<SlotEditSheet> {
             Text(l.t('editDoctor'),
                 style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 4),
-            for (final d in widget.config.doctors)
+            // The head picks the doctor. A doctor's sheet names his own row and
+            // nothing else: handing a shift to another doctor is a swap, and a
+            // swap starts from the cell he drags, not from here (rule 3).
+            if (widget.seat.isHead) ...[
+              for (final d in widget.config.doctors)
+                InkWell(
+                  onTap: () => setState(() => doctorId = d.id),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(displayName(d.name))),
+                        if (d.id == doctorId)
+                          Icon(Icons.check, size: 16, color: p.accent),
+                      ],
+                    ),
+                  ),
+                ),
               InkWell(
-                onTap: () => setState(() => doctorId = d.id),
+                onTap: () => setState(() => doctorId = ''),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Row(
                     children: [
-                      Expanded(child: Text(displayName(d.name))),
-                      if (d.id == doctorId)
+                      Expanded(
+                        child: Text.rich(TextSpan(children: [
+                          TextSpan(text: l.t('emptyCell')),
+                          TextSpan(
+                              text: ' · ${l.t('editOpenValue')}',
+                              style: TextStyle(color: p.muted)),
+                        ])),
+                      ),
+                      if (doctorId.isEmpty)
                         Icon(Icons.check, size: 16, color: p.accent),
                     ],
                   ),
                 ),
               ),
-            InkWell(
-              onTap: () => setState(() => doctorId = ''),
-              child: Padding(
+            ] else
+              Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(children: [
+                  Expanded(
+                      child: Text(displayName(
+                          widget.config.doctorById(doctorId)?.name ??
+                              (doctorId.isEmpty
+                                  ? l.t('emptyCell')
+                                  : doctorId)))),
+                  Icon(Icons.check, size: 16, color: p.accent),
+                ]),
+              ),
+            if (stripTitle != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: Text(l.t('emptyCell'))),
-                    if (doctorId.isEmpty)
-                      Icon(Icons.check, size: 16, color: p.accent),
+                    Icon(stripIcon, size: 15, color: p.warning),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(stripTitle,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(fontWeight: FontWeight.w700)),
+                          if (stripBody != null)
+                            Text(stripBody,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: p.muted)),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ),
             const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () =>
-                    Navigator.pop(context, SlotEdit(code, doctorId)),
-                child: Text(l.t('save')),
+            if (action != EditAction.none)
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(
+                      context, SlotEdit(code, doctorId, right)),
+                  child: Text(actionLabel),
+                ),
               ),
-            ),
           ],
         ),
       ),

@@ -113,10 +113,17 @@ class RequestsPage extends StatelessWidget {
                                     '${l.dateKeyLabel(request.targetTo ?? request.targetFrom!)}',
                                     style:
                                         Theme.of(context).textTheme.bodySmall),
+                              // A swap names the shift, not only the day: both
+                              // legs of a same-day swap carry the same date, so a
+                              // line of two dates told the head nothing about
+                              // what he was approving. The code travels with the
+                              // day, and a leg that carries no code (a doctor's
+                              // own message) prints the day alone rather than an
+                              // empty slot after it.
                               if (request.legs.length > 1)
                                 Text(
-                                    '${l.t('givesUp')} ${l.dateKeyLabel(request.legs[0].dates.isEmpty ? '' : request.legs[0].dates.first)}'
-                                    ' · ${l.t('wants')} ${l.dateKeyLabel(request.legs[1].dates.isEmpty ? '' : request.legs[1].dates.first)}',
+                                    '${l.t('givesUp')} ${_legLabel(l, request.legs[0])}'
+                                    ' · ${l.t('wants')} ${_legLabel(l, request.legs[1])}',
                                     style:
                                         Theme.of(context).textTheme.bodySmall),
                             ],
@@ -129,6 +136,19 @@ class RequestsPage extends StatelessWidget {
                           // A swap carries the other doctor's answer: the head
                           // reads both before he decides, and the buttons that
                           // decide appear only once the second one is in.
+                          // A decision stays on the page as a record, so it
+                          // carries the time it was taken: a card that says
+                          // "accepted" and nothing else cannot be told from one
+                          // accepted yesterday or last month.
+                          if (request.headAt != null) ...[
+                            const SizedBox(height: 6),
+                            Text(l.t('decidedAt')
+                                .replaceAll('{at}', _decidedAt(l, request.headAt!)),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: p.muted)),
+                          ],
                           if (request.colleagueAt != null &&
                               request.state !=
                                   RequestState.refusedByColleague) ...[
@@ -907,3 +927,17 @@ class RequestsPage extends StatelessWidget {
   }
 }
 
+/// When the head decided, as the card prints it: the day and the clock.
+String _decidedAt(L10n l, String iso) {
+  final day = iso.split('T').first;
+  final clock = iso.length >= 16 && iso.contains('T') ? iso.substring(11, 16) : '';
+  return clock.isEmpty ? l.dateKeyLabel(day) : '${l.dateKeyLabel(day)} $clock';
+}
+
+/// One side of a swap as the head reads it: the day, and the shift on it.
+String _legLabel(L10n l, SwapLeg leg) {
+  final day = leg.dates.isEmpty ? '' : l.dateKeyLabel(leg.dates.first);
+  final code = leg.codes.isEmpty ? '' : leg.codes.first;
+  if (day.isEmpty) return code;
+  return code.isEmpty ? day : '$day · $code';
+}

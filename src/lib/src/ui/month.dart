@@ -309,6 +309,16 @@ class _MonthPageState extends State<MonthPage> {
                       ? null
                       : (doctorId, key) =>
                           _editCell(context, schedule, config, key, doctorId),
+                  // Rule 3 of 29 December 2026: a shift dragged onto another
+                  // cell starts a swap, which the colleague answers first.
+                  onSwapCells: config == null || !canEditMonth(store, month)
+                      ? null
+                      : (from, to) => swapCellsOn(context,
+                          store: store,
+                          schedule: schedule,
+                          config: config,
+                          from: from,
+                          to: to),
                   // A part-time contract is the days he works in this month,
                   // set here and pro-rated by the build.
                   onEditNumber: (doctorId) => _setMonthNumber(

@@ -48,6 +48,11 @@ class MonthTable extends StatefulWidget {
   /// the month, and an empty cell is never a door: it holds no shift to change.
   final void Function(String doctorId, String dateKey)? onEditCell;
 
+  /// A shift dragged from one cell onto another, handing back the two cells as
+  /// `date#doctorId`. His order of 29 December 2026 00:47 - a shift moves by
+  /// drag, not by week arrows. Null on a screen that only reads the month.
+  final void Function(String from, String to)? onSwapCells;
+
   /// A tap on a doctor's name, opening this month's number for him: the days or
   /// shifts he carries here, which the build pro-rates against the month. Null
   /// on a screen that only reads the month.
@@ -62,6 +67,7 @@ class MonthTable extends StatefulWidget {
     this.focusDay,
     this.now,
     this.onEditCell,
+    this.onSwapCells,
     this.onEditNumber,
   });
 
@@ -719,11 +725,94 @@ class _MonthTableState extends State<MonthTable> {
     // published build of 28 December 2026 (`498f385`) at 17:09: a tap on an
     // empty cell opened nothing, a tap on a filled one opened the editor.
     final edit = widget.onEditCell;
-    if (edit == null) return box;
+    final swap = widget.onSwapCells;
+    final key = dateKey(date);
+
+    // Rule 4 of his decision of 29 December 2026: an approved month's grid
+    // learns that a cell was changed by hand. The audit trail the store already
+    // keeps for every manual edit is the record - nothing new is stored, and the
+    // mark survives a reload because the trail does.
+    final edited = widget.schedule.state == MonthState.approved &&
+        widget.schedule.audit
+            .any((e) => e.date == key && e.toDoctorId == doctor.id);
+    Widget cellBox = box;
+    if (edited) {
+      cellBox = Stack(
+        children: [
+          box,
+          PositionedDirectional(
+            top: 0,
+            end: 0,
+            child: SizedBox(
+              width: 8,
+              height: 8,
+              child: CustomPaint(painter: _EditedMark(p.warning)),
+            ),
+          ),
+        ],
+      );
+      // A node of its own, with the cell's own words folded into the label: a
+      // plain Semantics around a Text merges with the Text's own label, so the
+      // reader heard two fragments and a finder looking for the sentence found
+      // nothing. Measured on the build lane's run of 29 December 2026: the two
+      // mark tests found 0 nodes labelled "B, edited" / "C, edited".
+      cellBox = Semantics(
+        container: true,
+        excludeSemantics: true,
+        label: '${code ?? ''}, ${L10n.of(context).t('edited')}',
+        child: cellBox,
+      );
+    }
+
+    if (swap != null && code != null) {
+      final mine = '$key#${doctor.id}';
+      // The cell as it is drawn, held in its own name: the DragTarget's builder
+      // runs after cellBox has been reassigned, so a closure that read cellBox
+      // would build the DragTarget inside itself and never reach the bottom of
+      // the tree. Measured on the build of 29 December 2026: six tests fell with
+      // a stack overflow building DragTarget at this line.
+      final cellAsDrawn = cellBox;
+      cellBox = DragTarget<String>(
+        onWillAcceptWithDetails: (details) => details.data != mine,
+        onAcceptWithDetails: (details) => swap(details.data, mine),
+        builder: (context, candidate, rejected) => DecoratedBox(
+          decoration: BoxDecoration(
+            border: candidate.isEmpty
+                ? null
+                : Border.all(color: p.accent, width: 1.5),
+          ),
+          child: LongPressDraggable<String>(
+            data: mine,
+            feedback: Material(
+              color: Colors.transparent,
+              child: Container(
+                width: 44,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  border: Border.all(color: p.accent),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(code!,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: p.text)),
+              ),
+            ),
+            childWhenDragging: Opacity(opacity: 0.35, child: cellAsDrawn),
+            child: cellAsDrawn,
+          ),
+        ),
+      );
+    }
+
+    if (edit == null) return cellBox;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => edit(doctor.id, dateKey(date)),
-      child: box,
+      onTap: () => edit(doctor.id, key),
+      child: cellBox,
     );
   }
 
@@ -1060,4 +1149,24 @@ class WeekSummaryCard extends StatelessWidget {
   }
 }
 
+/// The corner mark on a cell an approved month took a hand edit to: a triangle
+/// in the palette's warning colour, drawn in the cell's own corner so the code
+/// keeps the middle.
+class _EditedMark extends CustomPainter {
+  final Color colour;
+  const _EditedMark(this.colour);
 
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = colour;
+    final path = Path()
+      ..moveTo(size.width, 0)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, 0)
+      ..close();
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_EditedMark oldDelegate) => oldDelegate.colour != colour;
+}

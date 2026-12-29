@@ -221,6 +221,19 @@ class _RotaTabState extends State<RotaTab> {
         schedule: month, config: config, key: key, doctorId: doctorId);
   }
 
+  /// A shift dragged onto another cell: rule 3's swap, started from the grid.
+  /// Same guard as the tap - a store, a config, and the month this screen is
+  /// showing - so a read-only grid does not accept a drag either.
+  void Function(String from, String to)? _swapHook(BuildContext context) {
+    final config = widget.config;
+    final store = AppScope.maybeOf(context);
+    if (store == null || config == null) return null;
+    final month = store.monthFor(_schedule.year, _schedule.month) ?? _schedule;
+    if (!canEditMonth(store, month)) return null;
+    return (from, to) => swapCellsOn(context,
+        store: store, schedule: month, config: config, from: from, to: to);
+  }
+
   Widget _body(BuildContext context) {
     switch (_view) {
       case RotaView.grid:
@@ -235,6 +248,7 @@ class _RotaTabState extends State<RotaTab> {
               // a shift opens the same editor - and rule 75 is asked the same
               // way, because Rota only ever shows an approved month.
               onEditCell: _editHook(context),
+              onSwapCells: _swapHook(context),
             ),
             const SizedBox(height: 10),
             Padding(
@@ -264,6 +278,7 @@ class _RotaTabState extends State<RotaTab> {
               dates: days,
               maxBodyHeight: 470,
               onEditCell: _editHook(context),
+              onSwapCells: _swapHook(context),
             ),
             const SizedBox(height: 10),
             Padding(
