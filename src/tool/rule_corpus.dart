@@ -17,6 +17,14 @@ import 'dart:convert';
 import 'dart:io';
 
 void main(List<String> args) {
+  // Both inputs are read before any work: the classification first, so a
+  // missing one is named for what it is instead of the gate stopping on the
+  // dump and never reaching it. The guard test measures the classification
+  // failure on a machine that has no dump, and before this line it measured the
+  // dump instead - which is how a test can be green here and red on a fresh
+  // checkout.
+  final kept = _classification();
+
   final dir = args.isNotEmpty ? args.first : 'build/corpus';
   final folder = Directory(dir);
   if (!folder.existsSync()) {
@@ -45,8 +53,8 @@ void main(List<String> args) {
   }
 
   // The dump classifies each fixture from the fixture itself; the hand-kept file
-  // only overrides it, and only when the lane has a reason to disagree.
-  final kept = _classification();
+  // (read at the top) only overrides it, and only when the lane has a reason to
+  // disagree.
   final classification = <String, String>{
     for (final e in worst.entries)
       e.key: kept[e.key] ?? (e.value['classification'] as String? ?? 'unclear'),

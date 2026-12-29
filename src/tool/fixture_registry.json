@@ -1,10 +1,10 @@
 {
  "counts": {
-  "departments": 131,
-  "generate_calls": 240,
-  "generate_calls_resolved": 159,
+  "departments": 132,
+  "generate_calls": 242,
+  "generate_calls_resolved": 161,
   "generate_calls_unresolved": 81,
-  "test_files": 218
+  "test_files": 221
  },
  "departments": [
   {
@@ -996,6 +996,28 @@
     "rule_73_leave_flow_test.dart"
    ],
    "id": "dept-leave-flow"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department",
+     "file": "leave_proration_probe_test.dart",
+     "month": 11,
+     "seed": 9301,
+     "year": 2026
+    },
+    {
+     "config": "_department",
+     "file": "leave_proration_probe_test.dart",
+     "month": 12,
+     "seed": 9302,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "leave_proration_probe_test.dart"
+   ],
+   "id": "dept-leave-probe"
   },
   {
    "builds": [
