@@ -80,6 +80,14 @@ Future<void> buildMonth(
         duration: const Duration(seconds: 10)));
     return;
   }
+  if (result.interrupted != null) {
+    // Not a cancel and not a month: the solve ended on its own and the sentence
+    // says which way. Nothing was saved, and nothing pretends it was.
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(result.interrupted!),
+        duration: const Duration(seconds: 10)));
+    return;
+  }
   if (result.refusal != null) {
     // The engine's own words, after the app's sentence: the reason a month
     // cannot be built is the useful part, and it is not something the app can
@@ -198,6 +206,22 @@ Future<DepartmentConfig?> confirmNightWindowOnce(
 String? unavailableMessageFor(Object error) {
   if (error is EngineUnavailable) return error.message;
   return null;
+}
+
+/// What a solve that ended without a month becomes.
+///
+/// Three endings share one outcome, and only one of them is the head's cancel:
+/// the page's safety limit, the phone going to the background, and a result that
+/// came back unproven. The first is a hang he has to hear about; the other two
+/// are not his doing and must not read like his cancel. Each gets its own
+/// sentence, and none of them is a month.
+EngineAttempt attemptForProvisional(DeviceSolveOutcome outcome, L10n l) {
+  return switch (outcome.reason) {
+    'safetyLimit' => const EngineAttempt.timedOut(),
+    'backgrounded' => EngineAttempt.interrupted(l.t('generateBackgrounded')),
+    'unproven' => EngineAttempt.interrupted(l.t('generateUnproven')),
+    _ => const EngineAttempt.stopped(),
+  };
 }
 
 /// One path, run. Each engine answers in its own vocabulary; this turns the
@@ -358,11 +382,15 @@ Future<EngineAttempt> _onDevice(
       case DeviceSolveKind.stopped:
         return const EngineAttempt.stopped();
       case DeviceSolveKind.provisional:
-        // The page's own safety limit. It is a hang the head has to hear
-        // about, not a silent fall to another engine that would take as long.
-        return outcome.reason == 'safetyLimit'
-            ? const EngineAttempt.timedOut()
-            : const EngineAttempt.stopped();
+        // Three ways a solve can end without a month, and only one of them is
+        // the head's own cancel. The page's safety limit is a hang he has to
+        // hear about, not a silent fall to another engine that would take as
+        // long. The phone going to the background happened while it was in his
+        // pocket, and an unproven result is a solve that finished without
+        // proving anything - both used to arrive here as `stopped` and read as
+        // silence, which is how a solve that died and a solve he cancelled
+        // became the same event.
+        return attemptForProvisional(outcome, L10n.of(context));
       case DeviceSolveKind.failed:
         // The page never came up, or died without a word: the quiet path.
         return const EngineAttempt.unavailable();

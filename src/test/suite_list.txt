@@ -204,3 +204,4 @@ test/today_screen_test.dart
 test/today_strip_counts_doctors_test.dart
 test/two_paths_one_store_test.dart
 test/ui_sweep_test.dart
+test/generate_exits_test.dart

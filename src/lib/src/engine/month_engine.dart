@@ -267,7 +267,7 @@ class RemoteEngine implements MonthEngine {
     var jobId = handedIn['jobId'] as String?;
     if (jobId == null) {
       // A server that answers the solve in one request is still accepted.
-      return scheduleFromServer(config, year, month, handedIn, existing?.terms);
+      return provenMonth(config, year, month, handedIn, existing?.terms);
     }
     while (DateTime.now().difference(started) < timeout) {
       await Future<void>.delayed(pollInterval);
@@ -315,7 +315,7 @@ class RemoteEngine implements MonthEngine {
         handedIn = jsonDecode(accepted.body) as Map<String, dynamic>;
         jobId = handedIn['jobId'] as String?;
         if (jobId == null) {
-          return scheduleFromServer(config, year, month, handedIn, existing?.terms);
+          return provenMonth(config, year, month, handedIn, existing?.terms);
         }
         continue;
       }
@@ -333,7 +333,7 @@ class RemoteEngine implements MonthEngine {
       if (result is! Map) {
         throw const EngineUnavailable('the server sent no month');
       }
-      return scheduleFromServer(config, year, month,
+      return provenMonth(config, year, month,
           result.cast<String, dynamic>(), existing?.terms);
     }
     throw const EngineUnavailable('the solve did not finish in time');
@@ -380,6 +380,36 @@ class EngineRefused implements Exception {
 
 /// Builds the app's month from the server's answer: the assignments, the solver
 /// version, the status and the seed travel with it.
+/// Why an engine's answer is not a month, or null when it is one.
+///
+/// Rule 33's own line, applied to every engine rather than to one of them: a
+/// result the engine did not prove is not a month. A stopped solve comes back as
+/// a structurally valid result with an empty assignment list, and turning that
+/// into a schedule used to produce a month with every post open - saved,
+/// exported and circulated as if it were the department's rota. The failure that
+/// looks like work is worse than the failure that looks like a failure.
+String? unprovenRefusal(Map<String, dynamic> result) {
+  if (result['proven'] == true) return null;
+  final reason = (result['reason'] as String?)?.trim();
+  if (reason != null && reason.isNotEmpty) return reason;
+  final status = (result['status'] as String?)?.trim();
+  if (status != null && status.isNotEmpty) {
+    return 'the engine did not prove this month (status $status)';
+  }
+  return 'the engine did not prove this month';
+}
+
+/// The month a proven answer carries, or a refusal that ends the route.
+///
+/// Nothing is saved on the refusal: the head reads the engine's own sentence,
+/// and the month he had before is the month he keeps.
+MonthSchedule provenMonth(DepartmentConfig config, int year, int month,
+    Map<String, dynamic> body, [MonthTerms? terms]) {
+  final refusal = unprovenRefusal(body);
+  if (refusal != null) throw EngineRefused(refusal);
+  return scheduleFromServer(config, year, month, body, terms);
+}
+
 MonthSchedule scheduleFromServer(DepartmentConfig config, int year, int month,
     Map<String, dynamic> body, [MonthTerms? terms]) {
   final assignments =

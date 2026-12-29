@@ -81,8 +81,13 @@ void main() {
             202,
             headers: const {'content-type': 'application/json'},
           ),
+      // The engine's answer carries its own proof: since the gate in
+      // month_engine.dart, a result that does not say it was proven is not a
+      // month at all, and this test is about the waking retry, not about a
+      // month that came back unproven.
       (_) => http.Response(
-            '{"status":"done","result":{"assignments":['
+            '{"status":"done","result":{"status":"OPTIMAL","proven":true,'
+            '"assignments":['
             '{"date":"2026-12-01","code":"A","doctorId":"d1"},'
             '{"date":"2026-12-01","code":"B*","doctorId":"d2"}],'
             '"solverVersion":"cpsat-1","seed":202612}}',

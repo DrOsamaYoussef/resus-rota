@@ -36,6 +36,11 @@ enum AttemptVerdict {
   /// The solve was stopped by a time limit. Nothing is saved.
   timedOut,
 
+  /// The solve ended without a month and not because the head said so: the
+  /// phone went to the background, or the result came back unproven. It is not
+  /// a cancel, so it is not silent, and it is not a month either.
+  interrupted,
+
   /// The head stopped it. Nothing is saved.
   stopped,
 }
@@ -65,6 +70,9 @@ class EngineAttempt {
       : month = null,
         verdict = AttemptVerdict.stopped,
         message = null;
+  const EngineAttempt.interrupted(this.message)
+      : month = null,
+        verdict = AttemptVerdict.interrupted;
 }
 
 /// How the route ended.
@@ -81,6 +89,12 @@ class EngineRouteResult {
   /// The solve was stopped by a time limit: say so, save nothing.
   final bool timedOut;
 
+  /// The solve ended without a month and not because the head stopped it. The
+  /// sentence is the engine's own, and the screen says it: a backgrounded solve
+  /// and an unproven one both used to arrive here as a cancel and read as
+  /// silence.
+  final String? interrupted;
+
   /// The head stopped it: say nothing, save nothing.
   final bool stopped;
 
@@ -94,6 +108,7 @@ class EngineRouteResult {
       this.path,
       this.refusal,
       this.timedOut = false,
+      this.interrupted,
       this.stopped = false,
       this.unavailableReason});
 }
@@ -132,6 +147,10 @@ class EngineRoute {
               unavailableReason: reasons.isEmpty ? null : reasons.join(' \u00b7 '));
         case AttemptVerdict.timedOut:
           return const EngineRouteResult(timedOut: true);
+        case AttemptVerdict.interrupted:
+          return EngineRouteResult(
+              interrupted: attempt.message,
+              unavailableReason: reasons.isEmpty ? null : reasons.join(' \u00b7 '));
         case AttemptVerdict.stopped:
           return const EngineRouteResult(stopped: true);
         case AttemptVerdict.unavailable:

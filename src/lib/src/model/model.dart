@@ -1718,7 +1718,12 @@ class MonthSchedule {
     this.exportSuperseded = false,
     this.updatedAt,
     this.seed = 0,
-    this.provisional = false,
+    // Not proven unless the thing that built it says it proved it. The old
+    // default was false, so every path that forgot to answer the question got
+    // a month that claimed to be proven - including one built from an empty
+    // assignment list. A month is now provisional until its builder proves
+    // otherwise, and the builders that do prove it say so in one word.
+    this.provisional = true,
     this.imported = false,
     this.solverVersion = 'local-greedy-1',
     this.audit = const [],
