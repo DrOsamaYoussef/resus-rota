@@ -163,7 +163,7 @@ Generated from `tool/fixture_registry.json` and `tool/fixture_measurements.json`
 - `dept-drag`: 2 fixture(s) with failures — posts left empty (1), capacity below requirement (1), the engine refused this department (1)
 - `dept-duty`: 1 fixture(s) with failures — posts left empty (1), capacity below requirement (1)
 - `dept-ed`: 82 fixture(s) with failures — posts left empty (82), capacity below requirement (60), a doctor below his number (31)
-- `dept-edge`: 1 fixture(s) with failures — posts left empty (1), a doctor below his number (1), fairness gap between doctors (1)
+- `dept-edge`: 1 fixture(s) with failures — posts left empty (1), a doctor below his number (1)
 - `dept-edit`: 3 fixture(s) with failures — posts left empty (3), capacity below requirement (3)
 - `dept-ended`: 1 fixture(s) with failures — posts left empty (1), capacity below requirement (1)
 - `dept-example`: 8 fixture(s) with failures — posts left empty (8), capacity below requirement (5), a doctor below his number (3)
@@ -177,7 +177,7 @@ Generated from `tool/fixture_registry.json` and `tool/fixture_measurements.json`
 - `dept-his-own`: 1 fixture(s) with failures — posts left empty (1), capacity below requirement (1)
 - `dept-icu`: 2 fixture(s) with failures — posts left empty (2), a doctor below his number (2)
 - `dept-inbox`: 1 fixture(s) with failures — posts left empty (1), capacity below requirement (1)
-- `dept-invented`: 2 fixture(s) with failures — posts left empty (2), a doctor below his number (2)
+- `dept-invented`: 2 fixture(s) with failures — posts left empty (2), a doctor below his number (2), fairness gap between doctors (1)
 - `dept-item50`: 1 fixture(s) with failures — posts left empty (1), capacity below requirement (1)
 - `dept-item9`: 2 fixture(s) with failures — posts left empty (2), a doctor below his number (2)
 - `dept-item9-print`: 1 fixture(s) with failures — posts left empty (1), a doctor below his number (1)
@@ -232,18 +232,3 @@ Generated from `tool/fixture_registry.json` and `tool/fixture_measurements.json`
 - `export-dept`: 1 fixture(s) with failures — posts left empty (1), capacity below requirement (1)
 - `icu`: 1 fixture(s) with failures — a doctor below his number (1), surplus posts left unplaced (1)
 - `legacy`: 1 fixture(s) with failures — a doctor below his number (1), surplus posts left unplaced (1)
-
-## Open: the privacy allowlist
-
-`test/fixture_privacy_test.dart` reads every JSON in `assets/fixtures` and requires every
-hospital, headName and `name` starting with "Dr" to be on its invented lists. The exported
-fixtures now materialise names the Dart scanner never saw as literals, because the tests
-generate them:
-
-- `Dr 0` .. `Dr 12` (from `'Dr $i'` loops in the test files)
-- `Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]` (a name
-  built by interpolating a whole list; Dart prints a list that way, so the fixture is what
-  the test builds)
-
-These are invented, not real. Adding them to `inventedPeople` is the deliberate act that
-test asks for; it was not done here because that list is a review trail, not a formality.

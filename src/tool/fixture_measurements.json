@@ -288,7 +288,7 @@
    "fixtures": [
     "dept-allowed-set.json",
     "dept-doctor-record.json",
-    "dept-edge.json",
+    "dept-invented.json",
     "dept-real-shape.json",
     "dept-restrictions.json",
     "dept-split.json",
@@ -1349,7 +1349,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1072.0,
-   "wallTimeSeconds": 2.097,
+   "wallTimeSeconds": 2.114,
    "posts": 93,
    "capacity": 216,
    "requirement": 93,
@@ -1719,7 +1719,7 @@
     }
    ],
    "objective": 66000000000.0,
-   "wallTimeSeconds": 0.02,
+   "wallTimeSeconds": 0.016,
    "posts": 32,
    "capacity": 84,
    "requirement": 32,
@@ -1990,7 +1990,7 @@
     }
    ],
    "objective": 15000000000.0,
-   "wallTimeSeconds": 0.009,
+   "wallTimeSeconds": 0.01,
    "posts": 40,
    "capacity": 25,
    "requirement": 40,
@@ -2348,7 +2348,7 @@
     }
    ],
    "objective": 10000000000.0,
-   "wallTimeSeconds": 0.012,
+   "wallTimeSeconds": 0.011,
    "posts": 40,
    "capacity": 30,
    "requirement": 40,
@@ -2645,7 +2645,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.177,
+   "wallTimeSeconds": 0.176,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -2669,7 +2669,7 @@
     }
    ],
    "objective": 63172.0,
-   "wallTimeSeconds": 0.672,
+   "wallTimeSeconds": 0.67,
    "posts": 128,
    "capacity": 129,
    "requirement": 128,
@@ -2848,7 +2848,7 @@
     }
    ],
    "objective": 44000000004.0,
-   "wallTimeSeconds": 0.009,
+   "wallTimeSeconds": 0.008,
    "posts": 16,
    "capacity": 56,
    "requirement": 16,
@@ -2904,7 +2904,7 @@
     }
    ],
    "objective": 5000000000.0,
-   "wallTimeSeconds": 0.004,
+   "wallTimeSeconds": 0.006,
    "posts": 31,
    "capacity": 26,
    "requirement": 31,
@@ -3003,7 +3003,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1000.0,
-   "wallTimeSeconds": 0.011,
+   "wallTimeSeconds": 0.01,
    "posts": 32,
    "capacity": 42,
    "requirement": 32,
@@ -3065,7 +3065,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.237,
+   "wallTimeSeconds": 0.235,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -3116,7 +3116,7 @@
     }
    ],
    "objective": 4000000028.0,
-   "wallTimeSeconds": 0.173,
+   "wallTimeSeconds": 0.174,
    "posts": 60,
    "capacity": 56,
    "requirement": 60,
@@ -3363,7 +3363,7 @@
     }
    ],
    "objective": 14300000000.0,
-   "wallTimeSeconds": 4.309,
+   "wallTimeSeconds": 4.327,
    "posts": 31,
    "capacity": 90,
    "requirement": 31,
@@ -3525,7 +3525,7 @@
     }
    ],
    "objective": 44000000000.0,
-   "wallTimeSeconds": 0.007,
+   "wallTimeSeconds": 0.006,
    "posts": 62,
    "capacity": 18,
    "requirement": 62,
@@ -3804,7 +3804,7 @@
     }
    ],
    "objective": 44000000000.0,
-   "wallTimeSeconds": 0.015,
+   "wallTimeSeconds": 0.014,
    "posts": 62,
    "capacity": 18,
    "requirement": 62,
@@ -3865,7 +3865,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.249,
+   "wallTimeSeconds": 0.25,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -3883,7 +3883,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1054.0,
-   "wallTimeSeconds": 0.178,
+   "wallTimeSeconds": 0.177,
    "posts": 62,
    "capacity": 108,
    "requirement": 62,
@@ -3902,7 +3902,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1042.0,
-   "wallTimeSeconds": 0.178,
+   "wallTimeSeconds": 0.179,
    "posts": 62,
    "capacity": 84,
    "requirement": 62,
@@ -4222,7 +4222,7 @@
     }
    ],
    "objective": 1100000000.0,
-   "wallTimeSeconds": 3.364,
+   "wallTimeSeconds": 3.382,
    "posts": 28,
    "capacity": 28,
    "requirement": 28,
@@ -4492,7 +4492,7 @@
     }
    ],
    "objective": 4000000028.0,
-   "wallTimeSeconds": 0.174,
+   "wallTimeSeconds": 0.173,
    "posts": 60,
    "capacity": 56,
    "requirement": 60,
@@ -4578,7 +4578,7 @@
     }
    ],
    "objective": 26000005061.0,
-   "wallTimeSeconds": 0.049,
+   "wallTimeSeconds": 0.056,
    "posts": 62,
    "capacity": 36,
    "requirement": 62,
@@ -4639,7 +4639,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.177,
+   "wallTimeSeconds": 0.178,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -4798,7 +4798,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.253,
+   "wallTimeSeconds": 0.258,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -4879,7 +4879,7 @@
     }
    ],
    "objective": 38000000000.0,
-   "wallTimeSeconds": 0.048,
+   "wallTimeSeconds": 0.047,
    "posts": 62,
    "capacity": 24,
    "requirement": 62,
@@ -5203,7 +5203,7 @@
     }
    ],
    "objective": 28000000000.0,
-   "wallTimeSeconds": 0.006,
+   "wallTimeSeconds": 0.005,
    "posts": 31,
    "capacity": 3,
    "requirement": 31,
@@ -5869,7 +5869,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1048.0,
-   "wallTimeSeconds": 0.869,
+   "wallTimeSeconds": 0.893,
    "posts": 93,
    "capacity": 144,
    "requirement": 93,
@@ -5888,7 +5888,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1077.0,
-   "wallTimeSeconds": 0.612,
+   "wallTimeSeconds": 0.606,
    "posts": 62,
    "capacity": 154,
    "requirement": 62,
@@ -5907,7 +5907,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1077.0,
-   "wallTimeSeconds": 0.6,
+   "wallTimeSeconds": 0.606,
    "posts": 62,
    "capacity": 154,
    "requirement": 62,
@@ -5926,7 +5926,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1077.0,
-   "wallTimeSeconds": 0.63,
+   "wallTimeSeconds": 0.608,
    "posts": 62,
    "capacity": 154,
    "requirement": 62,
@@ -6008,7 +6008,7 @@
     }
    ],
    "objective": 11000000000.0,
-   "wallTimeSeconds": 0.006,
+   "wallTimeSeconds": 0.007,
    "posts": 31,
    "capacity": 20,
    "requirement": 31,
@@ -6026,7 +6026,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1077.0,
-   "wallTimeSeconds": 0.6,
+   "wallTimeSeconds": 0.606,
    "posts": 62,
    "capacity": 154,
    "requirement": 62,
@@ -6045,7 +6045,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1077.0,
-   "wallTimeSeconds": 0.623,
+   "wallTimeSeconds": 0.605,
    "posts": 62,
    "capacity": 154,
    "requirement": 62,
@@ -6064,7 +6064,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1077.0,
-   "wallTimeSeconds": 0.6,
+   "wallTimeSeconds": 0.602,
    "posts": 62,
    "capacity": 154,
    "requirement": 62,
@@ -6083,7 +6083,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1077.0,
-   "wallTimeSeconds": 0.604,
+   "wallTimeSeconds": 0.605,
    "posts": 62,
    "capacity": 154,
    "requirement": 62,
@@ -6102,7 +6102,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1077.0,
-   "wallTimeSeconds": 0.604,
+   "wallTimeSeconds": 0.603,
    "posts": 62,
    "capacity": 154,
    "requirement": 62,
@@ -6121,7 +6121,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1077.0,
-   "wallTimeSeconds": 0.651,
+   "wallTimeSeconds": 0.606,
    "posts": 62,
    "capacity": 154,
    "requirement": 62,
@@ -6140,7 +6140,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1077.0,
-   "wallTimeSeconds": 0.605,
+   "wallTimeSeconds": 0.624,
    "posts": 62,
    "capacity": 154,
    "requirement": 62,
@@ -6159,7 +6159,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1077.0,
-   "wallTimeSeconds": 0.604,
+   "wallTimeSeconds": 0.608,
    "posts": 62,
    "capacity": 154,
    "requirement": 62,
@@ -6178,7 +6178,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1077.0,
-   "wallTimeSeconds": 0.611,
+   "wallTimeSeconds": 0.606,
    "posts": 62,
    "capacity": 154,
    "requirement": 62,
@@ -6197,7 +6197,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1077.0,
-   "wallTimeSeconds": 0.605,
+   "wallTimeSeconds": 0.626,
    "posts": 62,
    "capacity": 154,
    "requirement": 62,
@@ -6382,7 +6382,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 0.0,
-   "wallTimeSeconds": 0.003,
+   "wallTimeSeconds": 0.004,
    "posts": 31,
    "capacity": 31,
    "requirement": 31,
@@ -6401,7 +6401,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 0.0,
-   "wallTimeSeconds": 0.003,
+   "wallTimeSeconds": 0.004,
    "posts": 31,
    "capacity": 31,
    "requirement": 31,
@@ -6420,7 +6420,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 0.0,
-   "wallTimeSeconds": 0.003,
+   "wallTimeSeconds": 0.004,
    "posts": 31,
    "capacity": 31,
    "requirement": 31,
@@ -6865,7 +6865,7 @@
     }
    ],
    "objective": 31000000000.0,
-   "wallTimeSeconds": 0.001,
+   "wallTimeSeconds": 0.0,
    "posts": 31,
    "capacity": 0,
    "requirement": 31,
@@ -7189,7 +7189,7 @@
     }
    ],
    "objective": 42000000000.0,
-   "wallTimeSeconds": 0.038,
+   "wallTimeSeconds": 0.039,
    "posts": 62,
    "capacity": 20,
    "requirement": 62,
@@ -7351,7 +7351,7 @@
     }
    ],
    "objective": 42000000000.0,
-   "wallTimeSeconds": 0.039,
+   "wallTimeSeconds": 0.04,
    "posts": 62,
    "capacity": 20,
    "requirement": 62,
@@ -7743,7 +7743,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1004.0,
-   "wallTimeSeconds": 0.021,
+   "wallTimeSeconds": 0.02,
    "posts": 39,
    "capacity": 40,
    "requirement": 39,
@@ -7844,7 +7844,7 @@
     }
    ],
    "objective": 26000000006.0,
-   "wallTimeSeconds": 0.088,
+   "wallTimeSeconds": 0.089,
    "posts": 62,
    "capacity": 36,
    "requirement": 62,
@@ -8006,7 +8006,7 @@
     }
    ],
    "objective": 42000000000.0,
-   "wallTimeSeconds": 0.014,
+   "wallTimeSeconds": 0.015,
    "posts": 62,
    "capacity": 20,
    "requirement": 62,
@@ -8087,7 +8087,7 @@
     }
    ],
    "objective": 42000000000.0,
-   "wallTimeSeconds": 0.014,
+   "wallTimeSeconds": 0.015,
    "posts": 62,
    "capacity": 20,
    "requirement": 62,
@@ -8168,7 +8168,7 @@
     }
    ],
    "objective": 42000000000.0,
-   "wallTimeSeconds": 0.014,
+   "wallTimeSeconds": 0.015,
    "posts": 62,
    "capacity": 20,
    "requirement": 62,
@@ -8768,7 +8768,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 4.0,
-   "wallTimeSeconds": 0.002,
+   "wallTimeSeconds": 0.003,
    "posts": 12,
    "capacity": 12,
    "requirement": 12,
@@ -8939,7 +8939,7 @@
     }
    ],
    "objective": 4400000002.0,
-   "wallTimeSeconds": 0.003,
+   "wallTimeSeconds": 0.005,
    "posts": 8,
    "capacity": 12,
    "requirement": 8,
@@ -8996,7 +8996,7 @@
     }
    ],
    "objective": 4000000000.0,
-   "wallTimeSeconds": 0.003,
+   "wallTimeSeconds": 0.005,
    "posts": 16,
    "capacity": 12,
    "requirement": 16,
@@ -9183,7 +9183,7 @@
     }
    ],
    "objective": 1100000000.0,
-   "wallTimeSeconds": 0.0,
+   "wallTimeSeconds": 0.001,
    "posts": 4,
    "capacity": 5,
    "requirement": 4,
@@ -9201,7 +9201,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1000.0,
-   "wallTimeSeconds": 0.003,
+   "wallTimeSeconds": 0.004,
    "posts": 31,
    "capacity": 32,
    "requirement": 31,
@@ -9791,7 +9791,7 @@
     }
    ],
    "objective": 57000000000.0,
-   "wallTimeSeconds": 0.007,
+   "wallTimeSeconds": 0.008,
    "posts": 62,
    "capacity": 5,
    "requirement": 62,
@@ -9872,7 +9872,7 @@
     }
    ],
    "objective": 57000000000.0,
-   "wallTimeSeconds": 0.007,
+   "wallTimeSeconds": 0.008,
    "posts": 62,
    "capacity": 5,
    "requirement": 62,
@@ -10199,7 +10199,7 @@
     }
    ],
    "objective": 50000000000.0,
-   "wallTimeSeconds": 0.013,
+   "wallTimeSeconds": 0.014,
    "posts": 62,
    "capacity": 12,
    "requirement": 62,
@@ -10394,7 +10394,7 @@
     }
    ],
    "objective": 3000000000.0,
-   "wallTimeSeconds": 0.0,
+   "wallTimeSeconds": 0.001,
    "posts": 4,
    "capacity": 1,
    "requirement": 4,
@@ -10475,7 +10475,7 @@
     }
    ],
    "objective": 38000000000.0,
-   "wallTimeSeconds": 0.057,
+   "wallTimeSeconds": 0.049,
    "posts": 62,
    "capacity": 24,
    "requirement": 62,
@@ -10653,7 +10653,7 @@
     }
    ],
    "objective": 10400000022.0,
-   "wallTimeSeconds": 10.001,
+   "wallTimeSeconds": 10.002,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -10953,8 +10953,8 @@
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-09",
-       "code": "B*",
+       "date": "2027-01-10",
+       "code": "A",
        "reason": "the numbers"
       },
       {
@@ -10963,22 +10963,22 @@
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-14",
+       "date": "2027-01-15",
        "code": "B*",
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-16",
+       "date": "2027-01-17",
        "code": "B*",
        "reason": "the numbers"
       },
       {
        "date": "2027-01-20",
-       "code": "A",
+       "code": "B*",
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-21",
+       "date": "2027-01-23",
        "code": "B*",
        "reason": "the numbers"
       },
@@ -11058,6 +11058,11 @@
       },
       {
        "date": "2027-01-04",
+       "code": "A",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2027-01-04",
        "code": "B*",
        "reason": "the numbers"
       },
@@ -11074,11 +11079,6 @@
       {
        "date": "2027-01-06",
        "code": "A",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2027-01-06",
-       "code": "B*",
        "reason": "the numbers"
       }
      ]
@@ -11090,7 +11090,7 @@
     }
    ],
    "objective": 60000000000.0,
-   "wallTimeSeconds": 0.012,
+   "wallTimeSeconds": 0.013,
    "posts": 62,
    "capacity": 2,
    "requirement": 62,
@@ -11123,8 +11123,8 @@
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-09",
-       "code": "B*",
+       "date": "2027-01-10",
+       "code": "A",
        "reason": "the numbers"
       },
       {
@@ -11133,22 +11133,22 @@
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-14",
+       "date": "2027-01-15",
        "code": "B*",
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-16",
+       "date": "2027-01-17",
        "code": "B*",
        "reason": "the numbers"
       },
       {
        "date": "2027-01-20",
-       "code": "A",
+       "code": "B*",
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-21",
+       "date": "2027-01-23",
        "code": "B*",
        "reason": "the numbers"
       },
@@ -11212,8 +11212,8 @@
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-09",
-       "code": "B*",
+       "date": "2027-01-10",
+       "code": "A",
        "reason": "the numbers"
       },
       {
@@ -11222,22 +11222,22 @@
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-14",
+       "date": "2027-01-15",
        "code": "B*",
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-16",
+       "date": "2027-01-17",
        "code": "B*",
        "reason": "the numbers"
       },
       {
        "date": "2027-01-20",
-       "code": "A",
+       "code": "B*",
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-21",
+       "date": "2027-01-23",
        "code": "B*",
        "reason": "the numbers"
       },
@@ -11301,8 +11301,8 @@
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-09",
-       "code": "B*",
+       "date": "2027-01-10",
+       "code": "A",
        "reason": "the numbers"
       },
       {
@@ -11311,22 +11311,22 @@
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-14",
+       "date": "2027-01-15",
        "code": "B*",
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-16",
+       "date": "2027-01-17",
        "code": "B*",
        "reason": "the numbers"
       },
       {
        "date": "2027-01-20",
-       "code": "A",
+       "code": "B*",
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-21",
+       "date": "2027-01-23",
        "code": "B*",
        "reason": "the numbers"
       },
@@ -11458,45 +11458,50 @@
     {
      "check": "posts left empty",
      "rule": "32 (and 51: the search is exhausted before a post is left empty)",
-     "detail": "8 of 56 posts",
+     "detail": "9 of 56 posts",
      "where": [
       {
-       "date": "2027-02-05",
-       "code": "A",
+       "date": "2027-02-03",
+       "code": "B*",
        "reason": "the numbers"
       },
       {
-       "date": "2027-02-06",
+       "date": "2027-02-05",
+       "code": "B*",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2027-02-09",
        "code": "B*",
        "reason": "the numbers"
       },
       {
        "date": "2027-02-11",
-       "code": "A",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2027-02-12",
        "code": "B*",
        "reason": "the numbers"
       },
       {
-       "date": "2027-02-17",
+       "date": "2027-02-15",
        "code": "A",
        "reason": "the numbers"
       },
       {
-       "date": "2027-02-18",
+       "date": "2027-02-17",
+       "code": "B*",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2027-02-19",
        "code": "B*",
        "reason": "the numbers"
       },
       {
        "date": "2027-02-23",
-       "code": "A",
+       "code": "B*",
        "reason": "the numbers"
       },
       {
-       "date": "2027-02-24",
+       "date": "2027-02-25",
        "code": "B*",
        "reason": "the numbers"
       }
@@ -11507,21 +11512,16 @@
      "rule": "23",
      "detail": {
       "doc-one": 4,
-      "doc-two": 4
+      "doc-two": 5
      }
-    },
-    {
-     "check": "fairness gap between doctors",
-     "rule": "44 (and 36 for weekends)",
-     "detail": "maxDeviationScaled 8"
     }
    ],
-   "objective": 8800009104.0,
-   "wallTimeSeconds": 5.001,
+   "objective": 9900000020.0,
+   "wallTimeSeconds": 10.002,
    "posts": 56,
    "capacity": 56,
    "requirement": 56,
-   "seed_used": 202703
+   "seed_used": 202702
   },
   {
    "fixture": "dept-edit-2.json",
@@ -11563,7 +11563,7 @@
     }
    ],
    "objective": 3000000000.0,
-   "wallTimeSeconds": 0.014,
+   "wallTimeSeconds": 0.015,
    "posts": 31,
    "capacity": 28,
    "requirement": 31,
@@ -11690,7 +11690,7 @@
     }
    ],
    "objective": 17000000000.0,
-   "wallTimeSeconds": 0.005,
+   "wallTimeSeconds": 0.006,
    "posts": 31,
    "capacity": 14,
    "requirement": 31,
@@ -11738,27 +11738,27 @@
        "reason": "the numbers"
       },
       {
-       "date": "2026-12-06",
-       "code": "C",
-       "reason": "the numbers"
-      },
-      {
        "date": "2026-12-07",
-       "code": "B",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2026-12-07",
-       "code": "C",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2026-12-08",
        "code": "C",
        "reason": "the numbers"
       },
       {
        "date": "2026-12-09",
+       "code": "C",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2026-12-10",
+       "code": "C",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2026-12-12",
+       "code": "C",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2026-12-13",
        "code": "C",
        "reason": "the numbers"
       }
@@ -11771,7 +11771,7 @@
     }
    ],
    "objective": 30000000003.0,
-   "wallTimeSeconds": 0.086,
+   "wallTimeSeconds": 0.16,
    "posts": 93,
    "capacity": 63,
    "requirement": 93,
@@ -11838,7 +11838,7 @@
     }
    ],
    "objective": 2000000000.0,
-   "wallTimeSeconds": 0.0,
+   "wallTimeSeconds": 0.001,
    "posts": 4,
    "capacity": 2,
    "requirement": 4,
@@ -11886,7 +11886,7 @@
     }
    ],
    "objective": 2000000000.0,
-   "wallTimeSeconds": 0.0,
+   "wallTimeSeconds": 0.001,
    "posts": 4,
    "capacity": 2,
    "requirement": 4,
@@ -11995,7 +11995,7 @@
     }
    ],
    "objective": 22000000000.0,
-   "wallTimeSeconds": 0.0,
+   "wallTimeSeconds": 0.001,
    "posts": 4,
    "capacity": 20,
    "requirement": 4,
@@ -12137,7 +12137,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 0.0,
-   "wallTimeSeconds": 0.0,
+   "wallTimeSeconds": 0.001,
    "posts": 4,
    "capacity": 4,
    "requirement": 4,
@@ -12269,7 +12269,7 @@
     }
    ],
    "objective": 3000000000.0,
-   "wallTimeSeconds": 0.0,
+   "wallTimeSeconds": 0.001,
    "posts": 4,
    "capacity": 1,
    "requirement": 4,
@@ -12461,7 +12461,7 @@
     }
    ],
    "objective": 17000000000.0,
-   "wallTimeSeconds": 0.005,
+   "wallTimeSeconds": 0.004,
    "posts": 31,
    "capacity": 14,
    "requirement": 31,
@@ -12484,33 +12484,33 @@
      "detail": "6 of 62 posts",
      "where": [
       {
-       "date": "2026-12-05",
+       "date": "2026-12-07",
        "code": "N",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2026-12-10",
-       "code": "A",
        "reason": "the numbers"
       },
       {
        "date": "2026-12-12",
-       "code": "A",
+       "code": "N",
        "reason": "the numbers"
       },
       {
        "date": "2026-12-13",
+       "code": "N",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2026-12-20",
        "code": "A",
        "reason": "the numbers"
       },
       {
-       "date": "2026-12-16",
-       "code": "N",
+       "date": "2026-12-23",
+       "code": "A",
        "reason": "the numbers"
       },
       {
-       "date": "2026-12-19",
-       "code": "N",
+       "date": "2026-12-27",
+       "code": "A",
        "reason": "the numbers"
       }
      ]
@@ -12522,7 +12522,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.25,
+   "wallTimeSeconds": 0.287,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -12546,7 +12546,22 @@
      "where": [
       {
        "date": "2027-02-01",
+       "code": "AM2",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2027-02-01",
+       "code": "PM",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2027-02-01",
        "code": "PM2",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2027-02-02",
+       "code": "AM",
        "reason": "the numbers"
       },
       {
@@ -12555,8 +12570,13 @@
        "reason": "the numbers"
       },
       {
-       "date": "2027-02-02",
-       "code": "PM2",
+       "date": "2027-02-03",
+       "code": "AM",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2027-02-03",
+       "code": "PM",
        "reason": "the numbers"
       },
       {
@@ -12566,32 +12586,12 @@
       },
       {
        "date": "2027-02-04",
-       "code": "PM2",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2027-02-05",
-       "code": "AM",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2027-02-05",
-       "code": "AM2",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2027-02-05",
        "code": "PM",
        "reason": "the numbers"
       },
       {
-       "date": "2027-02-05",
+       "date": "2027-02-04",
        "code": "PM2",
-       "reason": "rest or run limits"
-      },
-      {
-       "date": "2027-02-08",
-       "code": "AM",
        "reason": "the numbers"
       }
      ]
@@ -12603,7 +12603,7 @@
     }
    ],
    "objective": 56000000000.0,
-   "wallTimeSeconds": 0.039,
+   "wallTimeSeconds": 0.034,
    "posts": 112,
    "capacity": 56,
    "requirement": 112,
@@ -12838,7 +12838,7 @@
     }
    ],
    "objective": 3000000000.0,
-   "wallTimeSeconds": 0.014,
+   "wallTimeSeconds": 0.015,
    "posts": 31,
    "capacity": 28,
    "requirement": 31,
@@ -12941,7 +12941,7 @@
     }
    ],
    "objective": 3000000000.0,
-   "wallTimeSeconds": 0.006,
+   "wallTimeSeconds": 0.007,
    "posts": 31,
    "capacity": 28,
    "requirement": 31,
@@ -13040,7 +13040,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 28.0,
-   "wallTimeSeconds": 0.043,
+   "wallTimeSeconds": 0.045,
    "posts": 56,
    "capacity": 56,
    "requirement": 56,
@@ -13059,7 +13059,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1056.0,
-   "wallTimeSeconds": 1.557,
+   "wallTimeSeconds": 2.761,
    "posts": 93,
    "capacity": 168,
    "requirement": 93,
@@ -13141,7 +13141,7 @@
     }
    ],
    "objective": 17000000000.0,
-   "wallTimeSeconds": 0.004,
+   "wallTimeSeconds": 0.005,
    "posts": 31,
    "capacity": 14,
    "requirement": 31,
@@ -13167,7 +13167,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 0.0,
-   "wallTimeSeconds": 0.0,
+   "wallTimeSeconds": 0.001,
    "posts": 0,
    "capacity": 0,
    "requirement": 0,
@@ -13186,7 +13186,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1000.0,
-   "wallTimeSeconds": 0.005,
+   "wallTimeSeconds": 0.006,
    "posts": 31,
    "capacity": 31,
    "requirement": 31,
@@ -13431,7 +13431,7 @@
     }
    ],
    "objective": 3000000000.0,
-   "wallTimeSeconds": 0.014,
+   "wallTimeSeconds": 0.015,
    "posts": 31,
    "capacity": 28,
    "requirement": 31,
@@ -13530,50 +13530,45 @@
     {
      "check": "posts left empty",
      "rule": "32 (and 51: the search is exhausted before a post is left empty)",
-     "detail": "9 of 56 posts",
+     "detail": "8 of 56 posts",
      "where": [
       {
-       "date": "2027-02-03",
-       "code": "ZZ",
-       "reason": "the numbers"
-      },
-      {
        "date": "2027-02-05",
-       "code": "ZZ",
+       "code": "QQ",
        "reason": "the numbers"
       },
       {
-       "date": "2027-02-09",
+       "date": "2027-02-06",
        "code": "ZZ",
        "reason": "the numbers"
       },
       {
        "date": "2027-02-11",
-       "code": "ZZ",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2027-02-15",
        "code": "QQ",
        "reason": "the numbers"
       },
       {
-       "date": "2027-02-17",
+       "date": "2027-02-12",
        "code": "ZZ",
        "reason": "the numbers"
       },
       {
-       "date": "2027-02-19",
+       "date": "2027-02-17",
+       "code": "QQ",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2027-02-18",
        "code": "ZZ",
        "reason": "the numbers"
       },
       {
        "date": "2027-02-23",
-       "code": "ZZ",
+       "code": "QQ",
        "reason": "the numbers"
       },
       {
-       "date": "2027-02-25",
+       "date": "2027-02-24",
        "code": "ZZ",
        "reason": "the numbers"
       }
@@ -13584,16 +13579,21 @@
      "rule": "23",
      "detail": {
       "doc-one": 4,
-      "doc-two": 5
+      "doc-two": 4
      }
+    },
+    {
+     "check": "fairness gap between doctors",
+     "rule": "44 (and 36 for weekends)",
+     "detail": "maxDeviationScaled 8"
     }
    ],
-   "objective": 9900000020.0,
-   "wallTimeSeconds": 10.001,
+   "objective": 8800009104.0,
+   "wallTimeSeconds": 5.001,
    "posts": 56,
    "capacity": 56,
    "requirement": 56,
-   "seed_used": 202702
+   "seed_used": 202703
   },
   {
    "fixture": "dept-item50.json",
@@ -13635,7 +13635,7 @@
     }
    ],
    "objective": 3000000000.0,
-   "wallTimeSeconds": 0.007,
+   "wallTimeSeconds": 0.008,
    "posts": 31,
    "capacity": 28,
    "requirement": 31,
@@ -13740,7 +13740,7 @@
     }
    ],
    "objective": 2200000000.0,
-   "wallTimeSeconds": 0.031,
+   "wallTimeSeconds": 0.034,
    "posts": 28,
    "capacity": 35,
    "requirement": 28,
@@ -13848,7 +13848,7 @@
     }
    ],
    "objective": 3000000000.0,
-   "wallTimeSeconds": 0.008,
+   "wallTimeSeconds": 0.009,
    "posts": 31,
    "capacity": 28,
    "requirement": 31,
@@ -13990,7 +13990,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.236,
+   "wallTimeSeconds": 0.245,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -14051,7 +14051,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.242,
+   "wallTimeSeconds": 0.237,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -14112,7 +14112,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.236,
+   "wallTimeSeconds": 0.237,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -14211,7 +14211,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 0.0,
-   "wallTimeSeconds": 0.003,
+   "wallTimeSeconds": 0.004,
    "posts": 28,
    "capacity": 28,
    "requirement": 28,
@@ -14330,7 +14330,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.249,
+   "wallTimeSeconds": 0.254,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -14354,11 +14354,6 @@
      "where": [
       {
        "date": "2027-01-01",
-       "code": "A",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2027-01-01",
        "code": "A*",
        "reason": "the numbers"
       },
@@ -14374,16 +14369,6 @@
       },
       {
        "date": "2027-01-02",
-       "code": "A",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2027-01-02",
-       "code": "A*",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2027-01-02",
        "code": "B*",
        "reason": "the numbers"
       },
@@ -14394,12 +14379,27 @@
       },
       {
        "date": "2027-01-03",
-       "code": "A",
+       "code": "A*",
        "reason": "the numbers"
       },
       {
        "date": "2027-01-03",
-       "code": "A*",
+       "code": "B*",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2027-01-03",
+       "code": "C",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2027-01-04",
+       "code": "B*",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2027-01-04",
+       "code": "C",
        "reason": "the numbers"
       }
      ]
@@ -14411,7 +14411,7 @@
     }
    ],
    "objective": 92000000000.0,
-   "wallTimeSeconds": 0.076,
+   "wallTimeSeconds": 0.081,
    "posts": 124,
    "capacity": 32,
    "requirement": 124,
@@ -14510,7 +14510,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1000.0,
-   "wallTimeSeconds": 0.011,
+   "wallTimeSeconds": 0.012,
    "posts": 31,
    "capacity": 56,
    "requirement": 31,
@@ -14629,7 +14629,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1048.0,
-   "wallTimeSeconds": 0.615,
+   "wallTimeSeconds": 0.891,
    "posts": 93,
    "capacity": 144,
    "requirement": 93,
@@ -14825,7 +14825,7 @@
     }
    ],
    "objective": 11000000010.0,
-   "wallTimeSeconds": 0.003,
+   "wallTimeSeconds": 0.004,
    "posts": 21,
    "capacity": 10,
    "requirement": 21,
@@ -14906,7 +14906,7 @@
     }
    ],
    "objective": 34000000028.0,
-   "wallTimeSeconds": 0.022,
+   "wallTimeSeconds": 0.029,
    "posts": 62,
    "capacity": 28,
    "requirement": 62,
@@ -14987,7 +14987,7 @@
     }
    ],
    "objective": 34000000000.0,
-   "wallTimeSeconds": 0.02,
+   "wallTimeSeconds": 0.026,
    "posts": 62,
    "capacity": 28,
    "requirement": 62,
@@ -15068,7 +15068,7 @@
     }
    ],
    "objective": 34000000028.0,
-   "wallTimeSeconds": 0.023,
+   "wallTimeSeconds": 0.029,
    "posts": 62,
    "capacity": 28,
    "requirement": 62,
@@ -15251,7 +15251,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 28.0,
-   "wallTimeSeconds": 0.045,
+   "wallTimeSeconds": 0.047,
    "posts": 56,
    "capacity": 56,
    "requirement": 56,
@@ -15396,7 +15396,7 @@
     }
    ],
    "objective": 6600000000.0,
-   "wallTimeSeconds": 0.36,
+   "wallTimeSeconds": 0.359,
    "posts": 31,
    "capacity": 44,
    "requirement": 31,
@@ -15459,7 +15459,7 @@
     }
    ],
    "objective": 6600000000.0,
-   "wallTimeSeconds": 0.37,
+   "wallTimeSeconds": 0.394,
    "posts": 31,
    "capacity": 44,
    "requirement": 31,
@@ -15532,7 +15532,7 @@
     }
    ],
    "objective": 4400000000.0,
-   "wallTimeSeconds": 10.003,
+   "wallTimeSeconds": 10.001,
    "posts": 28,
    "capacity": 40,
    "requirement": 28,
@@ -16015,7 +16015,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.234,
+   "wallTimeSeconds": 0.236,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -16085,7 +16085,7 @@
     }
    ],
    "objective": 63152.0,
-   "wallTimeSeconds": 1.191,
+   "wallTimeSeconds": 1.2,
    "posts": 128,
    "capacity": 128,
    "requirement": 128,
@@ -16212,7 +16212,7 @@
     }
    ],
    "objective": 3000000000.0,
-   "wallTimeSeconds": 0.019,
+   "wallTimeSeconds": 0.015,
    "posts": 31,
    "capacity": 28,
    "requirement": 31,
@@ -16298,7 +16298,7 @@
     }
    ],
    "objective": 28000008088.0,
-   "wallTimeSeconds": 0.006,
+   "wallTimeSeconds": 0.005,
    "posts": 56,
    "capacity": 28,
    "requirement": 56,
@@ -16362,7 +16362,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1048.0,
-   "wallTimeSeconds": 0.644,
+   "wallTimeSeconds": 0.906,
    "posts": 93,
    "capacity": 144,
    "requirement": 93,
@@ -16386,53 +16386,53 @@
      "detail": "12 of 124 posts",
      "where": [
       {
-       "date": "2026-12-01",
-       "code": "B",
-       "reason": "the numbers"
-      },
-      {
        "date": "2026-12-05",
-       "code": "B",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2026-12-05",
-       "code": "N",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2026-12-06",
        "code": "N",
        "reason": "the numbers"
       },
       {
        "date": "2026-12-10",
+       "code": "A",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2026-12-11",
        "code": "N",
        "reason": "the numbers"
       },
       {
        "date": "2026-12-13",
-       "code": "N",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2026-12-19",
        "code": "A*",
        "reason": "the numbers"
       },
       {
        "date": "2026-12-19",
-       "code": "B",
+       "code": "N",
        "reason": "the numbers"
       },
       {
-       "date": "2026-12-19",
+       "date": "2026-12-20",
+       "code": "A*",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2026-12-20",
        "code": "N",
        "reason": "the numbers"
       },
       {
        "date": "2026-12-21",
-       "code": "A",
+       "code": "N",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2026-12-24",
+       "code": "A*",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2026-12-26",
+       "code": "N",
        "reason": "the numbers"
       }
      ]
@@ -16444,7 +16444,7 @@
     }
    ],
    "objective": 12000000024.0,
-   "wallTimeSeconds": 2.163,
+   "wallTimeSeconds": 1.805,
    "posts": 124,
    "capacity": 112,
    "requirement": 124,
@@ -16462,7 +16462,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1048.0,
-   "wallTimeSeconds": 0.617,
+   "wallTimeSeconds": 0.89,
    "posts": 93,
    "capacity": 144,
    "requirement": 93,
@@ -16544,7 +16544,7 @@
     }
    ],
    "objective": 18000000000.0,
-   "wallTimeSeconds": 0.005,
+   "wallTimeSeconds": 0.006,
    "posts": 28,
    "capacity": 10,
    "requirement": 28,
@@ -16625,7 +16625,7 @@
     }
    ],
    "objective": 18000000000.0,
-   "wallTimeSeconds": 0.005,
+   "wallTimeSeconds": 0.006,
    "posts": 28,
    "capacity": 10,
    "requirement": 28,
@@ -16757,7 +16757,7 @@
     }
    ],
    "objective": 4000000028.0,
-   "wallTimeSeconds": 0.188,
+   "wallTimeSeconds": 0.191,
    "posts": 60,
    "capacity": 56,
    "requirement": 60,
@@ -16780,33 +16780,33 @@
      "detail": "6 of 62 posts",
      "where": [
       {
-       "date": "2026-12-01",
-       "code": "BEFORE",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2026-12-04",
-       "code": "BEFORE",
+       "date": "2026-12-07",
+       "code": "ON",
        "reason": "the numbers"
       },
       {
        "date": "2026-12-09",
-       "code": "BEFORE",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2026-12-11",
        "code": "ON",
        "reason": "the numbers"
       },
       {
-       "date": "2026-12-18",
+       "date": "2026-12-10",
        "code": "ON",
        "reason": "the numbers"
       },
       {
-       "date": "2026-12-25",
+       "date": "2026-12-12",
        "code": "BEFORE",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2026-12-19",
+       "code": "BEFORE",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2026-12-29",
+       "code": "ON",
        "reason": "the numbers"
       }
      ]
@@ -16818,7 +16818,7 @@
     }
    ],
    "objective": 6000000000.0,
-   "wallTimeSeconds": 0.024,
+   "wallTimeSeconds": 0.027,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -16841,7 +16841,7 @@
      "detail": "6 of 62 posts",
      "where": [
       {
-       "date": "2026-12-08",
+       "date": "2026-12-04",
        "code": "BEFORE",
        "reason": "the numbers"
       },
@@ -16851,22 +16851,22 @@
        "reason": "the numbers"
       },
       {
-       "date": "2026-12-12",
+       "date": "2026-12-18",
        "code": "ON",
        "reason": "the numbers"
       },
       {
-       "date": "2026-12-13",
-       "code": "ON",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2026-12-17",
+       "date": "2026-12-25",
        "code": "BEFORE",
        "reason": "the numbers"
       },
       {
-       "date": "2026-12-20",
+       "date": "2026-12-25",
+       "code": "ON",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2026-12-30",
        "code": "BEFORE",
        "reason": "the numbers"
       }
@@ -16879,7 +16879,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.151,
+   "wallTimeSeconds": 0.214,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -16897,7 +16897,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 28.0,
-   "wallTimeSeconds": 0.045,
+   "wallTimeSeconds": 0.046,
    "posts": 56,
    "capacity": 56,
    "requirement": 56,
@@ -16922,6 +16922,11 @@
      "where": [
       {
        "date": "2027-01-01",
+       "code": "A",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2027-01-01",
        "code": "B",
        "reason": "the numbers"
       },
@@ -16932,13 +16937,18 @@
       },
       {
        "date": "2027-01-02",
-       "code": "B",
+       "code": "A",
        "reason": "the numbers"
       },
       {
        "date": "2027-01-02",
+       "code": "B",
+       "reason": "rest or run limits"
+      },
+      {
+       "date": "2027-01-02",
        "code": "C",
-       "reason": "the numbers"
+       "reason": "rest or run limits"
       },
       {
        "date": "2027-01-03",
@@ -16952,23 +16962,13 @@
       },
       {
        "date": "2027-01-04",
-       "code": "B",
+       "code": "A",
        "reason": "the numbers"
       },
       {
        "date": "2027-01-04",
-       "code": "C",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2027-01-05",
        "code": "B",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2027-01-05",
-       "code": "C",
-       "reason": "the numbers"
+       "reason": "rest or run limits"
       }
      ]
     },
@@ -16979,7 +16979,7 @@
     }
    ],
    "objective": 75000000000.0,
-   "wallTimeSeconds": 0.018,
+   "wallTimeSeconds": 0.024,
    "posts": 93,
    "capacity": 18,
    "requirement": 93,
@@ -17060,7 +17060,7 @@
     }
    ],
    "objective": 50000000000.0,
-   "wallTimeSeconds": 0.012,
+   "wallTimeSeconds": 0.013,
    "posts": 56,
    "capacity": 6,
    "requirement": 56,
@@ -17121,7 +17121,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.23,
+   "wallTimeSeconds": 0.247,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -17139,7 +17139,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1048.0,
-   "wallTimeSeconds": 0.651,
+   "wallTimeSeconds": 0.896,
    "posts": 93,
    "capacity": 144,
    "requirement": 93,
@@ -17158,7 +17158,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1048.0,
-   "wallTimeSeconds": 0.617,
+   "wallTimeSeconds": 0.934,
    "posts": 93,
    "capacity": 144,
    "requirement": 93,
@@ -17224,7 +17224,7 @@
     }
    ],
    "objective": 3000000000.0,
-   "wallTimeSeconds": 0.006,
+   "wallTimeSeconds": 0.007,
    "posts": 31,
    "capacity": 28,
    "requirement": 31,
@@ -17336,7 +17336,7 @@
      "where": [
       {
        "date": "2027-01-04",
-       "code": "B",
+       "code": "A",
        "reason": "the numbers"
       },
       {
@@ -17373,7 +17373,7 @@
     }
    ],
    "objective": 6000000000.0,
-   "wallTimeSeconds": 0.005,
+   "wallTimeSeconds": 0.004,
    "posts": 12,
    "capacity": 6,
    "requirement": 12,
@@ -17409,12 +17409,12 @@
       },
       {
        "date": "2027-02-08",
-       "code": "C",
+       "code": "A",
        "reason": "the numbers"
       },
       {
-       "date": "2027-02-15",
-       "code": "B",
+       "date": "2027-02-08",
+       "code": "C",
        "reason": "the numbers"
       },
       {
@@ -17441,7 +17441,7 @@
     }
    ],
    "objective": 6000000000.0,
-   "wallTimeSeconds": 0.004,
+   "wallTimeSeconds": 0.007,
    "posts": 12,
    "capacity": 6,
    "requirement": 12,
@@ -17524,7 +17524,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.251,
+   "wallTimeSeconds": 0.253,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -18062,7 +18062,7 @@
     }
    ],
    "objective": 54000000000.0,
-   "wallTimeSeconds": 0.025,
+   "wallTimeSeconds": 0.026,
    "posts": 62,
    "capacity": 8,
    "requirement": 62,
@@ -18110,7 +18110,7 @@
     }
    ],
    "objective": 2200012132.0,
-   "wallTimeSeconds": 0.003,
+   "wallTimeSeconds": 0.002,
    "posts": 28,
    "capacity": 28,
    "requirement": 28,
@@ -18134,7 +18134,7 @@
     }
    ],
    "objective": 2036.0,
-   "wallTimeSeconds": 0.135,
+   "wallTimeSeconds": 0.127,
    "posts": 56,
    "capacity": 56,
    "requirement": 56,
@@ -18237,7 +18237,7 @@
     }
    ],
    "objective": 38000000000.0,
-   "wallTimeSeconds": 0.05,
+   "wallTimeSeconds": 0.051,
    "posts": 62,
    "capacity": 24,
    "requirement": 62,
@@ -18255,7 +18255,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 28.0,
-   "wallTimeSeconds": 0.045,
+   "wallTimeSeconds": 0.047,
    "posts": 56,
    "capacity": 56,
    "requirement": 56,
@@ -18305,11 +18305,6 @@
       },
       {
        "date": "2027-01-03",
-       "code": "A",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2027-01-03",
        "code": "B*",
        "reason": "the numbers"
       },
@@ -18320,12 +18315,17 @@
       },
       {
        "date": "2027-01-04",
-       "code": "A",
+       "code": "B*",
        "reason": "the numbers"
       },
       {
        "date": "2027-01-04",
-       "code": "A*",
+       "code": "C",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2027-01-05",
+       "code": "A",
        "reason": "the numbers"
       }
      ]
@@ -18337,7 +18337,7 @@
     }
    ],
    "objective": 84000000000.0,
-   "wallTimeSeconds": 0.077,
+   "wallTimeSeconds": 0.167,
    "posts": 124,
    "capacity": 40,
    "requirement": 124,
@@ -18398,7 +18398,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.178,
+   "wallTimeSeconds": 0.181,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -18416,7 +18416,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1048.0,
-   "wallTimeSeconds": 0.615,
+   "wallTimeSeconds": 0.893,
    "posts": 93,
    "capacity": 144,
    "requirement": 93,
@@ -18515,7 +18515,7 @@
     }
    ],
    "objective": 12000000021.0,
-   "wallTimeSeconds": 0.332,
+   "wallTimeSeconds": 0.338,
    "posts": 62,
    "capacity": 50,
    "requirement": 62,
@@ -18576,7 +18576,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.26,
+   "wallTimeSeconds": 0.23,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -18718,7 +18718,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.266,
+   "wallTimeSeconds": 0.254,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -18779,7 +18779,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.238,
+   "wallTimeSeconds": 0.24,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -18840,7 +18840,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.237,
+   "wallTimeSeconds": 0.242,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -18901,7 +18901,7 @@
     }
    ],
    "objective": 6000000028.0,
-   "wallTimeSeconds": 0.249,
+   "wallTimeSeconds": 0.251,
    "posts": 62,
    "capacity": 56,
    "requirement": 62,
@@ -18919,7 +18919,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1054.0,
-   "wallTimeSeconds": 0.152,
+   "wallTimeSeconds": 0.172,
    "posts": 62,
    "capacity": 108,
    "requirement": 62,
@@ -18938,7 +18938,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 28.0,
-   "wallTimeSeconds": 0.047,
+   "wallTimeSeconds": 0.046,
    "posts": 56,
    "capacity": 56,
    "requirement": 56,
@@ -18957,7 +18957,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1000.0,
-   "wallTimeSeconds": 0.062,
+   "wallTimeSeconds": 0.068,
    "posts": 60,
    "capacity": 60,
    "requirement": 60,
@@ -19136,7 +19136,7 @@
     }
    ],
    "objective": 4000000000.0,
-   "wallTimeSeconds": 0.005,
+   "wallTimeSeconds": 0.006,
    "posts": 28,
    "capacity": 24,
    "requirement": 28,
@@ -19187,7 +19187,7 @@
     }
    ],
    "objective": 4000000000.0,
-   "wallTimeSeconds": 0.005,
+   "wallTimeSeconds": 0.006,
    "posts": 28,
    "capacity": 24,
    "requirement": 28,
@@ -19302,7 +19302,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1056.0,
-   "wallTimeSeconds": 0.295,
+   "wallTimeSeconds": 0.296,
    "posts": 62,
    "capacity": 112,
    "requirement": 62,
@@ -19321,7 +19321,7 @@
    "status": "OPTIMAL",
    "failures": [],
    "objective": 1056.0,
-   "wallTimeSeconds": 0.293,
+   "wallTimeSeconds": 0.298,
    "posts": 62,
    "capacity": 112,
    "requirement": 62,
@@ -19427,7 +19427,7 @@
     }
    ],
    "objective": 6086.0,
-   "wallTimeSeconds": 2.875,
+   "wallTimeSeconds": 1.894,
    "posts": 129,
    "capacity": 162,
    "requirement": 129,
@@ -19451,7 +19451,7 @@
     }
    ],
    "objective": 6086.0,
-   "wallTimeSeconds": 2.857,
+   "wallTimeSeconds": 1.785,
    "posts": 129,
    "capacity": 162,
    "requirement": 129,
@@ -19595,7 +19595,7 @@
     }
    ],
    "objective": 6086.0,
-   "wallTimeSeconds": 2.922,
+   "wallTimeSeconds": 1.787,
    "posts": 129,
    "capacity": 162,
    "requirement": 129,
@@ -19619,7 +19619,7 @@
     }
    ],
    "objective": 6086.0,
-   "wallTimeSeconds": 2.871,
+   "wallTimeSeconds": 1.79,
    "posts": 129,
    "capacity": 162,
    "requirement": 129,
@@ -19643,7 +19643,7 @@
     }
    ],
    "objective": 6086.0,
-   "wallTimeSeconds": 2.867,
+   "wallTimeSeconds": 1.822,
    "posts": 129,
    "capacity": 162,
    "requirement": 129,
@@ -19667,7 +19667,7 @@
     }
    ],
    "objective": 6086.0,
-   "wallTimeSeconds": 2.84,
+   "wallTimeSeconds": 1.804,
    "posts": 129,
    "capacity": 162,
    "requirement": 129,
@@ -19691,7 +19691,7 @@
     }
    ],
    "objective": 6086.0,
-   "wallTimeSeconds": 2.891,
+   "wallTimeSeconds": 1.779,
    "posts": 129,
    "capacity": 162,
    "requirement": 129,
@@ -19715,7 +19715,7 @@
     }
    ],
    "objective": 6086.0,
-   "wallTimeSeconds": 2.907,
+   "wallTimeSeconds": 1.761,
    "posts": 129,
    "capacity": 162,
    "requirement": 129,
@@ -19739,7 +19739,7 @@
     }
    ],
    "objective": 6086.0,
-   "wallTimeSeconds": 2.896,
+   "wallTimeSeconds": 1.784,
    "posts": 129,
    "capacity": 162,
    "requirement": 129,
@@ -19763,7 +19763,7 @@
     }
    ],
    "objective": 6086.0,
-   "wallTimeSeconds": 2.854,
+   "wallTimeSeconds": 1.772,
    "posts": 129,
    "capacity": 162,
    "requirement": 129,
@@ -19867,7 +19867,7 @@
      "detail": "15 of 79 posts",
      "where": [
       {
-       "date": "2027-01-01",
+       "date": "2027-01-03",
        "code": "C",
        "reason": "the numbers"
       },
@@ -19887,32 +19887,32 @@
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-08",
+       "date": "2027-01-11",
        "code": "C",
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-09",
-       "code": "B",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2027-01-13",
+       "date": "2027-01-12",
        "code": "C",
        "reason": "the numbers"
       },
       {
-       "date": "2027-01-15",
-       "code": "C",
-       "reason": "the numbers"
-      },
-      {
-       "date": "2027-01-18",
+       "date": "2027-01-17",
        "code": "C",
        "reason": "the numbers"
       },
       {
        "date": "2027-01-19",
+       "code": "C",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2027-01-21",
+       "code": "C",
+       "reason": "the numbers"
+      },
+      {
+       "date": "2027-01-22",
        "code": "C",
        "reason": "the numbers"
       }
@@ -19925,7 +19925,7 @@
     }
    ],
    "objective": 15000000012.0,
-   "wallTimeSeconds": 0.305,
+   "wallTimeSeconds": 0.606,
    "posts": 79,
    "capacity": 64,
    "requirement": 79,
@@ -20003,7 +20003,7 @@
     }
    ],
    "objective": 1000000000.0,
-   "wallTimeSeconds": 0.0,
+   "wallTimeSeconds": 0.001,
    "posts": 0,
    "capacity": 10,
    "requirement": 0,
