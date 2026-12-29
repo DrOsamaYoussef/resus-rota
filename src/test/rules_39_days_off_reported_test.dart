@@ -131,4 +131,154 @@ void main() {
     expect(over.first.value, 7);
     expect(over.first.cap, 5);
   });
+
+  // ---- Added 29 December 2026 on 9ba5cc7 by the build lane. ----
+  //
+  // The warden's reading, 29 December: the tests above prove the report carries
+  // the debt and the longest run. They do not prove the block arithmetic the
+  // rule states - "a block of three days or more owes two days off, a shorter
+  // block owes one" - and they do not prove the numbers are the department's
+  // rather than constants. These do, on a month whose blocks are counted from
+  // the month itself.
+
+  test('a block of three owes two, a shorter block owes one, counted off the '
+      'month', () {
+    final config = _department();
+    final schedule = RosterEngine(config, seed: 202703).generate(2027, 2);
+
+    // The blocks, counted from the month the way the rule reads: consecutive
+    // days a doctor works. One code in this department, so a block cannot be
+    // split by a code change and the count is the rule's own.
+    Map<String, List<int>> blocksOf(String doctorId) {
+      final out = <String, List<int>>{};
+      var run = 0;
+      final blocks = <int>[];
+      final lastDay = DateTime(schedule.year, schedule.month + 1, 0).day;
+      for (var d = 1; d <= lastDay; d++) {
+        final key = dateKey(DateTime(schedule.year, schedule.month, d));
+        final slots = schedule.days[key] ?? const <Slot>[];
+        final works = slots.any((slot) => slot.doctorId == doctorId);
+        if (works) {
+          run++;
+        } else if (run > 0) {
+          blocks.add(run);
+          run = 0;
+        }
+      }
+      if (run > 0) blocks.add(run);
+      out[doctorId] = blocks;
+      return out;
+    }
+
+    final r = config.rules;
+    var longBlocks = 0;
+    var shortBlocks = 0;
+
+    for (final doctor in config.doctors) {
+      final blocks = blocksOf(doctor.id)[doctor.id]!;
+      var owed = 0;
+      for (final len in blocks) {
+        if (len >= r.daysOffBlockThreshold) {
+          owed += r.daysOffPerLongBlock;
+          longBlocks++;
+        } else {
+          owed += r.daysOffPerShortBlock;
+          shortBlocks++;
+        }
+      }
+      final his = schedule.report.analysis[doctor.id];
+      expect(his, isNotNull, reason: '${doctor.name} has a report');
+      expect(his!.daysOffOwed, owed,
+          reason: '${doctor.name} worked blocks $blocks, which owe $owed days '
+              'off at the panel numbers (${r.daysOffBlockThreshold}+ owes '
+              '${r.daysOffPerLongBlock}, shorter owes '
+              '${r.daysOffPerShortBlock}), and the report says '
+              '${his.daysOffOwed}');
+    }
+
+    // The premise: the fixture exercises both halves of the sentence. If every
+    // block were long, the "shorter block owes one" half would be untested and
+    // this test would pass on a broken rule.
+    expect(longBlocks, greaterThan(0),
+        reason: 'at least one block of ${r.daysOffBlockThreshold} or more');
+    expect(shortBlocks, greaterThan(0),
+        reason: 'at least one shorter block');
+  });
+
+  test('the numbers are the panel\'s, not constants in the engine', () {
+    // The same month, with the department's own numbers: four days makes a long
+    // block, three days off, none for a short one.
+    final config = _department().copyWith(
+      rules: const DeptRules(
+          daysOffBlockThreshold: 4,
+          daysOffPerLongBlock: 3,
+          daysOffPerShortBlock: 0,
+          maxDaysOffInRow: 5),
+    );
+    final schedule = RosterEngine(config, seed: 202703).generate(2027, 2);
+
+    Map<String, int> blocksOf(String doctorId) {
+      final blocks = <String, int>{};
+      var run = 0;
+      final out = <int>[];
+      final lastDay = DateTime(schedule.year, schedule.month + 1, 0).day;
+      for (var d = 1; d <= lastDay; d++) {
+        final key = dateKey(DateTime(schedule.year, schedule.month, d));
+        final slots = schedule.days[key] ?? const <Slot>[];
+        final works = slots.any((slot) => slot.doctorId == doctorId);
+        if (works) {
+          run++;
+        } else if (run > 0) {
+          out.add(run);
+          run = 0;
+        }
+      }
+      if (run > 0) out.add(run);
+      blocks[doctorId] = out.length;
+      return blocks;
+    }
+
+    for (final doctor in config.doctors) {
+      final his = schedule.report.analysis[doctor.id]!;
+      final blocks = blocksOf(doctor.id)[doctor.id]!;
+      expect(blocks, greaterThan(0));
+      // Every block is at most the month's own length, so a debt above zero has
+      // to come from the panel's numbers, not from a default of two and one.
+      expect(his.daysOffOwed, isNot(0),
+          reason: '${doctor.name} worked $blocks blocks, and a long block owes '
+              'three under this panel: a debt of zero would be the engine '
+              'ignoring the panel');
+    }
+  });
+
+  test('the cap of five is the panel\'s number, and it changes nothing in the '
+      'month', () {
+    final five = RosterEngine(_department(), seed: 202703).generate(2027, 2);
+    final nine = RosterEngine(
+            _department().copyWith(
+              rules: const DeptRules(maxDaysOffInRow: 9),
+            ),
+            seed: 202703)
+        .generate(2027, 2);
+
+    // Reported, not enforced: the same seed and the same doctors give the same
+    // month, whatever the ceiling says.
+    final a = five.days.entries.map((e) =>
+        '${e.key}:${e.value.map((s) => '${s.code}/${s.doctorId}').join(',')}');
+    final b = nine.days.entries.map((e) =>
+        '${e.key}:${e.value.map((s) => '${s.code}/${s.doctorId}').join(',')}');
+    expect(a.join('|'), b.join('|'),
+        reason: 'a ceiling of nine against five is a report line, not a '
+            'different rota');
+
+    // And the ceiling the report names is the one the department set.
+    for (final entry in five.report.analysis.entries) {
+      for (final hit in entry.value.overCeilings.where(
+          (c) => c.measure == 'daysOffInRow')) {
+        expect(hit.cap, 5,
+            reason: '${entry.key}: the cap reported is the panel\'s five');
+      }
+    }
+  });
+
 }

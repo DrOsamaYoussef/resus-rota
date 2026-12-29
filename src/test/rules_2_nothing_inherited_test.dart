@@ -20,6 +20,11 @@
 // NOT RUN: no Dart or Flutter toolchain in that lane; the probe runs it.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:io';
+
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:resus_rota/src/store/store.dart';
+
 import 'package:resus_rota/src/model/model.dart';
 import 'package:resus_rota/src/ui/shell.dart';
 
@@ -45,6 +50,30 @@ DepartmentConfig _answered() => const DepartmentConfig(
         ShiftCode(code: 'A', startMin: 7 * 60, endMin: 15 * 60, label: 'Day'),
       ],
       doctors: [Doctor(id: 'doc-one', name: 'Dr One', targetShifts: 26)],
+    );
+
+
+/// A department somebody already set up on this device, with values of his own
+/// that are not the shipped example's.
+DepartmentConfig _hisOwn() => const DepartmentConfig(
+      id: 'dept-his-own',
+      name: 'His Department',
+      hospital: 'His Own Hospital',
+      headName: 'Dr Head',
+      weekendDays: [5, 6],
+      coverage: {
+        1: ['X'],
+        2: ['X'],
+        3: ['X'],
+        4: ['X'],
+        5: ['X'],
+        6: ['X'],
+        7: ['X'],
+      },
+      shiftCodes: [
+        ShiftCode(code: 'X', startMin: 8 * 60, endMin: 16 * 60, label: 'Late'),
+      ],
+      doctors: [Doctor(id: 'doc-his', name: 'Dr His', targetShifts: 22)],
     );
 
 void main() {
@@ -102,4 +131,73 @@ void main() {
     );
     expect(canBuild(halfAnswered), isFalse);
   });
+
+  // ---- Added 29 December 2026 on 9ba5cc7 by the build lane. ----
+  //
+  // The warden's reading, 29 December: the tests above prove the gate refuses
+  // an unfinished department. They do not prove the rule's own sentence - that
+  // a NEW USER does not inherit a department that is already on the device, and
+  // that another department's values reach him only as a written example.
+  // These two do.
+
+  test('a device with nothing saved holds no department, and builds no month',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = AppStore();
+    await store.load();
+
+    // The premise: the app does ship an example department. If the asset ever
+    // stops shipping, the assertion below stops meaning anything and this says
+    // so instead of passing quietly.
+    final example = File('assets/fixtures/example_department.json');
+    expect(example.existsSync(), isTrue,
+        reason: 'the shipped example is what a new user could inherit; without '
+            'it this test proves nothing');
+
+    expect(store.departments, isEmpty,
+        reason: 'a new device starts with no department of its own, and the '
+            'example is not installed behind his back');
+    expect(store.activeDepartment, isNull);
+    expect(store.monthFor(2027, 1), isNull,
+        reason: 'no month exists for a department that is not there');
+    expect(canBuild(store.activeDepartment), isFalse,
+        reason: 'and nothing can be built until he answers');
+  });
+
+  test('an example is a copy with its own id, and never overwrites his own',
+      () async {
+    // loadExample reads the shipped asset, which needs the binding.
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    final store = AppStore();
+    await store.load();
+    await store.saveDepartment(_hisOwn());
+
+    await store.loadExample();
+
+    expect(store.departments.length, 2,
+        reason: 'the example is a second department on the device, not a '
+            'replacement for the one already set up');
+
+    final his = store.departments.firstWhere((d) => d.id == 'dept-his-own');
+    expect(his.hospital, 'His Own Hospital',
+        reason: 'his values survive the example arriving');
+    expect(his.shiftCodes.single.code, 'X',
+        reason: 'his codes survive too: the example did not become his');
+
+    final example = store.departments.firstWhere((d) => d.id != 'dept-his-own');
+    expect(example.id, isNot('example-department'),
+        reason: 'the shipped id is not used on the device: the example is a new '
+            'department here, so it can never be mistaken for a real one');
+
+    // A second load is a second department with a second id - the same written
+    // example twice is still two copies, never one department that keeps
+    // changing under somebody's feet.
+    await store.loadExample();
+    expect(store.departments.length, 3);
+    final ids = store.departments.map((d) => d.id).toSet();
+    expect(ids.length, 3,
+        reason: 'every copy carries its own id');
+  });
+
 }
