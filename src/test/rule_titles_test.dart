@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:resus_rota/src/build_stamp.dart';
 import 'package:resus_rota/src/l10n/l10n.dart';
 import 'package:resus_rota/src/ui/rule_titles.dart';
 import 'package:resus_rota/src/ui/shell.dart';
@@ -20,7 +21,7 @@ void main() {
 
   test('every rule in the document has an Arabic title', () {
     final missing = [
-      for (var rule = 1; rule <= 76; rule++)
+      for (var rule = 1; rule <= BuildStamp.ruleCount; rule++)
         if (!hasRuleTitle(rule)) rule
     ];
     expect(missing, isEmpty,

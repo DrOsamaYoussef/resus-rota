@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resus_rota/src/l10n/l10n.dart';
 import 'package:resus_rota/src/store/store.dart';
 import 'package:resus_rota/src/ui/slot_edit.dart';
+import 'package:resus_rota/src/build_stamp.dart';
 import 'package:resus_rota/src/validation/validator.dart';
 
 void main() {
@@ -49,7 +50,7 @@ void main() {
 
   test('every rule in the title table has a name', () {
     final missing = <int>[];
-    for (var rule = 1; rule <= 76; rule++) {
+    for (var rule = 1; rule <= BuildStamp.ruleCount; rule++) {
       if (Validator.titleFor(rule) == 'rule $rule') missing.add(rule);
     }
     expect(missing, isEmpty,
