@@ -57,6 +57,11 @@ class CorpusDump {
       'month': month.month,
       'doctors': config.doctors.length,
       'codes': [for (final c in config.shiftCodes) c.code],
+      // The numbers this month carries and the base they came from, so a
+      // change to either can be measured as a before/after diff over every
+      // month the suite builds instead of argued from the code.
+      'numbers': month.terms?.numbers ?? const <String, int>{},
+      'baseNumbers': month.terms?.baseNumbers ?? const <String, int>{},
       'tolerance': config.rules.fairnessTolerance,
       ...feasibility(config, month),
       'rules': {
