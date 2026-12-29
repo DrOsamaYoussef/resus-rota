@@ -35,7 +35,12 @@ class _SlowGeneration extends BackgroundGeneration {
       DateTime? frozenUntil,
       YearLedger? ledger,
       int attempts = 600,
-      void Function(int done, int total)? onProgress}) async {
+      void Function(int done, int total)? onProgress,
+      // The interface carries the search's own status beside the count (the
+      // bar's stage and cover). This fake builds a month in one go, so it has
+      // nothing to say about the search and takes the parameter to keep the
+      // override complete.
+      void Function(GenerationStatus status)? onStatus}) async {
     for (final w in waits) {
       await Future<void>.delayed(w);
     }
