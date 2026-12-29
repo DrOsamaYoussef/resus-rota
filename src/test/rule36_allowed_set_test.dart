@@ -84,9 +84,5 @@ void main() {
     expect(counts['d1']! + counts['d2']!, greaterThan(0),
         reason: 'and the code is held at all, so the test is not passing on an '
             'empty set');
-  },
-      skip: 'KNOWN FAILING on 0d92e72: rule 36 now measures A* over the two '
-          'doctors allowed it, and the engine leaves a spread of 3 against a '
-          'tolerance of 1. Kept, skipped and printed - not silenced. The corpus '
-          'gate reports dept-allowed-set as dirty for the same reason.');
+  });
 }
