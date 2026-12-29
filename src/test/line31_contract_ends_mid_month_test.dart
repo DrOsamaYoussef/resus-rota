@@ -112,4 +112,61 @@ void main() {
     expect(after, isNotEmpty,
         reason: 'with no end date there is no day he is kept away from');
   });
+
+  // ---- Added 29 December 2026 on d64dd4c by the build lane, for the two
+  // cases main named that the file did not yet measure. ----
+
+  test('line 31 - a written month number stays the number, not a proration of it',
+      () {
+    // Rule 31's own reading, and the reason the fix reads the build's resolved
+    // numbers instead of recomputing: a number written on the month is taken
+    // literally. Prorating it a second time gives a third number that nobody
+    // set - the repair once asked for 4 where the month said 8.
+    final config = _department(leftDate: '2027-01-15');
+    final beta = config.doctors.last;
+    const written = MonthTerms(numbers: {'doc-beta': 9});
+
+    expect(numberForMonth(beta, written, 2027, 1, prorate: true), 9,
+        reason: 'the month says nine, so he is measured over nine - not nine '
+            'prorated over fifteen days, and not the settings\' fifteen');
+    expect(numberForMonth(beta, null, 2027, 1, prorate: true),
+        beta.targetFor(2027, 1),
+        reason: 'and with no written number the settings number is the one that '
+            'prorates');
+    expect(beta.targetFor(2027, 1), 7,
+        reason: 'the premise: fifteen over the fifteen days his contract gives '
+            'him is seven');
+  });
+
+  test('line 31 - an ordinary doctor is still measured over his whole number',
+      () {
+    // The other direction, so the fix cannot pass by prorating everybody: a
+    // doctor with no end date is measured over the number he was given.
+    final config = _department();
+    final beta = config.doctors.last;
+    expect(beta.targetFor(2027, 1), 15,
+        reason: 'no contract end, so nothing prorates');
+
+    final month = RosterEngine(config, seed: 202701).generate(2027, 1);
+    final notes = [
+      for (final n in month.report.notes)
+        if (n.code == 'repairShort' && n.params['doctorId'] == 'doc-beta') n,
+    ];
+    for (final note in notes) {
+      expect(note.params['target'], 15,
+          reason: 'whatever the month managed to place, the number he is judged '
+              'against is his own fifteen: ${note.params}');
+    }
+    // And he is not kept out of the second half of the month by a contract he
+    // does not have.
+    final after = [
+      for (final key in month.orderedDates)
+        if (key.compareTo('2027-01-15') > 0)
+          if ((month.days[key] ?? const <Slot>[])
+              .any((s) => s.doctorId == 'doc-beta'))
+            key,
+    ];
+    expect(after, isNotEmpty);
+  });
+
 }
