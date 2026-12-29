@@ -351,6 +351,12 @@ class RosterImport {
       report: const GenerationReport(required: 0, filled: 0),
       state: MonthState.draft,
       imported: true,
+      // An imported month is not a provisional build: it was not built here at
+      // all. It carries its own mark (`imported`) and its own sentence, so the
+      // provisional label would say the wrong thing about it. The default is
+      // "not proven", and this path answers the question rather than leaving it
+      // to the default.
+      provisional: false,
       solverVersion: 'imported-sheet-1',
       terms: MonthTerms(
         numbers: monthNumbers,
