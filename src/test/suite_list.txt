@@ -42,6 +42,7 @@ test/fairness_stages_test.dart
 test/fairness_window_reaches_the_build_test.dart
 test/family_trace_test.dart
 test/fixture_privacy_test.dart
+test/fixture_registry_is_current_test.dart
 test/gather_nights_guard_test.dart
 test/generate_exits_test.dart
 test/generate_stays_alive_test.dart
@@ -147,6 +148,7 @@ test/rule_63_sheet_suggests_test.dart
 test/rule_73_leave_flow_test.dart
 test/rule_73_leave_request_test.dart
 test/rule_73_proration_base_test.dart
+test/rule_corpus_fails_without_classification_test.dart
 test/rule_titles_test.dart
 test/rule_warning_names_test.dart
 test/rules_10_boundary_is_not_a_rule_test.dart

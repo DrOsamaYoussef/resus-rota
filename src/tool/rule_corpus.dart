@@ -108,14 +108,27 @@ int _failCount(Map<String, dynamic> data) {
 }
 
 Map<String, String> _classification() {
-  final f = File('tool/corpus_classification.json');
-  if (!f.existsSync()) return {};
-  final raw = jsonDecode(f.readAsStringSync());
-  if (raw is Map) {
-    return {
-      for (final e in raw.entries)
-        if (e.value is String) e.key as String: e.value as String
-    };
+  // The path can be pointed elsewhere so the failure below can be tested.
+  final path =
+      Platform.environment['ROTA_CLASSIFICATION'] ?? 'tool/corpus_classification.json';
+  final f = File(path);
+  // A missing file used to return {} in silence, and every department then
+  // read as `unclear` - so the gate printed zero positives and exited 0. A
+  // gate that cannot read its own input has to say so: printing "no department
+  // has a problem" when the truth is "the gate cannot classify anything" is
+  // the one answer worse than an error.
+  if (!f.existsSync()) {
+    throw StateError(
+        'classification file not found: $path. The gate cannot classify a '
+        'department without it, and an empty classification would report every '
+        'department as unclear and print zero.');
   }
-  return {};
+  final raw = jsonDecode(f.readAsStringSync());
+  if (raw is! Map) {
+    throw FormatException('classification file $path is not an object');
+  }
+  return {
+    for (final e in raw.entries)
+      if (e.value is String) e.key as String: e.value as String
+  };
 }

@@ -1,0 +1,1922 @@
+{
+ "counts": {
+  "departments": 131,
+  "generate_calls": 240,
+  "generate_calls_resolved": 159,
+  "generate_calls_unresolved": 81,
+  "test_files": 218
+ },
+ "departments": [
+  {
+   "builds": [],
+   "files": [
+    "doctor_target_test.dart"
+   ],
+   "id": "c1"
+  },
+  {
+   "builds": [
+    {
+     "config": "_twoDoctors()",
+     "file": "fairness_stages_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "fairness_stages_test.dart"
+   ],
+   "id": "d"
+  },
+  {
+   "builds": [],
+   "files": [
+    "device_solver_route_test.dart"
+   ],
+   "id": "dept"
+  },
+  {
+   "builds": [],
+   "files": [
+    "doctor_row_link_test.dart"
+   ],
+   "id": "dept-1"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rule33_stage0_map_test.dart"
+   ],
+   "id": "dept-12"
+  },
+  {
+   "builds": [],
+   "files": [
+    "doctor_row_link_test.dart"
+   ],
+   "id": "dept-2"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rule_49_analysis_table_test.dart"
+   ],
+   "id": "dept-49"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rule67_surplus_overtime_test.dart"
+   ],
+   "id": "dept-67"
+  },
+  {
+   "builds": [],
+   "files": [
+    "store_load_twice_test.dart"
+   ],
+   "id": "dept-a"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "absence_and_joining_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "withShortB",
+     "file": "absence_and_joining_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "absence_and_joining_test.dart"
+   ],
+   "id": "dept-absence"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rules_6_no_month_ahead_test.dart"
+   ],
+   "id": "dept-ahead"
+  },
+  {
+   "builds": [
+    {
+     "config": "department()",
+     "file": "generate_stays_alive_test.dart",
+     "month": 12,
+     "seed": 202612,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "generate_stays_alive_test.dart"
+   ],
+   "id": "dept-alive"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rule36_allowed_set_test.dart",
+     "month": 12,
+     "seed": 202612,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "rule36_allowed_set_test.dart"
+   ],
+   "id": "dept-allowed-set"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rule_49_analysis_table_test.dart"
+   ],
+   "id": "dept-analysis"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rules_2_nothing_inherited_test.dart"
+   ],
+   "id": "dept-answered"
+  },
+  {
+   "builds": [],
+   "files": [
+    "store_load_twice_test.dart"
+   ],
+   "id": "dept-b"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rule33_stage4_axis_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rule33_stage4_axis_test.dart"
+   ],
+   "id": "dept-bal"
+  },
+  {
+   "builds": [],
+   "files": [
+    "today_bar_names_today_test.dart"
+   ],
+   "id": "dept-bar"
+  },
+  {
+   "builds": [
+    {
+     "config": "department()",
+     "file": "background_previous_month_test.dart",
+     "month": 11,
+     "seed": 202611,
+     "year": 2026
+    },
+    {
+     "config": "department()",
+     "file": "background_previous_month_test.dart",
+     "month": 12,
+     "seed": 202612,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "background_previous_month_test.dart"
+   ],
+   "id": "dept-bg"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "on_duty_never_blank_test.dart",
+     "month": 12,
+     "seed": 202702,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "on_duty_never_blank_test.dart"
+   ],
+   "id": "dept-blank"
+  },
+  {
+   "builds": [
+    {
+     "config": "_short()",
+     "file": "rules_7_planned_before_distributed_test.dart",
+     "month": 1,
+     "seed": 202701,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_7_planned_before_distributed_test.dart"
+   ],
+   "id": "dept-cap"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department()",
+     "file": "rule_30_capacity_test.dart",
+     "month": 3,
+     "seed": 30,
+     "year": 2027
+    },
+    {
+     "config": "_department",
+     "file": "rules_30_capacity_is_the_sum_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rule_30_capacity_test.dart",
+    "rules_30_capacity_is_the_sum_test.dart"
+   ],
+   "id": "dept-capacity"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "month_card_toggle_test.dart",
+     "month": 12,
+     "seed": 202702,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "month_card_toggle_test.dart"
+   ],
+   "id": "dept-card"
+  },
+  {
+   "builds": [],
+   "files": [
+    "number_cases_zero_to_eighteen_test.dart"
+   ],
+   "id": "dept-cases"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "check_soft_rule_not_a_breach_test.dart",
+     "month": 12,
+     "seed": 202702,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "check_soft_rule_not_a_breach_test.dart"
+   ],
+   "id": "dept-check"
+  },
+  {
+   "builds": [],
+   "files": [
+    "chunked_generation_test.dart"
+   ],
+   "id": "dept-chunk"
+  },
+  {
+   "builds": [
+    {
+     "config": "_impossibleMonday()",
+     "file": "cover_short_is_stated_beside_the_surplus_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "cover_short_is_stated_beside_the_surplus_test.dart"
+   ],
+   "id": "dept-claim"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "approve_says_why_closed_test.dart",
+     "month": 12,
+     "seed": 202702,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "approve_says_why_closed_test.dart"
+   ],
+   "id": "dept-closed"
+  },
+  {
+   "builds": [],
+   "files": [
+    "shift_delete_takes_its_posts_test.dart"
+   ],
+   "id": "dept-codes"
+  },
+  {
+   "builds": [
+    {
+     "config": "sameName",
+     "file": "rules_12_fairness_first_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "_collision()",
+     "file": "rules_12_fairness_first_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_12_fairness_first_test.dart"
+   ],
+   "id": "dept-collision"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rule_2_confirm_buttons_test.dart"
+   ],
+   "id": "dept-confirm"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department()",
+     "file": "rules_39_days_off_reported_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "config",
+     "file": "rules_39_days_off_reported_test.dart",
+     "month": 2,
+     "seed": 202703,
+     "year": 2027
+    },
+    {
+     "config": "_department()",
+     "file": "rules_39_days_off_reported_test.dart",
+     "month": 2,
+     "seed": 202703,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_39_days_off_reported_test.dart"
+   ],
+   "id": "dept-daysoff"
+  },
+  {
+   "builds": [],
+   "files": [
+    "delete_month_test.dart"
+   ],
+   "id": "dept-del"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department()",
+     "file": "rule_56_determinism_test.dart",
+     "month": 4,
+     "seed": 56,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rule_56_determinism_test.dart"
+   ],
+   "id": "dept-determinism"
+  },
+  {
+   "builds": [
+    {
+     "config": "department()",
+     "file": "background_month_diff_test.dart",
+     "month": 11,
+     "seed": 202611,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "background_month_diff_test.dart"
+   ],
+   "id": "dept-diff"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department()",
+     "file": "rule_24_doctor_record_test.dart",
+     "month": 5,
+     "seed": 24,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rule_24_doctor_record_test.dart"
+   ],
+   "id": "dept-doctor-record"
+  },
+  {
+   "builds": [
+    {
+     "config": "department()",
+     "file": "month_link_test.dart",
+     "month": 12,
+     "seed": 202612,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "month_link_test.dart"
+   ],
+   "id": "dept-door"
+  },
+  {
+   "builds": [],
+   "files": [
+    "month_drag_mark_test.dart",
+    "scroll_mouse_drag_test.dart"
+   ],
+   "id": "dept-drag"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "on_duty_opens_the_day_test.dart",
+     "month": 12,
+     "seed": 202702,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "on_duty_opens_the_day_test.dart"
+   ],
+   "id": "dept-duty"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "line31_contract_ends_mid_month_test.dart",
+     "month": 1,
+     "seed": 202701,
+     "year": 2027
+    },
+    {
+     "config": "config",
+     "file": "package3_overtime_least_covered_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "withDay",
+     "file": "package5_day_cover_and_inputs_test.dart",
+     "month": 1,
+     "seed": 5,
+     "year": 2027
+    },
+    {
+     "config": "config",
+     "file": "package5_day_cover_and_inputs_test.dart",
+     "month": 1,
+     "seed": 9,
+     "year": 2027
+    },
+    {
+     "config": "config",
+     "file": "package5_day_cover_and_inputs_test.dart",
+     "month": 12,
+     "seed": 9,
+     "year": 2026
+    },
+    {
+     "config": "rebuiltConfig",
+     "file": "package5_day_cover_and_inputs_test.dart",
+     "month": 1,
+     "seed": 9,
+     "year": 2027
+    },
+    {
+     "config": "config",
+     "file": "rule33_map_is_the_surface_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "above",
+     "file": "rules_31_32_18_28_13_test.dart",
+     "month": 1,
+     "seed": 202701,
+     "year": 2027
+    },
+    {
+     "config": "below",
+     "file": "rules_31_32_18_28_13_test.dart",
+     "month": 1,
+     "seed": 202701,
+     "year": 2027
+    },
+    {
+     "config": "config",
+     "file": "rules_31_32_18_28_13_test.dart",
+     "month": 1,
+     "seed": 202701,
+     "year": 2027
+    },
+    {
+     "config": "config",
+     "file": "rules_4_9_11_test.dart",
+     "month": 1,
+     "seed": 202701,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "backup_restore_test.dart",
+    "copy_keeps_provenance_test.dart",
+    "departed_left_date_test.dart",
+    "doctor_account_month_test.dart",
+    "doctor_draft_month_test.dart",
+    "engine_refusal_says_why_test.dart",
+    "engine_waking_retry_test.dart",
+    "export_covered_row_test.dart",
+    "export_shifts_count_test.dart",
+    "generator_repair_reasons_test.dart",
+    "import_table_test.dart",
+    "ledger_availability_test.dart",
+    "line31_contract_ends_mid_month_test.dart",
+    "month_actions_read_the_store_test.dart",
+    "month_closed_review_display_test.dart",
+    "month_review_panel_test.dart",
+    "night_window_gate_test.dart",
+    "night_window_setting_test.dart",
+    "package1_month_terms_test.dart",
+    "package3_overtime_least_covered_test.dart",
+    "package5_day_cover_and_inputs_test.dart",
+    "panel_rules_reach_month_test.dart",
+    "panel_stepper_writes_test.dart",
+    "rota_departed_doctor_test.dart",
+    "rota_hash_test.dart",
+    "rule33_map_is_the_record_test.dart",
+    "rule33_map_is_the_surface_test.dart",
+    "rule33_stage0_map_test.dart",
+    "rules_14_54_test.dart",
+    "rules_31_32_18_28_13_test.dart",
+    "rules_4_9_11_test.dart",
+    "rules_50_52_53_70_test.dart",
+    "rules_count_test.dart",
+    "rules_cover_and_numbers_test.dart",
+    "send_for_review_test.dart",
+    "server_month_lookup_test.dart",
+    "two_paths_one_store_test.dart"
+   ],
+   "id": "dept-ed"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department()",
+     "file": "rules_16_month_before_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_16_month_before_test.dart"
+   ],
+   "id": "dept-edge"
+  },
+  {
+   "builds": [],
+   "files": [
+    "editing_gaps_test.dart",
+    "month_cell_edit_test.dart",
+    "slot_edit_saves_test.dart"
+   ],
+   "id": "dept-edit"
+  },
+  {
+   "builds": [
+    {
+     "config": "department()",
+     "file": "on_duty_ended_semantics_test.dart",
+     "month": 12,
+     "seed": 202612,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "on_duty_ended_semantics_test.dart"
+   ],
+   "id": "dept-ended"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rule33_map_is_the_record_test.dart"
+   ],
+   "id": "dept-ex"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rules_36_fairness_spread_test.dart",
+     "month": 2,
+     "seed": 202703,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "cover_arithmetic_test.dart",
+    "import_unknown_blocks_test.dart",
+    "rules_33_29_41_test.dart",
+    "rules_36_fairness_spread_test.dart"
+   ],
+   "id": "dept-example"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "export_tab_exports_test.dart",
+     "month": 12,
+     "seed": 202702,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "export_tab_exports_test.dart"
+   ],
+   "id": "dept-export"
+  },
+  {
+   "builds": [],
+   "files": [
+    "export_language_test.dart"
+   ],
+   "id": "dept-export-lang"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rules_43_families_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "single",
+     "file": "rules_43_families_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_43_families_test.dart"
+   ],
+   "id": "dept-family"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rules_1_two_departments_test.dart"
+   ],
+   "id": "dept-first"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department()",
+     "file": "rules_15_five_inputs_test.dart",
+     "month": 1,
+     "seed": 1,
+     "year": 2027
+    },
+    {
+     "config": "_department()",
+     "file": "rules_15_five_inputs_test.dart",
+     "month": 2,
+     "seed": 1,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_15_five_inputs_test.dart"
+   ],
+   "id": "dept-five"
+  },
+  {
+   "builds": [
+    {
+     "config": "c",
+     "file": "rules_5_saved_config_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_5_saved_config_test.dart"
+   ],
+   "id": "dept-full"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rules_44_gather_pass_test.dart"
+   ],
+   "id": "dept-gather"
+  },
+  {
+   "builds": [
+    {
+     "config": "department()",
+     "file": "today_geometry_test.dart",
+     "month": 12,
+     "seed": 202612,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "today_geometry_test.dart"
+   ],
+   "id": "dept-geo"
+  },
+  {
+   "builds": [],
+   "files": [
+    "month_cell_geometry_test.dart"
+   ],
+   "id": "dept-geometry"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rules_2_nothing_inherited_test.dart"
+   ],
+   "id": "dept-half"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rule18_month_number_is_hard_test.dart"
+   ],
+   "id": "dept-hard"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rules_2_nothing_inherited_test.dart"
+   ],
+   "id": "dept-his-own"
+  },
+  {
+   "builds": [],
+   "files": [
+    "requests_inbox_test.dart"
+   ],
+   "id": "dept-inbox"
+  },
+  {
+   "builds": [
+    {
+     "config": "_invented()",
+     "file": "rules_19_code_is_a_record_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "renamed",
+     "file": "rules_19_code_is_a_record_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_19_code_is_a_record_test.dart"
+   ],
+   "id": "dept-invented"
+  },
+  {
+   "builds": [
+    {
+     "config": "department",
+     "file": "item50_language_rule_test.dart",
+     "month": 12,
+     "seed": 202612,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "item50_language_rule_test.dart"
+   ],
+   "id": "dept-item50"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department",
+     "file": "item9_month_target_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "department",
+     "file": "item9_month_target_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "department.copyWith",
+     "file": "item9_month_target_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "item9_month_target_test.dart"
+   ],
+   "id": "dept-item9"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "item9_target_print_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "item9_target_print_test.dart"
+   ],
+   "id": "dept-item9-print"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rules_17_number_fixed_test.dart",
+     "month": 3,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_17_number_fixed_test.dart"
+   ],
+   "id": "dept-kind"
+  },
+  {
+   "builds": [],
+   "files": [
+    "setup_layout_test.dart"
+   ],
+   "id": "dept-layout"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department",
+     "file": "rule_73_leave_request_test.dart",
+     "month": 12,
+     "seed": 7301,
+     "year": 2026
+    },
+    {
+     "config": "store.config",
+     "file": "rule_73_leave_request_test.dart",
+     "month": 12,
+     "seed": 7302,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "leave_is_not_duplicated_test.dart",
+    "rule_73_leave_request_test.dart"
+   ],
+   "id": "dept-leave"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department",
+     "file": "rule_73_leave_flow_test.dart",
+     "month": 12,
+     "seed": 9101,
+     "year": 2026
+    },
+    {
+     "config": "_department",
+     "file": "rule_73_leave_flow_test.dart",
+     "month": 12,
+     "seed": 9102,
+     "year": 2026
+    },
+    {
+     "config": "_department",
+     "file": "rule_73_leave_flow_test.dart",
+     "month": 12,
+     "seed": 9103,
+     "year": 2026
+    },
+    {
+     "config": "_department",
+     "file": "rule_73_leave_flow_test.dart",
+     "month": 12,
+     "seed": 9104,
+     "year": 2026
+    },
+    {
+     "config": "_department",
+     "file": "rule_73_leave_flow_test.dart",
+     "month": 1,
+     "seed": 9105,
+     "year": 2027
+    },
+    {
+     "config": "_department",
+     "file": "rule_73_leave_flow_test.dart",
+     "month": 12,
+     "seed": 9106,
+     "year": 2026
+    },
+    {
+     "config": "_department",
+     "file": "rule_73_leave_flow_test.dart",
+     "month": 12,
+     "seed": 9107,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "rule_73_leave_flow_test.dart"
+   ],
+   "id": "dept-leave-flow"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department()",
+     "file": "rules_72_contract_end_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_72_contract_end_test.dart"
+   ],
+   "id": "dept-leaver"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department",
+     "file": "rules_38_40_limits_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_38_40_limits_test.dart"
+   ],
+   "id": "dept-limits"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "line2_approve_under_grid_test.dart",
+     "month": 12,
+     "seed": 202702,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "line2_approve_under_grid_test.dart"
+   ],
+   "id": "dept-line2"
+  },
+  {
+   "builds": [],
+   "files": [
+    "line59_today_design_test.dart"
+   ],
+   "id": "dept-line59"
+  },
+  {
+   "builds": [],
+   "files": [
+    "line79_code_full_name_test.dart"
+   ],
+   "id": "dept-line79"
+  },
+  {
+   "builds": [
+    {
+     "config": "short",
+     "file": "manifest_lines_2_and_7_test.dart",
+     "month": 12,
+     "seed": 202612,
+     "year": 2026
+    },
+    {
+     "config": "full",
+     "file": "manifest_lines_2_and_7_test.dart",
+     "month": 12,
+     "seed": 202612,
+     "year": 2026
+    },
+    {
+     "config": "config",
+     "file": "manifest_lines_2_and_7_test.dart",
+     "month": 12,
+     "seed": 202612,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "manifest_lines_2_and_7_test.dart"
+   ],
+   "id": "dept-lines"
+  },
+  {
+   "builds": [
+    {
+     "config": "one",
+     "file": "rules_48_74_76_test.dart",
+     "month": 1,
+     "seed": 202701,
+     "year": 2027
+    },
+    {
+     "config": "ed",
+     "file": "rules_48_74_76_test.dart",
+     "month": 1,
+     "seed": 202701,
+     "year": 2027
+    },
+    {
+     "config": "icu",
+     "file": "rules_48_74_76_test.dart",
+     "month": 1,
+     "seed": 202701,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_48_74_76_test.dart"
+   ],
+   "id": "dept-new"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department",
+     "file": "new_code_starts_distributable_test.dart",
+     "month": 1,
+     "seed": 7,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "new_code_starts_distributable_test.dart"
+   ],
+   "id": "dept-new-code"
+  },
+  {
+   "builds": [],
+   "files": [
+    "night_definition_test.dart",
+    "rules_42_night_definition_test.dart"
+   ],
+   "id": "dept-night"
+  },
+  {
+   "builds": [],
+   "files": [
+    "gather_nights_guard_test.dart"
+   ],
+   "id": "dept-nights"
+  },
+  {
+   "builds": [],
+   "files": [
+    "month_number_test.dart"
+   ],
+   "id": "dept-number"
+  },
+  {
+   "builds": [],
+   "files": [
+    "number_beyond_days_test.dart"
+   ],
+   "id": "dept-numbers"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rules_43_families_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "single",
+     "file": "rules_43_families_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_43_families_test.dart"
+   ],
+   "id": "dept-one-family"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rules_10_boundary_is_not_a_rule_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_10_boundary_is_not_a_rule_test.dart"
+   ],
+   "id": "dept-over"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rules_22_25_60_71_departments_own_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_22_25_60_71_departments_own_test.dart"
+   ],
+   "id": "dept-own"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rule33_stage0_pinned_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rule33_stage0_pinned_test.dart"
+   ],
+   "id": "dept-pin"
+  },
+  {
+   "builds": [],
+   "files": [
+    "search_pool_short_month_test.dart"
+   ],
+   "id": "dept-pool"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department()",
+     "file": "rules_61_preference_is_a_hint_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_61_preference_is_a_hint_test.dart"
+   ],
+   "id": "dept-preference"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department",
+     "file": "rule_73_proration_base_test.dart",
+     "month": 12,
+     "seed": 9201,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "rule_73_proration_base_test.dart"
+   ],
+   "id": "dept-proration-base"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rule73_two_buttons_test.dart"
+   ],
+   "id": "dept-r73"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rule36_real_department_test.dart",
+     "month": 12,
+     "seed": 202612,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "rule36_real_department_test.dart"
+   ],
+   "id": "dept-real-shape"
+  },
+  {
+   "builds": [],
+   "files": [
+    "refresh_button_test.dart"
+   ],
+   "id": "dept-refresh"
+  },
+  {
+   "builds": [],
+   "files": [
+    "short_month_repro_test.dart"
+   ],
+   "id": "dept-repro"
+  },
+  {
+   "builds": [],
+   "files": [
+    "requests_compose_test.dart"
+   ],
+   "id": "dept-requests"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department()",
+     "file": "rules_24_doctor_restrictions_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "_weekdayDepartment()",
+     "file": "rules_24_doctor_restrictions_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "_weekdayDepartment",
+     "file": "rules_24_doctor_restrictions_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_24_doctor_restrictions_test.dart"
+   ],
+   "id": "dept-restrictions"
+  },
+  {
+   "builds": [],
+   "files": [
+    "slot_edit_rights_test.dart"
+   ],
+   "id": "dept-rights"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rule23_reads_the_month_it_judges_test.dart",
+     "month": 1,
+     "seed": 7,
+     "year": 2027
+    },
+    {
+     "config": "department",
+     "file": "rule_23_doctors_and_their_numbers_test.dart",
+     "month": 12,
+     "seed": 2301,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "rule23_reads_the_month_it_judges_test.dart",
+    "rule_23_doctors_and_their_numbers_test.dart"
+   ],
+   "id": "dept-rule23"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rule_35_overtime_card_test.dart",
+     "month": 2,
+     "seed": 7301,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rule_35_overtime_card_test.dart"
+   ],
+   "id": "dept-rule35"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rule36_confirmation_test.dart",
+     "month": 11,
+     "seed": 202611,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "rule36_confirmation_test.dart"
+   ],
+   "id": "dept-rule36"
+  },
+  {
+   "builds": [
+    {
+     "config": "at18",
+     "file": "rule42_night_window_test.dart",
+     "month": 12,
+     "seed": 202612,
+     "year": 2026
+    },
+    {
+     "config": "at20",
+     "file": "rule42_night_window_test.dart",
+     "month": 12,
+     "seed": 202612,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "rule42_night_window_test.dart"
+   ],
+   "id": "dept-rule42"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rule44_measured_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rule44_measured_test.dart"
+   ],
+   "id": "dept-rule44"
+  },
+  {
+   "builds": [
+    {
+     "config": "department",
+     "file": "rule_51_search_before_short_test.dart",
+     "month": 2,
+     "seed": 5101,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rule_51_search_before_short_test.dart",
+    "short_month_repro_test.dart"
+   ],
+   "id": "dept-rule51"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rule67_68_absence_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "config",
+     "file": "rule67_68_absence_test.dart",
+     "month": 3,
+     "seed": 202703,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rule67_68_absence_test.dart"
+   ],
+   "id": "dept-rule67"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department",
+     "file": "surplus_names_the_missing_switch_test.dart",
+     "month": 1,
+     "seed": 7,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "surplus_names_the_missing_switch_test.dart"
+   ],
+   "id": "dept-s37"
+  },
+  {
+   "builds": [
+    {
+     "config": "sameName",
+     "file": "rules_12_fairness_first_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "_collision()",
+     "file": "rules_12_fairness_first_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_12_fairness_first_test.dart"
+   ],
+   "id": "dept-same-name"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rules_1_two_departments_test.dart"
+   ],
+   "id": "dept-second"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "line2_short_sentence_test.dart",
+     "month": 12,
+     "seed": 202702,
+     "year": 2026
+    },
+    {
+     "config": "config",
+     "file": "rule33_stage0_overtime_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "_short()",
+     "file": "rules_7_planned_before_distributed_test.dart",
+     "month": 1,
+     "seed": 202701,
+     "year": 2027
+    },
+    {
+     "config": "config",
+     "file": "smallest_change_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "line2_short_sentence_test.dart",
+    "rule33_stage0_overtime_test.dart",
+    "rules_33_29_41_test.dart",
+    "rules_7_planned_before_distributed_test.dart",
+    "smallest_change_test.dart"
+   ],
+   "id": "dept-short"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rule33_stage4_axis_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rule33_stage4_axis_test.dart"
+   ],
+   "id": "dept-split"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rule36_code_spread_test.dart",
+     "month": 11,
+     "seed": 202611,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "rule36_code_spread_test.dart"
+   ],
+   "id": "dept-spread"
+  },
+  {
+   "builds": [
+    {
+     "config": "_twoDoctors()",
+     "file": "fairness_stages_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "fairness_stages_test.dart"
+   ],
+   "id": "dept-stages"
+  },
+  {
+   "builds": [],
+   "files": [
+    "generation_status_test.dart"
+   ],
+   "id": "dept-status"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department()",
+     "file": "rules_44_gathered_chosen_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "family_trace_test.dart",
+    "rules_44_gathered_chosen_test.dart",
+    "rules_44_one_stretch_test.dart"
+   ],
+   "id": "dept-stretch"
+  },
+  {
+   "builds": [
+    {
+     "config": "department()",
+     "file": "seven_day_strip_test.dart",
+     "month": 12,
+     "seed": 202612,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "seven_day_strip_test.dart",
+    "today_strip_counts_doctors_test.dart"
+   ],
+   "id": "dept-strip"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department",
+     "file": "surplus_no_per_day_cap_test.dart",
+     "month": 1,
+     "seed": 7,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "surplus_no_per_day_cap_test.dart"
+   ],
+   "id": "dept-surplus-cap"
+  },
+  {
+   "builds": [],
+   "files": [
+    "swap_request_test.dart"
+   ],
+   "id": "dept-swap"
+  },
+  {
+   "builds": [
+    {
+     "config": "sweepDepartment()",
+     "file": "ui_sweep_test.dart",
+     "month": 1,
+     "seed": 202701,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "ui_sweep_test.dart"
+   ],
+   "id": "dept-sweep"
+  },
+  {
+   "builds": [],
+   "files": [
+    "rules_44_target_exists_test.dart"
+   ],
+   "id": "dept-target"
+  },
+  {
+   "builds": [],
+   "files": [
+    "import_blank_day_test.dart"
+   ],
+   "id": "dept-test"
+  },
+  {
+   "builds": [
+    {
+     "config": "department()",
+     "file": "today_resume_test.dart",
+     "month": 12,
+     "seed": 202702,
+     "year": 2026
+    },
+    {
+     "config": "department()",
+     "file": "today_screen_test.dart",
+     "month": 12,
+     "seed": 202702,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "today_resume_test.dart",
+    "today_screen_test.dart"
+   ],
+   "id": "dept-today"
+  },
+  {
+   "builds": [
+    {
+     "config": "department",
+     "file": "rule_62_today_list_test.dart",
+     "month": 12,
+     "seed": 6202,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "rule_62_today_list_test.dart"
+   ],
+   "id": "dept-today-list"
+  },
+  {
+   "builds": [],
+   "files": [
+    "today_reads_month_of_today_test.dart"
+   ],
+   "id": "dept-today-month"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rule36_totals_balanced_when_cover_is_short_test.dart",
+     "month": 12,
+     "seed": 202702,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "rule36_totals_balanced_when_cover_is_short_test.dart"
+   ],
+   "id": "dept-totals"
+  },
+  {
+   "builds": [],
+   "files": [
+    "score_trace_test.dart"
+   ],
+   "id": "dept-trace"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rule36_code_deviation_twelve_test.dart",
+     "month": 4,
+     "seed": 202704,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rule36_code_deviation_twelve_test.dart"
+   ],
+   "id": "dept-twelve"
+  },
+  {
+   "builds": [],
+   "files": [
+    "engine_unreachable_test.dart"
+   ],
+   "id": "dept-unreachable"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rota_five_views_test.dart",
+     "month": 12,
+     "seed": 202612,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "rota_five_views_test.dart"
+   ],
+   "id": "dept-views"
+  },
+  {
+   "builds": [
+    {
+     "config": "_department()",
+     "file": "rules_24_doctor_restrictions_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "_weekdayDepartment()",
+     "file": "rules_24_doctor_restrictions_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    },
+    {
+     "config": "_weekdayDepartment",
+     "file": "rules_24_doctor_restrictions_test.dart",
+     "month": 2,
+     "seed": 202702,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_24_doctor_restrictions_test.dart"
+   ],
+   "id": "dept-weekdays"
+  },
+  {
+   "builds": [],
+   "files": [
+    "inbox_folded_width_test.dart"
+   ],
+   "id": "dept-width"
+  },
+  {
+   "builds": [
+    {
+     "config": "department",
+     "file": "fairness_window_reaches_the_build_test.dart",
+     "month": 12,
+     "seed": 2301,
+     "year": 2026
+    }
+   ],
+   "files": [
+    "fairness_window_reaches_the_build_test.dart"
+   ],
+   "id": "dept-window"
+  },
+  {
+   "builds": [
+    {
+     "config": "config",
+     "file": "rules_37_55_57_66_test.dart",
+     "month": 1,
+     "seed": 202701,
+     "year": 2027
+    },
+    {
+     "config": "one",
+     "file": "rules_48_74_76_test.dart",
+     "month": 1,
+     "seed": 202701,
+     "year": 2027
+    },
+    {
+     "config": "ed",
+     "file": "rules_48_74_76_test.dart",
+     "month": 1,
+     "seed": 202701,
+     "year": 2027
+    },
+    {
+     "config": "icu",
+     "file": "rules_48_74_76_test.dart",
+     "month": 1,
+     "seed": 202701,
+     "year": 2027
+    }
+   ],
+   "files": [
+    "rules_37_55_57_66_test.dart",
+    "rules_48_74_76_test.dart"
+   ],
+   "id": "doc-a"
+  },
+  {
+   "builds": [],
+   "files": [
+    "second_department_test.dart"
+   ],
+   "id": "doc-alpha"
+  },
+  {
+   "builds": [],
+   "files": [
+    "second_department_test.dart"
+   ],
+   "id": "doc-beta"
+  },
+  {
+   "builds": [],
+   "files": [
+    "manual_backup_test.dart"
+   ],
+   "id": "doctor"
+  },
+  {
+   "builds": [],
+   "files": [
+    "import_local_workbook_test.dart",
+    "import_real_shapes_test.dart",
+    "import_synthetic_workbook_test.dart"
+   ],
+   "id": "ed"
+  },
+  {
+   "builds": [],
+   "files": [
+    "export_device_month_test.dart"
+   ],
+   "id": "export-dept"
+  }
+ ]
+}
