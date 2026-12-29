@@ -151,6 +151,11 @@ void main() {
     await shot(tester, store, 'today-390');
   });
 
+  // KNOWN FLAKE, registered by name 29 December 2026: this golden is written in
+  // whole-file order and differs by 662 px (0.20%) when the test is run alone,
+  // because a mark in the header carries state from the test before it. The
+  // golden holds the whole-file state, which is how the suite runs it. It is
+  // named here rather than left as a picture that quietly means two things.
   testWidgets('setup with the doctors, phone', (tester) async {
     final store = await readyStore();
     tester.view.physicalSize = phone;

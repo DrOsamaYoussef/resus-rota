@@ -109,7 +109,23 @@ class _HomeShellState extends State<HomeShell> {
     if (config == null) return 'generateBlockedNoDepartment';
     if (config.doctors.isEmpty) return 'generateBlockedNoDoctors';
     if (config.postsInMonth(year, month) <= 0) return 'generateBlockedNoCover';
+    // Rule 2: a department whose steps nobody confirmed does not build, and the
+    // Month tab says so here rather than letting the press fail afterwards. The
+    // sentence is the store's own key, so the two cannot disagree about why.
+    if (!config.allStepsConfirmed) return 'generateBlockedUnconfirmed';
     return null;
+  }
+
+  /// The door beside that sentence: confirm the five steps in one tap and build
+  /// the month, from the screen that said the button could not work. A gate with
+  /// no way through is worse than no gate (his word, 29 December).
+  Future<void> _confirmDefaultsAndBuild() async {
+    final store = AppScope.of(context);
+    final config = store.config;
+    if (config == null) return;
+    await store.saveConfig(config.confirming(setupStepKeys));
+    if (!mounted) return;
+    await _generate();
   }
 
   /// Builds the month through the store, which owns the path, and says what it
@@ -397,6 +413,7 @@ class _HomeShellState extends State<HomeShell> {
                 onShiftMonth: _shiftMonth,
                 blocker: _blockerFor(config),
                 onGenerate: _generate,
+                onConfirmDefaults: _confirmDefaultsAndBuild,
                 generating: _generating,
                 onImport: _import,
                 onDelete: _deleteMonth,
@@ -827,10 +844,13 @@ class _MonthTab extends StatelessWidget {
   final VoidCallback? onImport;
   final VoidCallback? onDelete;
 
+  /// The way through the unconfirmed-steps gate, on the screen that names it.
+  final Future<void> Function()? onConfirmDefaults;
+
   const _MonthTab({required this.config, required this.schedule,
       required this.label, required this.onShiftMonth, this.blocker,
       this.onGenerate, this.onOpenSettings, this.onImport, this.onDelete,
-      this.generating = false, this.focusDay});
+      this.onConfirmDefaults, this.generating = false, this.focusDay});
 
   @override
   Widget build(BuildContext context) {
@@ -844,6 +864,7 @@ class _MonthTab extends StatelessWidget {
           blocker: blocker,
           onGenerate: onGenerate,
           onOpenSettings: onOpenSettings,
+          onConfirmDefaults: onConfirmDefaults,
           generating: generating,
         ),
       ]);
@@ -906,10 +927,11 @@ class _MonthEmpty extends StatelessWidget {
   final String? blocker;
   final Future<void> Function()? onGenerate;
   final VoidCallback? onOpenSettings;
+  final Future<void> Function()? onConfirmDefaults;
   final bool generating;
 
   const _MonthEmpty({required this.label, this.blocker, this.onGenerate,
-      this.onOpenSettings, this.generating = false});
+      this.onOpenSettings, this.onConfirmDefaults, this.generating = false});
 
   @override
   Widget build(BuildContext context) {
@@ -961,19 +983,39 @@ class _MonthEmpty extends StatelessWidget {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                           const SizedBox(width: 10),
-                          Text(l.t('generating')),
+                          // Flexible: the label is a word in English and a
+                          // longer phrase in Arabic, and at 390 it ran 28 px
+                          // past the button's edge with the spinner beside it.
+                          Flexible(
+                              child: Text(l.t('generating'),
+                                  overflow: TextOverflow.ellipsis)),
                         ],
                       )
                     : Text(l.t('generateAction')),
               )
-            else if (blocker != null)
+            else if (blocker == 'generateBlockedUnconfirmed' &&
+                onConfirmDefaults != null)
+              FilledButton(
+                key: const Key('confirm-defaults-and-build'),
+                onPressed: generating ? null : () => onConfirmDefaults!(),
+                style: FilledButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 30, vertical: 16),
+                ),
+                child: Text(l.t('confirmAllDefaults')),
+              ),
+            if (blocker != null)
               TextButton(
                 onPressed: onOpenSettings,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                // A Wrap, not a Row: the label is a sentence, and at 390 it
+                // runs 28 px past the edge in a Row. A door whose words are cut
+                // in half is a door the head has to guess at.
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 4,
                   children: [
-                    Text(l.t('openSettings')),
-                    const SizedBox(width: 4),
+                    Text(l.t('openSettings'), textAlign: TextAlign.center),
                     // A direction glyph is drawn, never mirrored: it points the
                     // way the reader reads, in either language.
                     Icon(forwardChevron(context), size: 18),

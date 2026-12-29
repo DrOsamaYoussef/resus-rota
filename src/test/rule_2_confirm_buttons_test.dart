@@ -14,6 +14,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:resus_rota/src/app.dart';
 import 'package:resus_rota/src/l10n/l10n.dart';
 import 'package:resus_rota/src/model/model.dart';
 import 'package:resus_rota/src/store/store.dart';
@@ -120,4 +121,39 @@ void main() {
     expect(after.allStepsConfirmed, isTrue);
     expect(after.unconfirmedSteps, isEmpty);
   });
+
+  testWidgets('the Month tab names the gate and carries the way through it',
+      (tester) async {
+    // His word, 29 December 13:20: the head must not have to hunt for why the
+    // build button is closed. The sentence and the door are on the same screen.
+    final store = await _store();
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ResusRotaApp(store: store));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 2800));
+
+    // The app opens on Today; the month is its own tab.
+    await tester.tap(find.text('Month').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    // The premise: this department builds nothing until its steps are confirmed.
+    expect(store.activeDepartment!.allStepsConfirmed, isFalse);
+
+    final door = find.byKey(const Key('confirm-defaults-and-build'));
+    expect(door, findsOneWidget,
+        reason: 'the blocked month says why, and the button that answers it sits '
+            'beside the sentence');
+    expect(find.text('Keep all the defaults'), findsOneWidget);
+
+    await tester.tap(door);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(store.activeDepartment!.allStepsConfirmed, isTrue,
+        reason: 'one tap on the Month tab confirms the five steps');
+  });
+
 }
