@@ -77,8 +77,45 @@ def cut_files():
     return cut
 
 
+def expected_actual(text):
+    """The two lines a failing `expect` writes, pulled out of the error body.
+
+    The head's word, 29 December 12:57: the warden knows a test fell and not
+    where it fell, because the export carried no expected/actual. The runner
+    puts both in the error event: `Expected: <one line>`, `Actual: <one line>`,
+    then the reason. A failure that is not an expect - an exception, a missing
+    element - has neither line, and the columns stay empty rather than being
+    filled with the message: "no expected value" and "expected nothing" are
+    different facts.
+    """
+    out = {'expected': '', 'actual': ''}
+    lines = (text or '').splitlines()
+    for i, line in enumerate(lines):
+        t = line.strip()
+        for key in ('Expected:', 'Actual:'):
+            if t.startswith(key):
+                value = t[len(key):].strip()
+                # A multi-line expectation continues on the indented lines that
+                # follow, until a line that starts a new label.
+                j = i + 1
+                while j < len(lines):
+                    nxt = lines[j]
+                    if not nxt.strip():
+                        break
+                    if nxt.strip().startswith(('Expected:', 'Actual:',
+                                               'Which:', 'Which means')):
+                        break
+                    if not nxt.startswith(('  ', '\t')):
+                        break
+                    value = (value + ' ' + nxt.strip()).strip()
+                    j += 1
+                out['expected' if key == 'Expected:' else 'actual'] = value
+    return out
+
+
 def chunks():
-    started, finished = {}, {}
+    started, finished, errors, seconds = {}, {}, {}, {}
+    start_time = {}
     for path in sorted(glob.glob(os.path.join(OUT, 'chunk-*.json'))):
         # Test ids are per process: every chunk numbers its tests from the same
         # start, so an id alone collides across chunks and the last chunk read
@@ -99,12 +136,22 @@ def chunks():
                 if name.startswith('loading '):
                     continue
                 started[(tag, test.get('id'))] = norm(name)
+                if isinstance(e.get('time'), int):
+                    start_time[(tag, test.get('id'))] = e['time']
             elif t == 'testDone':
                 if e.get('hidden'):
                     continue
                 finished[(tag, e.get('testID'))] = (e.get('result', ''),
                                                     bool(e.get('skipped')))
-    return started, finished
+                start = start_time.get((tag, e.get('testID')))
+                if isinstance(start, int) and isinstance(e.get('time'), int):
+                    seconds[(tag, e.get('testID'))] = (e['time'] - start) / 1000.0
+            elif t == 'error':
+                # Several errors can land on one test; the first is the one the
+                # failure is about, and the ones after it are usually the same
+                # assertion reported again by the framework.
+                errors.setdefault((tag, e.get('testID')), e.get('error', ''))
+    return started, finished, errors, seconds
 
 
 def build_stamp():
@@ -131,7 +178,7 @@ def build_stamp():
 def main():
     decl = declared()
     cut = cut_files()
-    started, finished = chunks()
+    started, finished, errors, seconds = chunks()
     # The runner prefixes a group name to the test's own, so a declared name is
     # matched as a SUFFIX of what the runner reported. Exact matches win; a
     # declared name with more than one suffix match is left ambiguous and said
@@ -151,6 +198,7 @@ def main():
                       ('ambiguous' if hits else 'none'))
 
     lists = {'pass': [], 'fail': [], 'timeout': [], 'notrun': []}
+    fail_detail = []
     seen = set()
     matched_runner_names = set()
     ambiguous = []
@@ -186,6 +234,16 @@ def main():
             lists['timeout'].append((path, name))
         else:
             lists['fail'].append((path, name, verdict[0]))
+            for tid in ids:
+                if tid in finished and finished[tid][0] != 'success':
+                    fail_detail.append({
+                        'file': path,
+                        'test': name,
+                        'seconds': round(seconds.get(tid, 0.0), 1),
+                        **expected_actual(errors.get(tid, '')),
+                        'error': (errors.get(tid, '').strip().splitlines() or [''])[0],
+                    })
+                    break
 
     # A test the runner reported but the tree does not declare cannot be counted
     # as any of the four: it is named in a fifth list so it is never lost.
@@ -202,6 +260,18 @@ def main():
     with open(os.path.join(OUT, 'unknown.txt'), 'w', encoding='utf-8') as f:
         for name in extra:
             f.write(name + '\n')
+
+    # The export the warden asked for on 29 December: every failing test with
+    # what it expected and what it got, so a failure is readable without opening
+    # the JSON. Seconds are there because a failure that took 0.1 s and one that
+    # took 60 s are different findings.
+    with open(os.path.join(OUT, 'failures.csv'), 'w', encoding='utf-8') as f:
+        f.write('file,test,expected,actual,seconds,error\n')
+        for row in fail_detail:
+            cells = [row['file'], row['test'], row['expected'], row['actual'],
+                     f"{row['seconds']}", row['error']]
+            f.write(','.join('"' + c.replace('"', '""') + '"' for c in cells)
+                    + '\n')
 
     stamp = build_stamp()
     with open(os.path.join(OUT, 'build.txt'), 'w', encoding='utf-8') as f:
