@@ -1007,9 +1007,15 @@ class AppStore extends ChangeNotifier implements RosterStore {
       }
       final terms = doctor == null
           ? month.terms
-          : month.terms.withNumber(
+          // Rule 73 item 4: the doctor's number is prorated over the days he
+          // is available, from the month's base - not read back as it stands.
+          // `numberForMonth` answers "what number does the month carry", and
+          // the month carries one, so it returned the same 14 and the leave
+          // never reached the number.
+          : month.terms.withProratedNumber(
               record.doctorId,
-              numberForMonth(doctor, month.terms, month.year, month.month,
+              proratedNumberForMonth(
+                  doctor, month.terms, month.year, month.month,
                   prorate: department.prorateTarget));
       _months[key] = month.copyWith(
         days: table,
@@ -1975,9 +1981,11 @@ class AppStore extends ChangeNotifier implements RosterStore {
   }) async {
     final department = activeDepartment;
     if (department == null) return;
+    // The head's own number is the month's number and its base: a leave
+    // approved afterwards prorates his number, not the department's.
     final terms = number == null
         ? schedule.terms.withoutNumber(doctorId)
-        : schedule.terms.withNumber(doctorId, number);
+        : schedule.terms.withBaseNumber(doctorId, number);
     // The copy carries everything it is not changing; only the numbers move.
     final updated = schedule.copyWith(
       revision: schedule.revision + 1,

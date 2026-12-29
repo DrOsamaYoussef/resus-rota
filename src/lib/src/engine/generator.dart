@@ -569,6 +569,13 @@ class RosterEngine {
         numbers: {
           for (final d in config.doctors) d.id: d.targetShifts
         },
+        // Rule 73 item 4: the number a leave is prorated from. The month's
+        // numbers here are the department's flat targets, so the base is the
+        // same number - recorded so a later proration has something to prorate
+        // that a proration never touched.
+        baseNumbers: {
+          for (final d in config.doctors) d.id: d.targetShifts
+        },
         // `config` here is the month's own copy, so the snapshot carries the
         // month's numbers. A month built before item 9 therefore records flat
         // targets and a month built after it records pro-rated ones, which is

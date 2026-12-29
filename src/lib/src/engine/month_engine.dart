@@ -615,6 +615,12 @@ MonthSchedule scheduleFromServer(DepartmentConfig config, int year, int month,
           d.id: numberForMonth(d, terms, year, month,
               prorate: config.prorateTarget)
       },
+      // Rule 73 item 4: the numbers above are already prorated for joining and
+      // absence, so they cannot also be the base a leave prorates - the base
+      // is the department's own number.
+      baseNumbers: {
+        for (final d in config.doctors) d.id: d.targetShifts
+      },
       settings: config.toJson(),
       settingsVersion: config.settingsVersion,
       takenAt: DateTime.now().toIso8601String(),

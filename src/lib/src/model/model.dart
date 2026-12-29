@@ -732,8 +732,14 @@ class Doctor {
   /// full target to the shift - the ratio is exactly 1 - so no roster built
   /// before this rule moves by a single shift. The result rounds to the nearest
   /// shift, halves up.
-  int targetFor(int year, int month, {bool prorate = true}) {
-    if (!prorate) return targetShifts;
+  int targetFor(int year, int month, {bool prorate = true, int? base}) {
+    // Rule 73 item 4: the same proration, over a number the caller supplies.
+    // The leave path passes the month's own base, because a month that already
+    // carries a number (14) must be prorated, not returned as it stands - and
+    // it must be prorated from the base every time, so a second leave on the
+    // same month gives the same answer as one leave covering both days.
+    final number = base ?? targetShifts;
+    if (!prorate) return number;
     final daysInMonth = DateTime(year, month + 1, 0).day;
     var from = DateTime(year, month, 1);
     var to = DateTime(year, month, daysInMonth);
@@ -750,8 +756,8 @@ class Doctor {
       if (away.contains(dateKey(d))) continue;
       active++;
     }
-    if (active >= daysInMonth) return targetShifts;
-    return (targetShifts * active / daysInMonth).round();
+    if (active >= daysInMonth) return number;
+    return (number * active / daysInMonth).round();
   }
 
   static Doctor fromJson(Map<String, dynamic> j) => Doctor(
@@ -1486,6 +1492,18 @@ class MonthTerms {
   /// doctorId -> the number of shifts that doctor was given for this month.
   final Map<String, int> numbers;
 
+  /// doctorId -> the number the month's [numbers] entry was derived from,
+  /// before any leave prorated it. Rule 73 item 4 prorates a doctor's number
+  /// over the days he is available, and a proration done from an already
+  /// prorated number compounds: two separate leaves would each cut what the
+  /// last one left. Written once, when the month is built or when the head
+  /// sets a number himself, and never rewritten by a proration.
+  ///
+  /// Empty on a month written before this field existed. The reader then takes
+  /// the month's current number as the base, which leaves every such month
+  /// exactly as it was until a leave is approved on it.
+  final Map<String, int> baseNumbers;
+
   /// DepartmentConfig.toJson() at the moment the month was built. Null on a
   /// month written before this record existed; the reader then falls back to
   /// the live settings and says so.
@@ -1525,6 +1543,7 @@ class MonthTerms {
 
   const MonthTerms({
     this.numbers = const {},
+    this.baseNumbers = const {},
     this.settings,
     this.settingsVersion = 0,
     this.takenAt,
@@ -1554,6 +1573,7 @@ class MonthTerms {
 
   MonthTerms withNumber(String doctorId, int number) => MonthTerms(
         numbers: {...numbers, doctorId: number},
+        baseNumbers: baseNumbers,
         settings: settings,
         settingsVersion: settingsVersion,
         takenAt: takenAt,
@@ -1565,11 +1585,34 @@ class MonthTerms {
         importHospital: importHospital,
       );
 
+  /// The head sets the number himself: it becomes both the month's number and
+  /// its base, because his own number is the decision, not a calculation.
+  MonthTerms withBaseNumber(String doctorId, int number) => MonthTerms(
+        numbers: {...numbers, doctorId: number},
+        baseNumbers: {...baseNumbers, doctorId: number},
+        settings: settings,
+        settingsVersion: settingsVersion,
+        takenAt: takenAt,
+        absences: absences,
+        startDates: startDates,
+        joins: joins,
+        offDays: offDays,
+        importMapping: importMapping,
+        importHospital: importHospital,
+      );
+
+  /// A proration writes the month's number and leaves the base alone: that is
+  /// the whole point of the base, and a proration that moved it would compound
+  /// on the next one.
+  MonthTerms withProratedNumber(String doctorId, int number) =>
+      withNumber(doctorId, number);
+
   /// The same record with the doctor's number taken back out, so the month
   /// falls back to the department's own row. The pair of [withNumber]: a head
   /// who clears the field means "as it was", not "zero shifts".
   MonthTerms withoutNumber(String doctorId) => MonthTerms(
         numbers: {...numbers}..remove(doctorId),
+        baseNumbers: {...baseNumbers}..remove(doctorId),
         settings: settings,
         settingsVersion: settingsVersion,
         takenAt: takenAt,
@@ -1601,6 +1644,7 @@ class MonthTerms {
   /// would leave the engine choosing between them.
   MonthTerms withAbsence(MonthAbsence absence) => MonthTerms(
         numbers: numbers,
+        baseNumbers: baseNumbers,
         settings: settings,
         settingsVersion: settingsVersion,
         takenAt: takenAt,
@@ -1620,6 +1664,7 @@ class MonthTerms {
   /// is back after all.
   MonthTerms withoutAbsence(String doctorId) => MonthTerms(
         numbers: numbers,
+        baseNumbers: baseNumbers,
         settings: settings,
         settingsVersion: settingsVersion,
         takenAt: takenAt,
@@ -1636,6 +1681,7 @@ class MonthTerms {
 
   Map<String, dynamic> toJson() => {
         'numbers': numbers,
+        if (baseNumbers.isNotEmpty) 'baseNumbers': baseNumbers,
         'settingsVersion': settingsVersion,
         if (takenAt != null) 'takenAt': takenAt,
         if (settings != null) 'settings': settings,
@@ -1652,6 +1698,8 @@ class MonthTerms {
     if (j == null) return const MonthTerms();
     return MonthTerms(
       numbers: ((j['numbers'] as Map?) ?? const {})
+          .map((k, v) => MapEntry('$k', (v as num).toInt())),
+      baseNumbers: ((j['baseNumbers'] as Map?) ?? const {})
           .map((k, v) => MapEntry('$k', (v as num).toInt())),
       settingsVersion: (j['settingsVersion'] as num?)?.toInt() ?? 0,
       takenAt: j['takenAt'] as String?,
@@ -3038,4 +3086,29 @@ int numberForMonth(
   final written = terms?.numberFor(doctor.id);
   if (written != null) return written;
   return doctor.targetFor(year, month, prorate: prorate);
+}
+
+/// Rule 73 item 4, read against rule 67: "the doctor's number of shifts is
+/// prorated over the days he is available". [numberForMonth] answers "what
+/// number does this month carry", and a month that already carries one returns
+/// it untouched - which is right for reading a month and wrong for a leave
+/// landing on it. This answers the other question: what the month's number
+/// becomes once the doctor is away for [days].
+///
+/// The base is the number the month was given - the head's own number when he
+/// set one ([MonthTerms.baseNumbers]), the number the month already carries on
+/// a month written before that field existed, or the department's target. A
+/// month with no [MonthTerms.baseNumbers] is therefore read exactly as it was
+/// before this existed, and nothing moves until a leave is approved on it.
+int proratedNumberForMonth(
+  Doctor doctor,
+  MonthTerms terms,
+  int year,
+  int month, {
+  required bool prorate,
+}) {
+  final base = terms.baseNumbers[doctor.id] ??
+      terms.numberFor(doctor.id) ??
+      doctor.targetShifts;
+  return doctor.targetFor(year, month, prorate: prorate, base: base);
 }

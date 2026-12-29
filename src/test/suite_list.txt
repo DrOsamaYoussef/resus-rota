@@ -12,6 +12,7 @@ test/boot_timing_in_about_test.dart
 test/check_breach_grouping_test.dart
 test/check_soft_rule_not_a_breach_test.dart
 test/chunked_generation_test.dart
+test/copy_keeps_provenance_test.dart
 test/cover_arithmetic_test.dart
 test/cover_fill_test.dart
 test/cover_short_is_stated_beside_the_surplus_test.dart
@@ -42,6 +43,7 @@ test/fairness_window_reaches_the_build_test.dart
 test/family_trace_test.dart
 test/fixture_privacy_test.dart
 test/gather_nights_guard_test.dart
+test/generate_exits_test.dart
 test/generate_stays_alive_test.dart
 test/generation_dialog_ceiling_test.dart
 test/generation_status_test.dart
@@ -73,11 +75,14 @@ test/line2_short_sentence_test.dart
 test/line31_contract_ends_mid_month_test.dart
 test/line59_today_design_test.dart
 test/line79_code_full_name_test.dart
+test/manifest_lines_2_and_7_test.dart
 test/manual_backup_test.dart
 test/month_actions_read_the_store_test.dart
 test/month_card_toggle_test.dart
 test/month_cell_edit_test.dart
+test/month_cell_geometry_test.dart
 test/month_closed_review_display_test.dart
+test/month_drag_mark_test.dart
 test/month_force_reason_test.dart
 test/month_link_test.dart
 test/month_number_test.dart
@@ -105,6 +110,7 @@ test/request_state_returned_test.dart
 test/requests_compose_test.dart
 test/requests_inbox_test.dart
 test/rota_departed_doctor_test.dart
+test/rota_five_views_test.dart
 test/rota_hash_test.dart
 test/rule18_month_number_is_hard_test.dart
 test/rule23_reads_the_month_it_judges_test.dart
@@ -117,6 +123,7 @@ test/rule33_stage0_overtime_test.dart
 test/rule33_stage0_pinned_test.dart
 test/rule33_stage4_axis_test.dart
 test/rule36_allowed_set_test.dart
+test/rule36_code_deviation_twelve_test.dart
 test/rule36_code_spread_test.dart
 test/rule36_confirmation_test.dart
 test/rule36_real_department_test.dart
@@ -129,6 +136,7 @@ test/rule73_two_buttons_test.dart
 test/rule75_edit_identity_test.dart
 test/rule_23_doctors_and_their_numbers_test.dart
 test/rule_24_doctor_record_test.dart
+test/rule_2_confirm_buttons_test.dart
 test/rule_30_capacity_test.dart
 test/rule_35_overtime_card_test.dart
 test/rule_49_analysis_table_test.dart
@@ -138,6 +146,7 @@ test/rule_62_today_list_test.dart
 test/rule_63_sheet_suggests_test.dart
 test/rule_73_leave_flow_test.dart
 test/rule_73_leave_request_test.dart
+test/rule_73_proration_base_test.dart
 test/rule_titles_test.dart
 test/rule_warning_names_test.dart
 test/rules_10_boundary_is_not_a_rule_test.dart
@@ -150,7 +159,6 @@ test/rules_19_code_is_a_record_test.dart
 test/rules_1_two_departments_test.dart
 test/rules_22_25_60_71_departments_own_test.dart
 test/rules_24_doctor_restrictions_test.dart
-test/rule_2_confirm_buttons_test.dart
 test/rules_2_nothing_inherited_test.dart
 test/rules_30_capacity_is_the_sum_test.dart
 test/rules_31_32_18_28_13_test.dart
@@ -187,7 +195,9 @@ test/seven_day_strip_test.dart
 test/sheet_month_test.dart
 test/shift_delete_takes_its_posts_test.dart
 test/short_month_repro_test.dart
+test/slot_approval_test.dart
 test/slot_edit_refusal_test.dart
+test/slot_edit_rights_test.dart
 test/slot_edit_saves_test.dart
 test/smallest_change_test.dart
 test/splash_fill_test.dart
@@ -195,6 +205,7 @@ test/store_load_twice_test.dart
 test/suite_list_is_complete_test.dart
 test/surplus_names_the_missing_switch_test.dart
 test/surplus_no_per_day_cap_test.dart
+test/swap_request_test.dart
 test/target_proration_identity_test.dart
 test/today_bar_names_today_test.dart
 test/today_caption_test.dart
@@ -205,13 +216,3 @@ test/today_screen_test.dart
 test/today_strip_counts_doctors_test.dart
 test/two_paths_one_store_test.dart
 test/ui_sweep_test.dart
-test/generate_exits_test.dart
-test/copy_keeps_provenance_test.dart
-test/slot_approval_test.dart
-test/slot_edit_rights_test.dart
-test/month_drag_mark_test.dart
-test/month_cell_geometry_test.dart
-test/manifest_lines_2_and_7_test.dart
-test/rota_five_views_test.dart
-test/rule36_code_deviation_twelve_test.dart
-test/swap_request_test.dart
