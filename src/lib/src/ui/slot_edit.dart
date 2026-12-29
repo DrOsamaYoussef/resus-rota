@@ -478,7 +478,15 @@ class _SwapLine extends StatelessWidget {
           Expanded(
               child: Text(name,
                   style: const TextStyle(fontWeight: FontWeight.w700))),
-          Text('$code · $note',
+          // The line is a sentence from the app's own words, not two strings
+          // joined by a dot: `note` is a phrase (its English and its Arabic both
+          // live in the maps) and the code can be a code, so both go through
+          // l10n and the line keeps one shape in either language.
+          Text(
+              L10n.of(context)
+                  .t('editCodeAndNote')
+                  .replaceAll('{code}', code)
+                  .replaceAll('{note}', note),
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
