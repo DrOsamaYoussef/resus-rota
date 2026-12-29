@@ -56,6 +56,16 @@ class AppPalette {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
+      // The bar carries the reason a month was not built, and the default put
+      // light grey on white: the one sentence the head needed was the one he
+      // could not read.
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: const Color(0xFF112E32),
+        contentTextStyle: const TextStyle(
+            fontFamily: 'Tajawal', color: Colors.white, fontSize: 15, height: 1.4),
+        actionTextColor: accent,
+        behavior: SnackBarBehavior.floating,
+      ),
       fontFamily: 'Tajawal',
       visualDensity: VisualDensity.standard,
       appBarTheme: AppBarTheme(

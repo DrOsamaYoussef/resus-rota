@@ -152,15 +152,13 @@ class _HomeShellState extends State<HomeShell> {
     }
     final error = result.errorKey;
     if (error != null) {
-      final reason = l.t(error);
-      // A key the table does not carry comes back as itself; then the sentence
-      // says only that it failed, rather than printing a key at a doctor. The
-      // reason is appended with a colon, exactly as generate.dart already
-      // appends it, so the one existing key keeps its words and needs no
-      // placeholder.
-      _say(reason == error
-          ? l.t('generateFailed')
-          : '${l.t('generateFailed')}: $reason');
+      // The key's own sentence. The engine's words are appended only when the
+      // engine sent any: prefixing every key with `generateFailed` printed the
+      // same sentence for a timeout, a refusal and a stop, and printed it twice
+      // when the key itself was `generateFailed`.
+      final said = l.t(error);
+      final detail = (result.detail ?? '').trim();
+      _say(detail.isEmpty ? said : '$said: $detail');
       return;
     }
     // Rule 44's completion line, with its numbers: the month the store now

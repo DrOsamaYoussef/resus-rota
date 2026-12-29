@@ -98,7 +98,14 @@ Future<void> buildMonth(
     return;
   }
   final schedule = result.month;
-  if (schedule == null) return; // stopped by the head: nothing is saved
+  if (schedule == null) {
+    // Stopped by the head: nothing is saved, and the screen says so instead of
+    // going quiet and leaving the button looking like it did nothing.
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(l.t('generateCancelled')),
+        duration: const Duration(seconds: 10)));
+    return;
+  }
 
   store.setPreview(schedule);
   await store.saveMonthForActive(schedule);

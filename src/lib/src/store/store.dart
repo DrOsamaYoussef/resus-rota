@@ -2219,8 +2219,13 @@ class AppStore extends ChangeNotifier implements RosterStore {
         onStatus: onStatus,
       );
       if (schedule == null) {
+        // Not a timeout: the engine answered and had no month. Saying it took
+        // too long sends the head to wait for something that is not coming.
         return MonthGeneration(
-            errorKey: generationStopped ? 'generateCancelled' : 'generateTooLong');
+            errorKey: generationStopped ? 'generateCancelled' : 'generateFailed',
+            detail: generationStopped
+                ? null
+                : 'the engine answered and produced no month');
       }
       setPreview(schedule);
       await saveMonth(department.id, schedule);

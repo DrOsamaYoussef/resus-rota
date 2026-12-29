@@ -235,7 +235,12 @@ class DeviceSolveSession {
           (map['reason'] as String?) ?? 'cancelled'));
       return;
     }
-    if (map['proven'] == true) {
+    // OPTIMAL is the solver saying it proved this month is the best one the
+    // model admits - the same statement `proven` makes. The engine has never
+    // sent `proven`, so requiring it marked every optimal month unproven and
+    // the app refused a month the solver had finished with. FEASIBLE is not
+    // proof and is not accepted here.
+    if (map['proven'] == true || map['status'] == 'OPTIMAL') {
       _finish(DeviceSolveOutcome.proven(map));
       return;
     }

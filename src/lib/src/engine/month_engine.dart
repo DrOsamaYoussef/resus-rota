@@ -247,9 +247,14 @@ class RemoteEngine implements MonthEngine {
       accepted = await postSolve();
     }
     if (accepted.statusCode == 400) {
-      final why = accepted.body.length > 400
-          ? accepted.body.substring(0, 400)
-          : accepted.body;
+      // The reason is the whole point of a refusal: a body that is json names it
+      // in `error`, and a body that is empty must say so rather than leave the
+      // screen with a sentence that explains nothing.
+      final said = _engineReason(accepted.body);
+      final why = said.isEmpty
+          ? 'the engine refused this month and sent no reason (HTTP 400, '
+              '${accepted.body.length} bytes)'
+          : said;
       // A 400 is the engine answering and refusing this request, not a host
       // that could not be reached: the route ends here and the head reads the
       // engine's own sentence. The fixed shift is named only when the request
@@ -324,9 +329,17 @@ class RemoteEngine implements MonthEngine {
       final status = body['status'];
       if (status == 'running') continue;
       if (status == 'error') {
-        final why = body['error'] ?? 'the solve failed';
+        final why = (body['error'] ?? '').toString().trim();
+        // A ValueError is the engine's decision about this month (rest, run
+        // length or the numbers); anything else is the host failing. The first
+        // ends the route with its reason, the second moves to the next engine.
+        if (why.startsWith('ValueError')) {
+          throw EngineRefused(fixed.isEmpty
+              ? why
+              : '$why · a fixed shift was set at ${describeFixed()}');
+        }
         throw EngineUnavailable(fixed.isEmpty
-            ? '$why'
+            ? (why.isEmpty ? 'the solve failed and said nothing' : why)
             : '$why · a fixed shift was set at ${describeFixed()}');
       }
       final result = body['result'];
@@ -338,6 +351,29 @@ class RemoteEngine implements MonthEngine {
     }
     throw const EngineUnavailable('the solve did not finish in time');
   }
+}
+
+/// The engine's own sentence from a refusal body, never empty.
+///
+/// The server answers a refused request with json - {"error": "..."} - and a
+/// proxy in front of it can answer with nothing at all. Both used to reach the
+/// screen as the same empty string, so a refusal the engine understood arrived
+/// as "The month could not be built" with nothing after it.
+String _engineReason(String body) {
+  final raw = body.trim();
+  if (raw.isEmpty) return '';
+  try {
+    final j = jsonDecode(raw);
+    if (j is Map) {
+      for (final k in const ['error', 'message', 'detail', 'reason']) {
+        final v = j[k];
+        if (v is String && v.trim().isNotEmpty) return v.trim();
+      }
+    }
+  } on Object {
+    // not json: the body itself is the sentence
+  }
+  return raw.length > 400 ? raw.substring(0, 400) : raw;
 }
 
 /// How long the engine asked to be left alone, from its Retry-After header or
@@ -390,6 +426,13 @@ class EngineRefused implements Exception {
 /// looks like work is worse than the failure that looks like a failure.
 String? unprovenRefusal(Map<String, dynamic> result) {
   if (result['proven'] == true) return null;
+  // OPTIMAL is a stronger proof than a boolean: the engine established that no
+  // better month exists. A server that sends the status and not the flag is
+  // still proving the month - and refusing it refused every server build, the
+  // one measured tonight at 1.088s with 0 uncovered.
+  if ((result['status'] as String?)?.trim().toUpperCase() == 'OPTIMAL') {
+    return null;
+  }
   final reason = (result['reason'] as String?)?.trim();
   if (reason != null && reason.isNotEmpty) return reason;
   final status = (result['status'] as String?)?.trim();

@@ -138,6 +138,9 @@ MonthSchedule deviceSchedule(
   final raw = (result['solverVersion'] as String?)?.trim() ?? '';
   return made.copyWith(
     solverVersion: 'device:${raw.isEmpty ? 'cp-sat-wasm' : raw}',
-    provisional: result['proven'] != true,
+    // Rule 51 reads the same two ways: `proven`, or a solve the solver reports
+    // as OPTIMAL. A FEASIBLE month stays provisional, because it is real but
+    // nobody proved it is the best.
+    provisional: result['proven'] != true && result['status'] != 'OPTIMAL',
   );
 }
