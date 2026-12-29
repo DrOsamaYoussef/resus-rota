@@ -63,6 +63,10 @@ def cut_files():
 def chunks():
     started, finished = {}, {}
     for path in sorted(glob.glob(os.path.join(OUT, 'chunk-*.json'))):
+        # Test ids are per process: every chunk numbers its tests from the same
+        # start, so an id alone collides across chunks and the last chunk read
+        # overwrote the rest. The file name is part of the key.
+        tag = os.path.basename(path)
         for line in open(path, encoding='utf-8', errors='replace'):
             line = line.strip()
             if not line.startswith('{'):
@@ -77,12 +81,12 @@ def chunks():
                 name = test.get('name', '')
                 if name.startswith('loading '):
                     continue
-                started[test.get('id')] = norm(name)
+                started[(tag, test.get('id'))] = norm(name)
             elif t == 'testDone':
                 if e.get('hidden'):
                     continue
-                finished[e.get('testID')] = (e.get('result', ''),
-                                             bool(e.get('skipped')))
+                finished[(tag, e.get('testID'))] = (e.get('result', ''),
+                                                    bool(e.get('skipped')))
     return started, finished
 
 
