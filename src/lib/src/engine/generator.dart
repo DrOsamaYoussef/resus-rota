@@ -930,7 +930,12 @@ class RosterEngine {
     // (repair.dart), asked here for a month that was generated rather than
     // repaired: a generated month used to name no reason at all, and the Check
     // screen could only report that absence.
-    for (final note in shortReasonsFor(config, a.days)) {
+    // The month's own numbers, not the department's flat ones: a doctor whose
+    // contract ends inside the month was given a prorated number by the build,
+    // and a repairer handed the flat number calls him short by the difference
+    // he can never work (map line 31, measured 29 December: he held 7, the
+    // number he was given, and the note said 15 and named him short).
+    for (final note in shortReasonsFor(numbersConfig, a.days)) {
       notes.add(note);
     }
     return GenerationReport(
