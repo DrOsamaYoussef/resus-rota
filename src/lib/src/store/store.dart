@@ -1851,6 +1851,11 @@ class AppStore extends ChangeNotifier implements RosterStore {
       exportSuperseded: schedule.exportSuperseded,
       updatedAt: DateTime.now().toIso8601String(),
       seed: schedule.seed,
+      // A copy of a month keeps the answer it was given. Without this the
+      // new default - not proven until proven - would turn every edited or
+      // reverted month provisional, and an approved month would come back
+      // from an edit claiming it had never been proven.
+      provisional: schedule.provisional,
       terms: schedule.terms,
       audit: [...schedule.audit, entry],
     );
@@ -1953,6 +1958,11 @@ class AppStore extends ChangeNotifier implements RosterStore {
       exportSuperseded: schedule.exportSuperseded,
       updatedAt: DateTime.now().toIso8601String(),
       seed: schedule.seed,
+      // A copy of a month keeps the answer it was given. Without this the
+      // new default - not proven until proven - would turn every edited or
+      // reverted month provisional, and an approved month would come back
+      // from an edit claiming it had never been proven.
+      provisional: schedule.provisional,
       terms: schedule.terms,
       audit: [...schedule.audit, entry],
     );
@@ -1994,6 +2004,8 @@ class AppStore extends ChangeNotifier implements RosterStore {
       exportSuperseded: schedule.exportSuperseded,
       updatedAt: DateTime.now().toIso8601String(),
       seed: schedule.seed,
+      // The answer travels with the copy: see the note on the edit above.
+      provisional: schedule.provisional,
       terms: terms,
       audit: schedule.audit,
     );
