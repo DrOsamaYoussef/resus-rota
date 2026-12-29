@@ -152,10 +152,13 @@ def main():
 
     lists = {'pass': [], 'fail': [], 'timeout': [], 'notrun': []}
     seen = set()
+    matched_runner_names = set()
     ambiguous = []
     for path, name in decl:
         seen.add(name)
         ids, how = ids_for(name)
+        for tid in ids:
+            matched_runner_names.add(started.get(tid, ''))
         if how == 'ambiguous':
             ambiguous.append((path, name, len(ids)))
         verdict = None
@@ -186,7 +189,12 @@ def main():
 
     # A test the runner reported but the tree does not declare cannot be counted
     # as any of the four: it is named in a fifth list so it is never lost.
-    extra = sorted(set(started.values()) - seen)
+    # A runner name the tree does not declare. Compared against the names that
+    # were MATCHED, not against the declared strings: a group-prefixed name
+    # matched to its declaration is not unknown, and comparing the two forms
+    # directly reported 153 matched tests as unplaceable.
+    extra = sorted(set(started.values()) - matched_runner_names
+                   - {'(setUpAll)', '(tearDownAll)'})
     for key, rows in lists.items():
         with open(os.path.join(OUT, f'{key}.txt'), 'w', encoding='utf-8') as f:
             for row in rows:
