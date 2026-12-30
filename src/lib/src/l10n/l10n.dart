@@ -325,6 +325,8 @@ class L10n {
         return 'عمل في يوم راحة أسبوعية';
       case 'runDays':
         return '${count('day', n('n'))} متتالية';
+      case 'blockShape':
+        return '${a('shifts')} شيفت في ${a('blocks')} بلوك، متوسط ${a('avg')} مقابل هدف ${a('target')}، ومنها ${a('singles')} بلوك يوم واحد';
       case 'runNights':
         return '${count('night', n('n'))} متتالية';
       case 'restGap':

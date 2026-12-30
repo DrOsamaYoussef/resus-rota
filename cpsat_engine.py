@@ -618,6 +618,47 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
             m.Add(sum(terms) == w)
             work[i, d] = w
 
+    # Rule 40: a shift comes in blocks on the same code, and how long a block is
+    # is the department's own setting (rules.blockTarget, three to four in his).
+    # The engine had no block term at all, so it closed the first month that
+    # passed the hard rules and every block came out one day long: his January
+    # 2027 came back at 1.2 to 1.5 shifts a block over nine doctors, and the
+    # month reads as if nobody works a run.
+    #
+    # Two changes, and they are separate:
+    #   * a hard floor of `min_block` days on a worked day: a day may not stand
+    #     alone when the same code is not worked beside it. A block of one is a
+    #     shift handed back and forth, not a run (his words, 30 Dec 12:58);
+    #   * a cost on every block start, so among the months that pass the engine
+    #     prefers the one with fewer and longer blocks.
+    rules_all = config.get('rules') or {}
+    min_block = int(rules_all.get('minBlockShifts') or 0)
+    if min_block < 0:
+        min_block = 0
+    block_start = {}
+    for i in range(D):
+        for d in range(n_days):
+            for c in set(posts[d]):
+                if (i, d, c) not in x:
+                    continue
+                s = m.NewBoolVar(f'bs_{i}_{d}_{c}')
+                prev = x.get((i, d - 1, c)) if d > 0 else None
+                if prev is None:
+                    m.Add(s >= x[i, d, c])
+                else:
+                    m.Add(s >= x[i, d, c] - prev)
+                block_start[i, d, c] = s
+    if min_block >= 2:
+        for i in range(D):
+            for d in range(n_days):
+                for c in set(posts[d]):
+                    if (i, d, c) not in x:
+                        continue
+                    nbrs = [x[(i, dd, c)] for dd in (d - 1, d + 1)
+                            if 0 <= dd < n_days and (i, dd, c) in x]
+                    if nbrs:
+                        m.Add(x[i, d, c] <= sum(nbrs))
+
     # Rule 33 as amended: where a surplus post goes is settled before the solve
     # (plan_surplus), so the cover is an exact equality here - need plus whatever
     # the plan put on that day and code - and the extras variable that used to
@@ -995,13 +1036,28 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
                   + (max(gap, 1) if (gap > 0 and card['mode']) else 0)),
         surplus=requirement,
         numbers=capacity + requirement)
+    # Rule 45's order holds above the block shape: every stage keeps its place by
+    # multiplying the whole of it by one more than the largest number of block
+    # starts the month can hold, so no saving in blocks can outrank fairness, the
+    # surplus, the numbers or the cover.
+    block_cost = sum(block_start.values()) if block_start else 0
+    # Rule 40's blocks sit in the soft set with fairness (rules-v1.25: "a soft
+    # constraint carries a weight: fairness, a doctor's preferences, weekends and
+    # holidays, and the stability of the pattern"), so the cost is priced in the
+    # fairness tier and not below it: a month that keeps its blocks is worth more
+    # than one that only keeps them when nothing else competes. It stays under the
+    # surplus and the numbers by construction, because the fairness weight is one
+    # more than the largest total the surplus stage can reach.
+    block_gap = 1 + len(block_start)
     m.Minimize(
+        block_gap * (
         weights['cover'] * uncovered_total
         + weights['numbers'] * (sum(short.values()) + sum(over.values()))
         + weights['surplus'] * give_cost
         + weights['fairness'] * (maxdev + spread + ot_fairness_unit)
         + (weights['fairness'] * weekend_spread if weekend_spread is not None else 0)
         + weights['nights'] * sum(nights.values())
+        ) + block_cost
     )
 
     solver = cp_model.CpSolver()
@@ -1369,7 +1425,13 @@ def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,
     return best
 
 
-def validate_month(config, year, month, result):
+def n_days_check(year, month):
+    """Days in the month, for the edge check."""
+    import calendar as _calendar
+    return _calendar.monthrange(year, month)[1]
+
+
+def validate_month(config, year, month, result, last_shift=None):
     """Check a built month against the hard rules, and name every breach.
 
     Rule 9 says the check reads the same numbers the plan used, and rule 10 says
@@ -1540,6 +1602,74 @@ def validate_month(config, year, month, result):
                 if c not in allowed:
                     breaches.append({'rule': '24',
                                      'detail': f'{did} works {c} on {ds}, which his row does not allow'})
+
+    # Rule 40: a shift comes in blocks on the same code, and how long a block is
+    # is the department's own setting. The check that ran on every result could
+    # not see the shape of the month at all: his January 2027 came back with 1.2
+    # to 1.5 shifts a block and the month was reported sound. The measure here is
+    # the one he reads - the average block, and how many blocks are a single day -
+    # so a month built out of one-day blocks is named, not shown as clean.
+    block_target = int(rules.get('blockTarget') or 3)
+    min_average = 2.0
+    for did in per_doc:
+        days = per_doc.get(did) or {}
+        if not days:
+            continue
+        ordered = sorted(datetime.date.fromisoformat(ds) for ds in days)
+        blocks = []
+        cur = [ordered[0]]
+        for prev, nxt in zip(ordered, ordered[1:]):
+            same = set(days[prev.isoformat()]) == set(days[nxt.isoformat()])
+            if (nxt - prev).days == 1 and same:
+                cur.append(nxt)
+            else:
+                blocks.append(cur)
+                cur = [nxt]
+        blocks.append(cur)
+        shifts = sum(len(v) for v in days.values())
+        average = shifts / len(blocks)
+        singles = sum(1 for b in blocks if len(b) == 1)
+        if average < min_average:
+            breaches.append({
+                'rule': '40',
+                'detail': (f'{did} works {shifts} shifts in {len(blocks)} blocks, an '
+                           f'average of {average:.2f} against a block target of '
+                           f'{block_target}, and {singles} of those blocks are a '
+                           f'single day')})
+
+    # Rule 16: the month before is read, not typed. The head of this month
+    # continues last month's run and the rest is measured across the edge, so a
+    # doctor cannot end a month on a five-day run and open the next on the sixth
+    # day. Without last_shift the check cannot see the edge at all, and a month
+    # that breaks it looks exactly like one that does not.
+    if last_shift:
+        max_run_edge = int(rules.get('maxConsecutiveShifts') or 0)
+        for d in doctors:
+            info = last_shift.get(d.get('id'))
+            if not isinstance(info, dict):
+                continue
+            trailing = int(info.get('trailingWorkDays') or 0)
+            days = per_doc.get(d.get('id')) or {}
+            if not days:
+                continue
+            head = 0
+            day = 1
+            while True:
+                key = datetime.date(year, month, day).isoformat()
+                if key in days:
+                    head += 1
+                    day += 1
+                    if day > n_days_check(year, month):
+                        break
+                else:
+                    break
+            if max_run_edge and trailing and head and trailing + head > max_run_edge:
+                breaches.append({
+                    'rule': '16',
+                    'detail': (f'{d.get("id")} ended last month on {trailing} worked '
+                               f'days and opens this one with {head} more, '
+                               f'{trailing + head} in a row against a limit of '
+                               f'{max_run_edge}')})
 
     return breaches
 

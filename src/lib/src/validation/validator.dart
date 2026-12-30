@@ -593,6 +593,67 @@ class Validator {
       breaches: runs,
     ));
 
+    // Rule 40: the block shape. The rule's title was here and the measure was
+    // not, so a month built out of one-day blocks came back clean: his January
+    // 2027 read as sound at 1.2 to 1.5 shifts a block. A block is consecutive
+    // days on the same code; the measure is the average block against the
+    // department's own target, with the single-day blocks counted beside it.
+    final blocks = <RuleBreach>[];
+    var blockEvaluated = 0;
+    for (final doctor in config.doctors) {
+      final worked = <DateTime, String>{};
+      for (final date in dates) {
+        final key = dateKey(date);
+        final slot = (schedule.days[key] ?? const <Slot>[])
+            .where((s) => s.doctorId == doctor.id)
+            .toList();
+        if (slot.isEmpty) continue;
+        worked[date] = slot.first.code;
+        blockEvaluated++;
+      }
+      if (worked.isEmpty) continue;
+      final ordered = worked.keys.toList()..sort();
+      var blockCount = 1;
+      var singles = 0;
+      var runLength = 1;
+      for (var i = 1; i < ordered.length; i++) {
+        final same = worked[ordered[i]] == worked[ordered[i - 1]];
+        final adjacent = ordered[i].difference(ordered[i - 1]).inDays == 1;
+        if (same && adjacent) {
+          runLength++;
+        } else {
+          if (runLength == 1) singles++;
+          blockCount++;
+          runLength = 1;
+        }
+      }
+      if (runLength == 1) singles++;
+      final average = worked.length / blockCount;
+      final target = config.rules.blockTarget;
+      if (average < 2) {
+        blocks.add(RuleBreach(
+            '${worked.length} shifts in $blockCount blocks, an average of '
+            '${average.toStringAsFixed(2)} against a block target of $target, '
+            'and $singles of them a single day',
+            doctor: doctor.name,
+            key: 'blockShape',
+            args: {
+              'shifts': '${worked.length}',
+              'blocks': '$blockCount',
+              'avg': average.toStringAsFixed(2),
+              'target': '$target',
+              'singles': '$singles',
+            }));
+      }
+    }
+    results.add(RuleResult(
+      rule: 40,
+      title: _titles[40]!,
+      kind: RuleKind.soft,
+      evaluated: blockEvaluated,
+      breaches: blocks,
+    ));
+
     // Rule 41: the rest between two shifts on consecutive days.
     final rest = <RuleBreach>[];
     var restEvaluated = 0;
