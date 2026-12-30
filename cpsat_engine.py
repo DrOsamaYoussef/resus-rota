@@ -1713,6 +1713,71 @@ def _quota_basis(doc, year, month, dates, blocked, prorated, keep_share):
     return 'flat: the number is the record (rule 17)'
 
 
+
+def _days_off_breaches(assignments, dates, setting):
+    """Days off in a run longer than the department's setting, counted and named.
+
+    The arithmetic was read off the live service, not invented: with a setting of 1
+    and a doctor working three days in February it reported 21 days for him, and
+    that is exactly the sum of (run length - 1) over his four runs of days off -
+    counting each run's excess from its first day and leaving the last `setting`
+    days of the run alone. A run is any stretch of consecutive days with no shift,
+    including the stretches that touch the first and last day of the month.
+    """
+    if setting is None:
+        return 0, {}
+    worked = {}
+    for a in (assignments or []):
+        worked.setdefault(a['doctorId'], set()).add(a['date'])
+    index = {ds: k for k, ds in enumerate(dates)}
+    total, by_doctor = 0, {}
+    for who, mine in worked.items():
+        run = []
+        runs = []
+        for ds in dates:
+            if ds in mine:
+                if run:
+                    runs.append(run)
+                run = []
+            else:
+                run.append(ds)
+        if run:
+            runs.append(run)
+        over = []
+        for r in runs:
+            excess = len(r) - int(setting)
+            if excess > 0:
+                over.extend(r[:excess])
+        if over:
+            by_doctor[who] = over
+            total += len(over)
+    return total, by_doctor
+
+
+def _fixed_breaches(config, fixed):
+    """A fixed post the head wrote himself that breaks the order of the month.
+
+    The live service honours a fixed post and reports it rather than refusing the
+    month, naming the rule, the doctor, the date and what happened. Rule 41 is the
+    one it named: a shift that starts earlier than the one the day before it.
+    """
+    codes = {c['code']: c.get('start') or '' for c in config.get('shiftCodes', [])}
+    by_doctor = {}
+    for item in (fixed or []):
+        by_doctor.setdefault(item['doctorId'], {})[item['date']] = item['code']
+    out = []
+    for who, days in by_doctor.items():
+        ordered = sorted(days.items())
+        for (d1, c1), (d2, c2) in zip(ordered, ordered[1:]):
+            one, two = datetime.date.fromisoformat(d1), datetime.date.fromisoformat(d2)
+            if (two - one).days != 1:
+                continue
+            if codes.get(c2, '') < codes.get(c1, ''):
+                out.append({'rule': 41, 'doctorId': who, 'date': d2,
+                            'detail': f'{c1} on {d1} then {c2} on {d2}: '
+                                      f'the second starts earlier than the first'})
+    return out
+
 def _contract_fields(config, year, month, result, last_shift=None):
     """The fields the app reads off a month, named as the live service names them.
 
@@ -1755,15 +1820,15 @@ def _contract_fields(config, year, month, result, last_shift=None):
     # shift; a night is the evening family, anything else the morning one. Which
     # word the app uses for each family is the one thing here taken on trust: a
     # night shift arrives as "evening" from the app's own previousFamily field.
-    # A night is decided the same way the model decides it: the code says so, or
-    # its start falls in the night window. Reading only an explicit flag would call
-    # every night a morning on a department that never sets the flag.
-    night_start = (rules.get('nightStart') or '19:00')
-    night_end = (rules.get('nightEnd') or '07:00')
+    # The family of a shift is the app's own rule, not a guess: a shift whose start
+    # is before noon is the morning family and anything later is the evening family
+    # (src/lib/src/engine/fairness_stages.dart, validator.dart: startMin < 12*60 ?
+    # 'morning' : 'evening'). A night window would call an afternoon shift morning
+    # and disagree with the app on the very word this field carries.
     nights = set()
     for c in config.get('shiftCodes', []):
         start = c.get('start') or ''
-        if bool(c.get('night')) or start >= night_start or start < night_end:
+        if start and start >= '12:00':
             nights.add(c['code'])
     order, oks = {}, {}
     mine = {}
@@ -1784,6 +1849,18 @@ def _contract_fields(config, year, month, result, last_shift=None):
     if order:
         out['familyOrder'] = order
         out['familyOrderOk'] = oks
+    # A surplus is the arithmetic gap between the doctors' numbers and the posts the
+    # cover asks for. The live service reports it as planned and filled, and only
+    # when the department supplied somewhere to put it.
+    planned = max(0, (result.get('capacity') or 0) - (result.get('requirement') or 0))
+    unplaced = len(result.get('surplusUnplaced') or [])
+    out['surplusPlanned'] = planned
+    out['surplusFilled'] = max(0, planned - unplaced)
+    breaches, breached_by = _days_off_breaches(result.get('assignments'),
+                                               dates, rules.get('maxDaysOffInRow'))
+    out['maxDaysOffBreaches'] = breaches
+    out['maxDaysOffBreachedBy'] = breached_by
+    out['fixedBreaches'] = _fixed_breaches(config, out.get('fixedAssignments'))
     return out
 
 def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,

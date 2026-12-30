@@ -302,4 +302,44 @@ class T(unittest.TestCase):
         self.assertIn(r['familyOrder']['a1']['opensWith'],('morning','evening'))
         self.assertIn('a1',r['familyOrderOk'])
 
+    def test_surplus_and_days_off_match_the_live_service(self):
+        # Two more fields read from the oracle on a department built to force them:
+        # sixty numbers against fifty-six posts, a surplus order in the rules, and
+        # the days-off setting at 2.
+        import json as _json
+        p=_json.load(open('/workspace/oracleF.json'))
+        live=_json.load(open('/workspace/oracleF_out.json'))['result']
+        r=e.solve(p['config'],2027,2,time_limit=12,seed=202704)
+        self.assertEqual(r['surplusPlanned'],live['surplusPlanned'])
+        self.assertEqual(r['surplusFilled'],live['surplusFilled'])
+        self.assertEqual(r['maxDaysOffSetting'],live['maxDaysOffSetting'])
+        self.assertEqual(r['uncoveredCount'],live['uncoveredCount'])
+
+    def test_days_off_arithmetic_is_the_one_the_oracle_showed(self):
+        # The count is not invented: with the setting at 1 the live service named 21
+        # days for a doctor working three days in February, and that is the sum of
+        # (run length - 1) over his runs of days off, taken from each run's first
+        # day. The same arithmetic here, on a month whose answer is known by hand.
+        dates=e.month_dates(2027,2)
+        assignments=[{'date':'2027-02-04','code':'D','doctorId':'x'},
+                     {'date':'2027-02-13','code':'D','doctorId':'x'},
+                     {'date':'2027-02-24','code':'D','doctorId':'x'}]
+        total, by = e._days_off_breaches(assignments,dates,1)
+        self.assertEqual(total,21)
+        self.assertEqual(by['x'],[f'2027-02-{d:02d}' for d in (1,2,5,6,7,8,9,10,11,14,15,16,17,18,19,20,21,22,25,26,27)])
+        self.assertEqual(e._days_off_breaches(assignments,dates,None),(0,{}))
+
+    def test_a_fixed_post_that_breaks_the_order_is_reported(self):
+        # The live service honours a fixed post the head wrote himself and reports
+        # the rule it broke instead of refusing the month. Rule 41, named.
+        cfg={'shiftCodes':[{'code':'D','start':'07:00','end':'19:00'},
+                           {'code':'E','start':'19:00','end':'07:00'}],
+             'weekendDays':[5,6],'coverage':{'1':['D','E']},'rules':{},'doctors':[]}
+        out=e._fixed_breaches(cfg,[{'date':'2027-02-01','code':'E','doctorId':'a1'},
+                                   {'date':'2027-02-02','code':'D','doctorId':'a1'}])
+        self.assertEqual(len(out),1)
+        self.assertEqual(out[0]['rule'],41)
+        self.assertEqual(out[0]['doctorId'],'a1')
+        self.assertEqual(out[0]['date'],'2027-02-02')
+
 if __name__=='__main__': unittest.main()
