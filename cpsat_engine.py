@@ -349,6 +349,29 @@ def normalize_previous_family(config, previous):
     return out
 
 
+def precedence_weights(nights, fairness, surplus, numbers):
+    """Rule 45's order, in arithmetic that cannot be beaten by a lower stage.
+
+    Rule 45 (assets/rules/rules-v1.25.txt, line 169): coverage, then the numbers,
+    then the surplus, then the doctors' fairness, then the judgement, and no stage
+    skips the one before it. Fixed constants hold that order only while no lower
+    term can reach the gap to the term above it, and the constants the engine
+    carried did not: overtime fairness was weighted 100000 against 1000 for the
+    night deviation, so a fairness term could outrank the numbers it sits under,
+    and the surplus shared the numbers' own weight.
+
+    Each weight here is one more than the largest total the whole stage below it
+    can reach, so the order holds by construction rather than by luck. The four
+    arguments are those largest totals, in each stage's own units.
+    """
+    w = {'nights': 1}
+    w['fairness'] = 1 + int(nights) * w['nights']
+    w['surplus'] = 1 + int(fairness) * w['fairness']
+    w['numbers'] = 1 + int(surplus) * w['surplus']
+    w['cover'] = 1 + int(numbers) * w['numbers']
+    return w
+
+
 def fair_days(year, month, weekend_wd, holidays=None):
     """The days fairness counts: the department's weekend, and the holidays.
 
@@ -955,26 +978,30 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
     # most any one doctor carries, then the spread across the doctors who offered.
     # Only a month with a card and a gap has any overtime to share out; without
     # one the model is exactly the model it was before the card existed.
-    ot_fairness = 0
+    ot_fairness_unit = 0
     if gap > 0 and card['mode']:
         ot_max = m.NewIntVar(0, max(gap, 1), 'ot_max')
         for i in range(D):
             m.Add(ot_max >= over[i])
-        ot_fairness = 100000 * ot_max
+        ot_fairness_unit = ot_max
     uncovered_total = sum(uncovered.values()) if uncovered else 0
 
     give_cost = (sum(give.values()) + sum(extras.values())) if give else 0
+    weights = precedence_weights(
+        nights=n_days * max(D, 1),
+        fairness=(max(D, 1) * n_days
+                  + (len(weekend_days) if weekend_spread is not None else 0)
+                  + n_days
+                  + (max(gap, 1) if (gap > 0 and card['mode']) else 0)),
+        surplus=requirement,
+        numbers=capacity + requirement)
     m.Minimize(
-        1000000000 * uncovered_total
-        + 100000000 * give_cost
-        + 100000000 * sum(short.values())
-        + 100000000 * sum(over.values())
-        + ot_fairness
-        + 1000000 * sum(extras.values())
-        + 1000 * maxdev
-        + (1000 * weekend_spread if weekend_spread is not None else 0)
-        + 10 * spread
-        + sum(nights.values())
+        weights['cover'] * uncovered_total
+        + weights['numbers'] * (sum(short.values()) + sum(over.values()))
+        + weights['surplus'] * give_cost
+        + weights['fairness'] * (maxdev + spread + ot_fairness_unit)
+        + (weights['fairness'] * weekend_spread if weekend_spread is not None else 0)
+        + weights['nights'] * sum(nights.values())
     )
 
     solver = cp_model.CpSolver()

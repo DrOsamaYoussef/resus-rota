@@ -115,6 +115,22 @@ check('a holiday joins the days fairness counts (rule 25)',
       4 in with_holiday and 4 not in plain,
       f'{len(plain)} fair days without the holiday, {len(with_holiday)} with it')
 
+
+# rule 45: coverage, then the numbers, then the surplus, then fairness, then the
+# judgement - and no stage skips the one before it. Fixed constants only hold that
+# order while no lower term can reach the gap above it, and the constants the
+# engine carried did not: overtime fairness was weighted 100000 against 1000 for
+# the night deviation, and the surplus carried the numbers' own weight.
+bounds = dict(nights=310, fairness=400, surplus=200, numbers=400)
+w = engine.precedence_weights(**bounds)
+check('each stage outweighs the whole stage below it (rule 45)',
+      w['cover'] > bounds['numbers'] * w['numbers']
+      and w['numbers'] > bounds['surplus'] * w['surplus']
+      and w['surplus'] > bounds['fairness'] * w['fairness']
+      and w['fairness'] > bounds['nights'] * w['nights'], str(w))
+check('the weights fit a 64-bit objective',
+      w['cover'] * bounds['numbers'] < 2 ** 62, f"cover={w['cover']}")
+
 print()
 print('failures:', len(failures))
 sys.exit(1 if failures else 0)
