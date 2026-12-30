@@ -113,8 +113,13 @@ def _can_take(config, doctor_id, codes, weekend=False):
 def check_row(engine, config, year, month, seed):
     row = {'status': None, 'failures': []}
     try:
+        # A department that opens an overtime card carries it in the fixture, the
+        # same way the app hands it to the engine. Without this the card would be
+        # dropped here and an overtime month would be measured as a month with no
+        # overtime in it.
+        card = config.get('overtime') if isinstance(config, dict) else None
         result = engine.solve(config, year, month, time_limit=TIME_LIMIT,
-                              seed=seed)
+                              seed=seed, overtime=card)
     except Exception as exc:  # the engine's own refusal is a finding
         row['status'] = 'ENGINE ERROR'
         row['failures'].append({
@@ -149,11 +154,31 @@ def check_row(engine, config, year, month, seed):
             'rule': '23',
             'detail': short})
     over = result.get('over') or {}
-    if over:
+    # A doctor above his number is not a failure when the department opened an
+    # overtime card: the rules document says so in its own words, rule 26
+    # (assets/rules/rules-v1.25.txt, "26. The overtime card, its candidates and
+    # its refusals"):
+    #
+    #   "Where capacity is below the requirement the app states how many shifts
+    #    are missing, takes the overtime available per doctor from the card set
+    #    aside for it unless the days there are already set, and adds them; a
+    #    doctor who cannot take one is refused with the reason, not silently
+    #    skipped."
+    #
+    # The shift taken from the card is added, so it is above the number by
+    # definition; counting it as a failure made every overtime month fail
+    # whatever the engine did. With no card the same count is a failure, which is
+    # what rule 32 asks: a month that cannot reach every post comes back with the
+    # posts empty, never with a doctor quietly past the number he was set.
+    card_open = bool(config.get('overtime')) if isinstance(config, dict) else False
+    if over and not card_open:
         row['failures'].append({
             'check': 'a doctor above his number',
             'rule': '26 (overtime) and 32',
             'detail': over})
+    elif over:
+        row['overtime_note'] = (f'{sum(over.values())} shifts above the numbers, '
+                                f'taken from the card (rule 26)')
     # The fairness gap, measured against what the month can actually do.
     #
     # The engine's maxDeviationScaled is a number about every doctor, including
@@ -216,6 +241,30 @@ def check_row(engine, config, year, month, seed):
         elif actual:
             gap_note = (f'{label}: spread {actual} is the least possible '
                         f'({total} over {len(eligible)})')
+    # Rule 97 (his decision, 30 December 2026): a shift handed out as overtime is
+    # a shift like any other, so it is counted in the same fairness sum. A month
+    # that offers overtime and gives one doctor two while another who can take it
+    # gets none is the same defect as an uneven night spread.
+    over_map = result.get('over') or {}
+    if over_map and not uncovered:
+        # Every doctor who could carry one, not only the ones who did: a doctor
+        # left out entirely is exactly the case this is looking for.
+        eligible_over = [d['id'] for d in (config.get('doctors') or [])
+                         if _can_take(config, d['id'], None)]
+        if len(eligible_over) >= 2:
+            counts = [over_map.get(d, 0) for d in eligible_over]
+            total = sum(counts)
+            least = 0 if total % len(eligible_over) == 0 else 1
+            actual = max(counts) - min(counts)
+            if actual > least:
+                row['failures'].append({
+                    'check': 'fairness gap between doctors (overtime)',
+                    'rule': '44 and 36, applied to the overtime (97)',
+                    'detail': f'spread {actual} among {len(eligible_over)} who can '
+                              f'take it, least possible {least} (counts {sorted(counts)})'})
+            elif actual:
+                row['fairness_note'] = (f'overtime: spread {actual} is the least '
+                                        f'possible ({total} over {len(eligible_over)})')
     if gap_note:
         row['fairness_note'] = gap_note
     if (result.get('surplusUnplaced') or 0) > 0:
