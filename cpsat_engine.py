@@ -631,10 +631,11 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
     #     shift handed back and forth, not a run (his words, 30 Dec 12:58);
     #   * a cost on every block start, so among the months that pass the engine
     #     prefers the one with fewer and longer blocks.
-    rules_all = config.get('rules') or {}
-    min_block = int(rules_all.get('minBlockShifts') or 0)
-    if min_block < 0:
-        min_block = 0
+    # There is no minimum-block setting in the department's rules: DeptRules in
+    # model.dart carries no such field, so a floor read from here would be a
+    # constraint nobody can set. It was measured as a hard floor of two days and
+    # it broke the cover - two posts left empty and two doctors short - so the
+    # floor is not carried at all until the setting exists and the app writes it.
     block_start = {}
     for i in range(D):
         for d in range(n_days):
@@ -648,16 +649,6 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
                 else:
                     m.Add(s >= x[i, d, c] - prev)
                 block_start[i, d, c] = s
-    if min_block >= 2:
-        for i in range(D):
-            for d in range(n_days):
-                for c in set(posts[d]):
-                    if (i, d, c) not in x:
-                        continue
-                    nbrs = [x[(i, dd, c)] for dd in (d - 1, d + 1)
-                            if 0 <= dd < n_days and (i, dd, c) in x]
-                    if nbrs:
-                        m.Add(x[i, d, c] <= sum(nbrs))
 
     # Rule 33 as amended: where a surplus post goes is settled before the solve
     # (plan_surplus), so the cover is an exact equality here - need plus whatever
@@ -1041,13 +1032,15 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
     # starts the month can hold, so no saving in blocks can outrank fairness, the
     # surplus, the numbers or the cover.
     block_cost = sum(block_start.values()) if block_start else 0
-    # Rule 40's blocks sit in the soft set with fairness (rules-v1.25: "a soft
-    # constraint carries a weight: fairness, a doctor's preferences, weekends and
-    # holidays, and the stability of the pattern"), so the cost is priced in the
-    # fairness tier and not below it: a month that keeps its blocks is worth more
-    # than one that only keeps them when nothing else competes. It stays under the
-    # surplus and the numbers by construction, because the fairness weight is one
-    # more than the largest total the surplus stage can reach.
+    # Rule 40's blocks are a soft constraint (rules-v1.25: "a soft constraint
+    # carries a weight: fairness, a doctor's preferences, weekends and holidays,
+    # and the stability of the pattern"), and the cost sits BELOW every stage of
+    # rule 45's order - the objective above is multiplied by one more than the
+    # largest number of block starts, so no saving in blocks can outrank the
+    # cover, the numbers, the surplus, fairness or the nights. Measured that way
+    # the month improved from 1.36 to 2.35 shifts a block with the cover intact;
+    # pricing it in the fairness tier instead made it worse (1.42), because the
+    # large weight spent the search budget without buying blocks.
     block_gap = 1 + len(block_start)
     m.Minimize(
         block_gap * (
