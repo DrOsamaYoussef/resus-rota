@@ -110,4 +110,88 @@ class T(unittest.TestCase):
         switches=[b for b in r['breaches'] if b['rule']==44]
         self.assertTrue(all(b['severity']=='soft' for b in switches))
 
+    def test_search_budget_attempts(self):
+        # Rule 74 clause 3: the department's attempt ceiling is read. One attempt
+        # means one arrangement, not the engine's fixed three.
+        c=cfg(searchBudgetAttempts=1)
+        r=run(c)
+        self.ok(r)
+        self.assertEqual(len(r.get('arrangements') or []),1)
+
+    def test_search_budget_minutes(self):
+        # The same clause from the other side: a budget of a second ends the
+        # search after the first arrangement, and the month still comes back.
+        c=cfg(searchBudgetMinutes=0.02,searchBudgetAttempts=200)
+        r=run(c)
+        self.ok(r)
+        self.assertLessEqual(len(r.get('arrangements') or []),2)
+
+    def test_empty_post_priority_nights_last(self):
+        # Rule 74 clause 4: where a post must stay empty, the nights are the last
+        # to be left. Five doctors with a number of 11 give a capacity of 55
+        # against 56 posts in February, so exactly one post is empty - and it must
+        # be the night code, not the day one.
+        c=cfg(5)
+        for d in c['doctors']: d['targetShifts']=11
+        r=run(c)
+        self.assertIn(r['status'],('OPTIMAL','FEASIBLE'))
+        empty=[(u['date'],u['code']) for u in r.get('uncovered') or []]
+        self.assertEqual(len(empty),1)
+        self.assertEqual(empty[0][1],'E')
+
+    def test_empty_post_priority_is_read(self):
+        # The department may say the other way round: with the night code asked
+        # first, the empty post is the day one.
+        c=cfg(5,emptyPostPriority=['E','D'])
+        for d in c['doctors']: d['targetShifts']=11
+        r=run(c)
+        empty=[(u['date'],u['code']) for u in r.get('uncovered') or []]
+        self.assertEqual(len(empty),1)
+        self.assertEqual(empty[0][1],'D')
+
+    def test_least_covered_walk_when_the_order_is_empty(self):
+        # Rule 34: where the department's priority list is empty, the surplus walks
+        # the least-covered days first. Stage three of plan_surplus is that walk;
+        # this fails if the branch is unreachable (surplusFallback stays 0) and if
+        # the surplus is dropped instead of placed.
+        c=cfg(8)
+        for d in c['doctors']: d['targetShifts']=14
+        r=run(c,surplus={'distributable':['D','E'],'order':[]})
+        self.ok(r)
+        self.assertGreater(r.get('surplusFallback') or 0,0)
+        self.assertEqual(len(r['surplusPerDay'])>0,True)
+
+    def test_leave_lowers_the_number(self):
+        # A decision of 30 December 2026, approved by the head in his own words:
+        # leave days lower the number exactly as a late start and an early exit do.
+        # This is Enas's real record - maternity leave 26 Oct to 17 Jan and a number
+        # of 18 - on January 2027, where 14 of the 31 days are left. The engine must
+        # arrive at 8 on its own; before the change it returned 18 and paid for the
+        # gap with ten empty posts.
+        doc={'id':'x','targetShifts':18,
+             'leave':[{'from':'2026-10-26','to':'2027-01-17'}]}
+        dates=e.month_dates(2027,1)
+        blocked=e.absent_days(doc,2027,1,dates)
+        self.assertEqual(len([d for d in dates if d not in blocked]),14)
+        self.assertEqual(e.doctor_quota(doc,2027,1,dates,blocked,False),8)
+        # A number the app already reduced is not reduced a second time.
+        self.assertEqual(e.doctor_quota(doc,2027,1,dates,blocked,True),18)
+        # A doctor with no leave and no start or exit keeps the number he was given.
+        self.assertEqual(e.doctor_quota({'id':'y','targetShifts':18},2027,1,dates,set(),False),18)
+
+    def test_keep_full_share_on_leave_reports_the_shortfall(self):
+        # The exception is the department's setting and it is off by default. With it
+        # on, the number stays where it was written and the month reports the
+        # shortfall (rule 23) instead of hiding it behind an empty post.
+        doc={'id':'x','targetShifts':18,
+             'leave':[{'from':'2026-10-26','to':'2027-01-17'}]}
+        dates=e.month_dates(2027,1)
+        blocked=e.absent_days(doc,2027,1,dates)
+        self.assertEqual(e.doctor_quota(doc,2027,1,dates,blocked,False,
+                                        keep_share_on_leave=True),18)
+        self.assertEqual(e.doctor_quota(doc,2027,1,dates,blocked,False),8)
+        # The wiring is measured, not asserted here: on his real department the
+        # engine derives Enas's 8 by itself from this same record, and with
+        # keepFullShareOnLeave set the month reports her shortfall as rule 23.
+
 if __name__=='__main__': unittest.main()

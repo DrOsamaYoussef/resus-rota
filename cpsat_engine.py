@@ -215,7 +215,8 @@ def normalize_availability(config, year, month):
     return out
 
 
-def doctor_quota(doc, year, month, dates, blocked=None, prorated=False):
+def doctor_quota(doc, year, month, dates, blocked=None, prorated=False,
+                  keep_share_on_leave=False):
     """The number a doctor must achieve in this month (rules 17 and 68).
 
     A doctor with no start date in the month carries his own number unchanged: the
@@ -236,7 +237,22 @@ def doctor_quota(doc, year, month, dates, blocked=None, prorated=False):
                   if ds <= left and (not start or ds >= start)]
         return _round_half_up(target * len(active) / len(dates))
     if not start:
-        return target
+        # A decision of 30 December 2026, approved by the head in his own words:
+        # leave days lower the number exactly as a late start and an early exit
+        # already do. A doctor on leave for half the month cannot work the number
+        # written for a whole one, and an unreachable number used to be paid for
+        # with empty posts. The exception - a doctor on leave keeps his full share
+        # because he will make it up - is the department's setting and is off
+        # unless the department says otherwise; with it on the number stays and
+        # the month reports the shortfall rather than hiding it.
+        if keep_share_on_leave or blocked is None:
+            return target
+        available = [ds for ds in dates if ds not in blocked]
+        if not available:
+            return 0
+        if len(available) == len(dates):
+            return target
+        return _round_half_up(target * len(available) / len(dates))
     if blocked is None:
         blocked = set(doc.get('unavailableDates') or []) | absent_days(
             doc, year, month, dates)
@@ -385,29 +401,6 @@ def shift_families(codes, boundary):
         return {}
     return {code: ('morning' if info['start'] < boundary else 'evening')
             for code, info in codes.items()}
-
-
-def normalize_previous_family(config, previous):
-    """The family each doctor ended the month before on (rule 44).
-
-    Sent by the client, because the engine cannot infer it: a month that ended on
-    days carries no nights to infer from. Absent, nothing is assumed - the month is
-    built exactly as it is built without the field, and the result says so.
-    """
-    if previous is None:
-        return {}
-    if not isinstance(previous, dict):
-        raise ValueError('previousFamily must be an object {doctorId: "morning"|"evening"}')
-    doc_ids = {doc.get('id') for doc in config.get('doctors', [])}
-    out = {}
-    for doc_id, family in previous.items():
-        if doc_id not in doc_ids:
-            raise ValueError(f'previousFamily names an unknown doctor {doc_id!r}')
-        if family not in ('morning', 'evening'):
-            raise ValueError(f'previousFamily for {doc_id} must be "morning" or '
-                             f'"evening", not {family!r}')
-        out[doc_id] = family
-    return out
 
 
 def precedence_weights(nights, fairness, surplus, numbers):
@@ -859,7 +852,8 @@ def validate_month(config, year, month, result, last_shift=None, surplus=None):
                                 f'{floor_hours}h', who)
 
         quota = doctor_quota(doc, year, month, dates, info['blocked'],
-                             bool(rules.get('targetsAlreadyProrated')))
+                             bool(rules.get('targetsAlreadyProrated')),
+                             bool(rules.get('keepFullShareOnLeave')))
         if len(days) != quota:
             add('hard', 23, f'{len(days)} shifts against a number of {quota}', who)
 
@@ -909,7 +903,7 @@ def _surplus_missing(config, year, month, surplus, table, dates):
 def _solve_once(config, year, month, time_limit=60.0, seed=None,
                 carried_nights=None, cover_slack=False, numbers_hard=False,
                 fixed=None, surplus=None, overtime=None, allow_uncovered=None,
-                previous_family=None, last_shift=None):
+                last_shift=None):
     codes = {c['code']: {'code': c['code'], 'start': hhmm(c['start']),
                          'end': hhmm(c['end']),
                          'noHours': bool(c.get('noHours', False)),
@@ -963,16 +957,24 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
     # a shift he was not set: it is a gap the overtime card may fill (rules 26 and
     # 35), and failing that a set of posts left empty and reported (rule 32).
     availability = normalize_availability(config, year, month)
+    keep_share = bool(rules.get('keepFullShareOnLeave'))
     quotas = {doc.get('id'): doctor_quota(doc, year, month, dates,
                                           availability[doc.get('id')]['blocked'],
-                                      bool(rules.get('targetsAlreadyProrated')))
+                                      bool(rules.get('targetsAlreadyProrated')),
+                                      keep_share)
               for doc in doctors}
     capacity = sum(quotas.values())
     requirement = (sum(len(p) for p in posts)
                    + sum(fixed_over_cover.values()))
     gap = requirement - capacity
     card = normalize_overtime(config, year, month, overtime)
-    carried_family = normalize_previous_family(config, previous_family)
+    # A decision of 30 December 2026: previousFamily is gone from the API. The app
+    # never sent it - the request carries lastShift (month_engine.dart:228 and
+    # :310), and lastShiftPayload sends each doctor's last {date, code, end}, so
+    # the family a month ended on is derived from the code that was worked. A
+    # parameter a caller can set and nothing reads is a trap: someone sets it and
+    # believes it worked. Nothing is lost: the family still reaches the engine,
+    # through lastShift, and rule 44's ordering is priced where it always was.
     if gap <= 0:
         # No gap, no overtime: the card is not read for placement at all.
         card = dict(card, mode=None, days=[], perDoctor={})
@@ -1388,7 +1390,21 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
         for i in range(D):
             m.Add(ot_max >= over[i])
         ot_unit = ot_max
-    uncovered_total = sum(uncovered.values()) if uncovered else 0
+    # Rule 74 clause 4: where a post has to stay empty, the department's
+    # emptyPostPriority says which are asked first, and the rule's default is that
+    # the nights are the last to be left. It was not read at all: the search left
+    # whichever post it liked, and the Enas month left C, B*, A, A*, C, B*. The
+    # weight is the post's place in that order - a post asked for first costs more
+    # to leave empty than one asked for last.
+    empty_order = rules.get('emptyPostPriority') or []
+    empty_weight = {}
+    for c in codes:
+        if empty_order and c in empty_order:
+            empty_weight[c] = len(empty_order) - empty_order.index(c)
+        else:
+            empty_weight[c] = 1 if is_night(c) else 2
+    uncovered_total = (sum(empty_weight[c] * u for (d, c), u in uncovered.items())
+                       if uncovered else 0)
 
     shape, shape_max = _shape_terms(m, x, work, pcode, codes, rules, is_night,
                                     D, n_days)
@@ -1507,25 +1523,9 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
             'source': boundary_source}
         out['familySplit'] = ('not needed' if len(set(family.values())) < 2
                               else 'two families')
-        if carried_family:
-            order = {}
-            for i, doc in enumerate(doctors):
-                carried = carried_family.get(doc.get('id'))
-                if not carried:
-                    continue
-                worked = sorted(mine[i])
-                opens = family.get(mine[i][worked[0]]) if worked else None
-                order[doc['id']] = {'carried': carried, 'opensWith': opens,
-                                    'ok': opens == carried if opens else None}
-            out['previousFamily'] = carried_family
-            out['familyOrder'] = order
-            out['familyOrdering'] = 'reported'
-            out['familyOrderOk'] = all(v['ok'] for v in order.values()
-                                       if v['ok'] is not None)
-        else:
-            out['previousFamily'] = {}
-            out['familyOrder'] = {}
-            out['familyOrdering'] = 'absent'
+        # previousFamily is no longer accepted (decision of 30 December 2026), so
+        # there is no carried family to report. The edge is read from lastShift.
+        out['familyOrdering'] = 'from lastShift'
         if weekend_spread is not None:
             out['weekendSpread'] = solver.Value(weekend_spread)
             out['weekendsPerDoctor'] = {doctors[i]['id']: solver.Value(wk[i])
@@ -1681,7 +1681,7 @@ def _better(candidate, current):
 
 def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,
           cover_slack=False, numbers_hard=False, fixed=None, surplus=None,
-          overtime=None, attempts=None, previous_family=None, last_shift=None):
+          overtime=None, attempts=None, last_shift=None):
     """Solve a month, and search before calling it short (rule 51).
 
     A month that comes back with posts left empty has had one arrangement tried.
@@ -1705,21 +1705,37 @@ def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,
         fixed = pinned + list(fixed or [])
     capacity = month_capacity(config, year, month, dates)
     requirement = sum(len(day) for day in day_cover(config, year, month, dates))
-    max_attempts = 3 if attempts is None else max(1, attempts)
+    # Rule 74 clause 3: the search has a budget the department sets - two minutes
+    # or 200 attempts by default, whichever comes first - and it ends with the
+    # best month it found. The engine used a fixed three attempts and ignored both
+    # settings, so a department that widened or tightened its budget got the same
+    # three tries. The budget is a ceiling, never a promise: a month that finishes
+    # inside it is not slowed down to meet it.
+    budget_minutes = (config.get('rules') or {}).get('searchBudgetMinutes')
+    budget_attempts = (config.get('rules') or {}).get('searchBudgetAttempts')
+    ceiling = max(1, int(budget_attempts)) if budget_attempts else 3
+    max_attempts = min(max(1, int(attempts)), ceiling) if attempts is not None \
+        else ceiling
+    budget_seconds = float(budget_minutes) * 60 if budget_minutes else time_limit
+    started = time.time()
     base_seed = seed if seed is not None else year * 100 + month
     gap = max(0, requirement - capacity)
     best = None
     tried = []
     for attempt in range(max_attempts):
-        # The first arrangement gets the whole time limit; a retry gets a share, so
-        # a hard month cannot spend three full budgets looking for a better shape.
-        share = time_limit if attempt == 0 else max(5.0, time_limit / max_attempts)
+        # The first arrangement gets the whole budget; a retry gets a share of what
+        # is left, so a hard month cannot spend the budget three times over.
+        left = budget_seconds - (time.time() - started)
+        if attempt > 0 and left <= 0:
+            break
+        share = min(time_limit, left) if attempt == 0 else \
+            max(5.0, min(time_limit, left) / max_attempts)
         result = _solve_once(
             config, year, month, time_limit=share, seed=base_seed + attempt,
             carried_nights=carried_nights, cover_slack=cover_slack,
             numbers_hard=numbers_hard, fixed=fixed, surplus=surplus,
             last_shift=last_shift,
-            overtime=overtime, previous_family=previous_family)
+            overtime=overtime)
         relaxed_used = False
         if result.get('status') not in ('OPTIMAL', 'FEASIBLE'):
             # Rule 51: before a month is called impossible, let the posts it cannot
@@ -1728,8 +1744,7 @@ def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,
                 config, year, month, time_limit=share, seed=base_seed + attempt,
                 carried_nights=carried_nights, cover_slack=cover_slack,
                 numbers_hard=numbers_hard, fixed=fixed, surplus=surplus,
-                overtime=overtime, allow_uncovered=True, last_shift=last_shift,
-                previous_family=previous_family)
+                overtime=overtime, allow_uncovered=True, last_shift=last_shift)
             relaxed_used = relaxed is not result
             result = _better(relaxed, result)
         tried.append({'attempt': attempt + 1, 'seed': base_seed + attempt,
