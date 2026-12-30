@@ -266,4 +266,40 @@ class T(unittest.TestCase):
         self.assertTrue(all(b['severity']=='soft' for b in over))
         self.assertIn('12.0h', over[0]['detail'])
 
+    def test_contract_fields_agree_with_the_live_service(self):
+        # The live service is the oracle for values, not for rules. On the same
+        # department it returned these values; ours must match the ones that are a
+        # function of the input, and must differ - deliberately - on the number.
+        import json as _json
+        p=_json.load(open('/workspace/oracleB2.json'))
+        live=_json.load(open('/workspace/oracleB2_out.json'))['result']
+        r=e.solve(p['config'],2027,2,time_limit=15,seed=202702)
+        self.assertEqual(r['holidayDays'],live['holidayDays'])
+        self.assertEqual(r['fixedAssignments'],live['fixedAssignments'])
+        self.assertEqual(r['maxDaysOffSetting'],live['maxDaysOffSetting'])
+        self.assertEqual(r['edgeApplied'],live['edgeApplied'])
+        # The one deliberate difference: a2 is on leave 4-5 February. The live
+        # service keeps his 14 and calls it the record; this engine lowers it, by
+        # the head's own decision, and says so in the sentence.
+        self.assertEqual(live['quotaPerDoctor']['a2'],14)
+        self.assertEqual(r['quotaPerDoctor']['a2'],13)
+        self.assertIn('30 December 2026',r['quotaBasis']['a2'])
+        self.assertNotIn('the number is the record',r['quotaBasis']['a2'])
+        self.assertEqual(r['quotaBasis']['a1'],'flat: the number is the record (rule 17)')
+
+    def test_family_order_follows_the_last_shift(self):
+        # The family a doctor carries comes from the code of his last shift, and a
+        # night is the evening family. No last shift, no order - an invented one
+        # would be a claim about a month we were never told.
+        import json as _json
+        p=_json.load(open('/workspace/oracleB2.json'))
+        self.assertNotIn('familyOrder',e.solve(p['config'],2027,2,time_limit=12,seed=202702))
+        tail={'a1':{'date':'2027-01-31','code':'E','end':'2027-02-01T07:00',
+                    'trailingNights':1,'trailingWorkDays':1}}
+        r=e.solve(p['config'],2027,2,time_limit=12,seed=202702,last_shift=tail)
+        self.assertTrue(r['edgeApplied'])
+        self.assertEqual(r['familyOrder']['a1']['carried'],'evening')
+        self.assertIn(r['familyOrder']['a1']['opensWith'],('morning','evening'))
+        self.assertIn('a1',r['familyOrderOk'])
+
 if __name__=='__main__': unittest.main()

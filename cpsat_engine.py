@@ -1679,6 +1679,113 @@ def _better(candidate, current):
     return candidate if rank(candidate) < rank(current) else current
 
 
+
+def _quota_basis(doc, year, month, dates, blocked, prorated, keep_share):
+    """Why a doctor carries the number he carries, in a sentence.
+
+    The live service answers this with "flat: the number is the record (rule 17)"
+    and, for a late start, "taken as prorated by the app ... (rule 68)". Both are
+    true of that engine and neither is true of this one on leave: rule 17's number
+    is fixed by the department, and a decision of 30 December 2026, in the head's
+    own word, lowers it on leave days exactly as a late start and an early exit do.
+    So the sentence here says what this engine did, not what the other one did.
+    """
+    target = doc.get('targetShifts') or 0
+    left = doc.get('leftDate')
+    start = doc.get('startDate')
+    if prorated:
+        return 'taken as prorated by the app: the department marks its numbers as ' \
+               'already reduced (targetsAlreadyProrated)'
+    available = [ds for ds in dates if ds not in blocked]
+    if start and start > dates[0]:
+        return (f'lowered for a late start: {len(available)} of {len(dates)} days '
+                f'available (rule 68)')
+    if left and left < dates[-1]:
+        return (f'lowered for an early exit: {len(available)} of {len(dates)} days '
+                f'available (rule 68)')
+    if blocked and len(available) < len(dates):
+        if keep_share:
+            return ('kept at the record through leave: the department keeps a full '
+                    'share for a doctor who will make it up (keepFullShareOnLeave)')
+        return (f'lowered on leave days by the decision of 30 December 2026: '
+                f'{len(available)} of {len(dates)} days available, {target} -> '
+                f'{doctor_quota(doc, year, month, dates, blocked, prorated, keep_share)}')
+    return 'flat: the number is the record (rule 17)'
+
+
+def _contract_fields(config, year, month, result, last_shift=None):
+    """The fields the app reads off a month, named as the live service names them.
+
+    Each one is here because the live service returned it on a department built to
+    make it take a value, and the value was read rather than guessed from the name.
+    Two fields the live service also returns are deliberately absent:
+    `fixedBreaches` - no probe populated it, so its meaning is unknown; and
+    `maxDaysOffBreaches`/`maxDaysOffBreachedBy` - the count could not be reproduced
+    from a controlled month, so the arithmetic is still unknown. `surplusFilled`
+    and `surplusPlanned` wait for a probe that sends a surplus.
+    """
+    rules = config.get('rules') or {}
+    dates = month_dates(year, month)
+    holidays = set(config.get('holidays') or [])
+    availability = normalize_availability(config, year, month)
+    doctors = config.get('doctors') or []
+    prorated = bool(rules.get('targetsAlreadyProrated'))
+    keep_share = bool(rules.get('keepFullShareOnLeave'))
+    out = {}
+    out['holidayDays'] = [ds for ds in dates if ds in holidays]
+    try:
+        out['fixedAssignments'] = normalize_fixed(
+            config, year, month, _pins_as_fixed(config, year, month) or None)
+    except ValueError:
+        out['fixedAssignments'] = []
+    out['maxDaysOffSetting'] = rules.get('maxDaysOffInRow')
+    quotas, basis = {}, {}
+    for doc in doctors:
+        who = doc.get('id')
+        blocked = availability[who]['blocked']
+        quotas[who] = doctor_quota(doc, year, month, dates, blocked, prorated,
+                                   keep_share)
+        basis[who] = _quota_basis(doc, year, month, dates, blocked, prorated,
+                                  keep_share)
+    out['quotaPerDoctor'] = quotas
+    out['quotaBasis'] = basis
+    tails = {d.get('id'): (last_shift or {}).get(d.get('id')) for d in doctors}
+    out['edgeApplied'] = bool(last_shift) and any(bool(t) for t in tails.values())
+    # The family a doctor carries into the month comes from the code of his last
+    # shift; a night is the evening family, anything else the morning one. Which
+    # word the app uses for each family is the one thing here taken on trust: a
+    # night shift arrives as "evening" from the app's own previousFamily field.
+    # A night is decided the same way the model decides it: the code says so, or
+    # its start falls in the night window. Reading only an explicit flag would call
+    # every night a morning on a department that never sets the flag.
+    night_start = (rules.get('nightStart') or '19:00')
+    night_end = (rules.get('nightEnd') or '07:00')
+    nights = set()
+    for c in config.get('shiftCodes', []):
+        start = c.get('start') or ''
+        if bool(c.get('night')) or start >= night_start or start < night_end:
+            nights.add(c['code'])
+    order, oks = {}, {}
+    mine = {}
+    for a in (result.get('assignments') or []):
+        mine.setdefault(a['doctorId'], []).append((a['date'], a['code']))
+    for doc in doctors:
+        who = doc.get('id')
+        tail = tails.get(who)
+        if not tail:
+            continue
+        carried = 'evening' if (tail.get('code') in nights) else 'morning'
+        firsts = sorted(mine.get(who) or [])
+        opens = ('evening' if (firsts and firsts[0][1] in nights) else 'morning') \
+            if firsts else None
+        ok = (opens == carried) if opens else None
+        order[who] = {'carried': carried, 'opensWith': opens, 'ok': ok}
+        oks[who] = ok
+    if order:
+        out['familyOrder'] = order
+        out['familyOrderOk'] = oks
+    return out
+
 def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,
           cover_slack=False, numbers_hard=False, fixed=None, surplus=None,
           overtime=None, attempts=None, last_shift=None):
@@ -1810,6 +1917,8 @@ def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,
                                       last_shift=last_shift, surplus=surplus)
             best['breaches'] = breaches
             best['clean'] = not any(b['severity'] == 'hard' for b in breaches)
+            best.update(_contract_fields(config, year, month, best,
+                                         last_shift=last_shift))
     return best
 
 
