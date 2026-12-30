@@ -512,7 +512,7 @@ def plan_surplus(config, year, month, surplus):
 def _solve_once(config, year, month, time_limit=60.0, seed=None,
                 carried_nights=None, cover_slack=False, numbers_hard=False,
                 fixed=None, surplus=None, overtime=None, allow_uncovered=None,
-                previous_family=None):
+                previous_family=None, last_shift=None):
     codes = {c['code']: {'code': c['code'], 'start': hhmm(c['start']),
                          'end': hhmm(c['end']),
                          'noHours': bool(c.get('noHours', False)),
@@ -681,6 +681,54 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
                         backward = codes[cn]['start'] < codes[cp]['start']
                         if backward or not rest_ok(codes[cp], codes[cn], min_rest):
                             m.Add(x[i, d, cp] + x[i, d + 1, cn] <= 1)
+
+    # The month before, read not typed (rule 16): the days worked at the end of
+    # last month continue the run, the nights continue the night run, and the rest
+    # is measured across the edge. Without this the first days of a month were
+    # built as if nobody had worked the week before, so a doctor could end one
+    # month on a five-day run and open the next on the sixth day.
+    last = last_shift or {}
+    for i, doc in enumerate(doctors):
+        info = last.get(doc.get('id'))
+        if not isinstance(info, dict):
+            continue
+        trailing_days = int(info.get('trailingWorkDays') or 0)
+        trailing_nights = int(info.get('trailingNights') or 0)
+        if trailing_days:
+            # Only the window that crosses the edge is bounded: the run that came
+            # in from last month plus the days at the head of this one cannot
+            # exceed the limit. A day off resets the run, so the days after it are
+            # free and the month is not refused to protect a run that already
+            # ended.
+            room = int(max_run) - trailing_days
+            if room <= 0:
+                for c in set(posts[0]):
+                    if (i, 0, c) in x:
+                        m.Add(x[i, 0, c] == 0)
+            else:
+                head = range(min(n_days, room + 1))
+                m.Add(sum(work[i, j] for j in head) <= room)
+        if trailing_nights:
+            room = int(max_nights) - trailing_nights
+            if room <= 0:
+                for c in set(posts[0]):
+                    if (i, 0, c) in x and is_night(c):
+                        m.Add(x[i, 0, c] == 0)
+            else:
+                head = range(min(n_days, room + 1))
+                window = [x[i, j, c] for j in head
+                          for c in set(posts[j])
+                          if (i, j, c) in x and is_night(c)]
+                if window:
+                    m.Add(sum(window) <= room)
+        prev_code = codes.get(info.get('code'))
+        if prev_code and (info.get('end') or prev_code):
+            for c in set(posts[0]):
+                if (i, 0, c) not in x:
+                    continue
+                backward = codes[c]['start'] < prev_code['start']
+                if backward or not rest_ok(prev_code, codes[c], min_rest):
+                    m.Add(x[i, 0, c] == 0)
 
     # Hours limits and the cap on a run of days off, when the department has set
     # them (rules 29 and 39). An unset limit is never enforced.
@@ -1175,7 +1223,7 @@ def _better(candidate, current):
 
 def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,
           cover_slack=False, numbers_hard=False, fixed=None, surplus=None,
-          overtime=None, attempts=None, previous_family=None):
+          overtime=None, attempts=None, previous_family=None, last_shift=None):
     """Solve a month, and search before calling it short (rule 51).
 
     A month that comes back with posts left empty has had one arrangement tried.
@@ -1206,7 +1254,8 @@ def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,
             config, year, month, time_limit=share, seed=base_seed + attempt,
             carried_nights=carried_nights, cover_slack=cover_slack,
             numbers_hard=numbers_hard, fixed=fixed, surplus=surplus,
-            overtime=overtime, previous_family=previous_family)
+            overtime=overtime, previous_family=previous_family,
+            last_shift=last_shift)
         relaxed_used = False
         if result.get('status') not in ('OPTIMAL', 'FEASIBLE'):
             # Rule 51: before a month is called impossible, let the posts it cannot
@@ -1216,7 +1265,7 @@ def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,
                 carried_nights=carried_nights, cover_slack=cover_slack,
                 numbers_hard=numbers_hard, fixed=fixed, surplus=surplus,
                 overtime=overtime, allow_uncovered=True,
-                previous_family=previous_family)
+                previous_family=previous_family, last_shift=last_shift)
             relaxed_used = relaxed is not result
             result = _better(relaxed, result)
         tried.append({'attempt': attempt + 1, 'seed': base_seed + attempt,

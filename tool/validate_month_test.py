@@ -83,6 +83,28 @@ check('the month says how much it could not place',
       hours.get('uncoveredCount') is not None or (hours.get('assignments') is not None),
       f"assignments={len(hours.get('assignments') or [])} uncovered={hours.get('uncoveredCount')}")
 
+
+# rule 16: the month before is read, not typed. A doctor who ended last month on
+# a five-day run does not open this one on the sixth day. Before the engine took
+# last_shift at all, the run was cut at the month edge and the sixth day was built
+# as if nobody had worked the week before (the report's T19).
+EDGE_CFG = {
+    'rules': {'maxConsecutiveShifts': 5, 'minRestHours': 11},
+    'weekendDays': [5, 6],
+    'coverage': {str(w): ['M'] for w in range(1, 8)},
+    'shiftCodes': [{'code': 'M', 'start': '07:00', 'end': '15:00'}],
+    'doctors': [{'id': 'p1', 'targetShifts': 20, 'allowedCodes': ['M']}],
+}
+EDGE_LAST = {'p1': {'date': '2027-03-31', 'code': 'M', 'end': '2027-03-31T15:00',
+                    'trailingWorkDays': 5, 'trailingNights': 0}}
+edge = engine.solve(EDGE_CFG, 2027, 4, time_limit=20, last_shift=EDGE_LAST)
+first = [a for a in (edge.get('assignments') or []) if a['date'] == '2027-04-01']
+check('a five-day run last month is not continued on the first of this one (rule 16)',
+      first == [], f'{len(first)} shifts on 2027-04-01')
+second = [a for a in (edge.get('assignments') or []) if a['date'] == '2027-04-02']
+check('the day after is worked, so the month is not simply refused',
+      len(second) > 0, f'{len(second)} shifts on 2027-04-02')
+
 print()
 print('failures:', len(failures))
 sys.exit(1 if failures else 0)
