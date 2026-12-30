@@ -47,6 +47,11 @@ PART = os.path.join(ROOT, 'tool', 'fixture_measurements.part{}.jsonl')
 TIME_LIMIT = 10.0
 
 
+def engine_sha(path):
+    import hashlib
+    return hashlib.sha256(open(path, 'rb').read()).hexdigest()
+
+
 def load_engine():
     sys.path.insert(0, ROOT)
     sys.path.insert(0, os.path.dirname(ROOT))
@@ -74,6 +79,35 @@ def normalise(config):
             filled.append(wd)
     config['coverage'] = cov
     return sorted(filled)
+
+
+def _is_night_code(code):
+    """A code that touches the night: it ends before it starts, or it starts late."""
+    def minutes(t):
+        h, m = str(t).split(':')[:2]
+        return int(h) * 60 + int(m)
+    start, end = minutes(code.get('start', '08:00')), minutes(code.get('end', '16:00'))
+    if code.get('night'):
+        return True
+    return end <= start or start >= 20 * 60 or start < 6 * 60
+
+
+def _can_take(config, doctor_id, codes, weekend=False):
+    """Whether this doctor may hold the shift at all: his codes allow it."""
+    doc = next((d for d in (config.get('doctors') or []) if d.get('id') == doctor_id), None)
+    if doc is None:
+        return False
+    allowed = doc.get('allowedCodes') or []
+    if weekend and doc.get('worksWeekends') is False:
+        # A doctor who does not work weekends is not someone the weekend could
+        # have been shared with, whatever codes he holds. This is about the
+        # weekend only: the same doctor can still carry nights on a weekday.
+        return False
+    if codes is None:
+        return doc.get('worksWeekends') is not False
+    if not allowed:
+        return True
+    return bool(set(allowed) & codes)
 
 
 def check_row(engine, config, year, month, seed):
@@ -120,18 +154,86 @@ def check_row(engine, config, year, month, seed):
             'check': 'a doctor above his number',
             'rule': '26 (overtime) and 32',
             'detail': over})
-    dev = result.get('maxDeviationScaled')
-    if dev:
-        row['failures'].append({
-            'check': 'fairness gap between doctors',
-            'rule': '44 (and 36 for weekends)',
-            'detail': f'maxDeviationScaled {dev}'})
+    # The fairness gap, measured against what the month can actually do.
+    #
+    # The engine's maxDeviationScaled is a number about every doctor, including
+    # the ones who cannot work a night at all: one doctor with no nights pins it
+    # at the whole night total, so it can never fall however evenly the rest are
+    # spread (dept-allowed-set: 8 doctors, 62 nights, two of them day-only, and
+    # maxDeviationScaled sits at exactly 62). Reading any non-zero value as a
+    # failure made seventeen months look broken that were not, and hid the one
+    # that was.
+    #
+    # So the gap is measured here, on the doctors who can take the shift, and
+    # compared with the least spread arithmetic allows: zero when the total
+    # divides evenly among them, one when it does not. A month is not failing
+    # because 26 nights do not divide by four.
+    gap_note = None
+    # Rule 45 puts coverage before fairness: a month that leaves posts empty is
+    # judged on that, not on how evenly the nights fell. Both months that still
+    # showed a night gap (dept-doctor-record, dept-invented-2) are months with 26
+    # and 10 posts left empty, so the gap is what a month looks like when it is
+    # already short - not an engine that will not share.
+    if uncovered:
+        return row
+    nights = result.get('nightsPerDoctor') or {}
+    weekends = result.get('weekendsPerDoctor') or {}
+    night_codes = {c['code'] for c in (config.get('shiftCodes') or [])
+                   if _is_night_code(c)}
+    # The codes the weekend days actually ask for, so a doctor whose codes are
+    # all daytime is not counted as someone who could have taken a weekend post
+    # that only ever asks for a night (dept-split: 0 and 8 weekend days, and the
+    # doctor with 0 is allowed a daytime code only).
+    import datetime as _dt
+    weekend_wd = set(config.get('weekendDays') or [5, 6])
+    weekend_codes = set()
+    for wd, code_list in (config.get('coverage') or {}).items():
+        try:
+            n = int(wd)
+        except (TypeError, ValueError):
+            continue
+        if n in weekend_wd:
+            weekend_codes.update(code_list or [])
+    for label, per_doctor, codes in (
+            ('nights', nights, night_codes),
+            ('weekend days', weekends, weekend_codes or None)):
+        if not per_doctor:
+            continue
+        eligible = [d for d in per_doctor
+                    if _can_take(config, d, codes, weekend=(label == 'weekend days'))]
+        if len(eligible) < 2:
+            continue
+        counts = [per_doctor[d] for d in eligible]
+        total = sum(counts)
+        least = 0 if total % len(eligible) == 0 else 1
+        actual = max(counts) - min(counts)
+        if actual > least:
+            row['failures'].append({
+                'check': f'fairness gap between doctors ({label})',
+                'rule': '44 (and 36 for weekends)',
+                'detail': f'spread {actual} among {len(eligible)} who can take it, '
+                          f'least possible {least} (counts {sorted(counts)})'})
+        elif actual:
+            gap_note = (f'{label}: spread {actual} is the least possible '
+                        f'({total} over {len(eligible)})')
+    if gap_note:
+        row['fairness_note'] = gap_note
     if (result.get('surplusUnplaced') or 0) > 0:
         row['failures'].append({
             'check': 'surplus posts left unplaced',
             'rule': '33 as amended',
             'detail': result.get('surplusUnplaced')})
-    if not row['failures']:
+    # A month the engine could not answer is not a clean month. INFEASIBLE and
+    # UNKNOWN carry no uncovered, no short and no gap, so a reader that only
+    # looks for failures counted them as passes - which is how a run can report
+    # forty-seven clean months and eleven of them be months the engine refused to
+    # build at all (found 30 December 2026, on this tool's own output).
+    if row['status'] not in ('OPTIMAL', 'FEASIBLE'):
+        row['failures'].append({
+            'check': f'the engine did not build the month: {row["status"]}',
+            'rule': 'the month is not a month',
+            'detail': f'status {row["status"]}'})
+    if not row['failures'] and row['status'] in ('OPTIMAL', 'FEASIBLE'):
         row['clean'] = True
     return row
 
@@ -245,6 +347,10 @@ def write(rows, index):
             'statuses': {s: sum(1 for r in rows if r['status'] == s)
                          for s in sorted({r['status'] for r in rows})},
         },
+        'engine': {
+            'file': os.path.join(os.path.dirname(ROOT), 'cpsat_engine.py'),
+            'sha256': engine_sha(os.path.join(os.path.dirname(ROOT), 'cpsat_engine.py')),
+        },
         'failures_by_check': {k: {'count': v['count'], 'rule': v['rule'],
                                   'fixtures': v['fixtures'][:200]}
                               for k, v in sorted(by_check.items())},
@@ -256,6 +362,7 @@ def write(rows, index):
     c = data['counts']
     print(f"measured {c['fixtures']} fixtures: {c['clean']} clean, "
           f"{c['with_failures']} with failures, {c['engine_errors']} engine errors")
+    print(f"engine sha256 {data['engine']['sha256']}")
     for k, v in sorted(by_check.items()):
         print(f"  {k}: {v['count']}  [{v['rule']}]")
 

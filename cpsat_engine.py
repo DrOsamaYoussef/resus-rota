@@ -799,10 +799,24 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
         total_nights[i] = v
     S = m.NewIntVar(0, D * (n_days + max(carried_vals or [0])), 'sum_nights')
     m.Add(S == sum(total_nights.values()))
-    maxdev = m.NewIntVar(0, D * n_days, 'max_deviation')
-    for i in range(D):
-        m.Add(maxdev >= D * total_nights[i] - S)
-        m.Add(maxdev >= S - D * total_nights[i])
+    # The fairness of the nights is measured over the doctors who can work one.
+    # It used to be measured over all of them, and one doctor whose codes are all
+    # daytime pinned the measure at the whole night total: dept-allowed-set has 8
+    # doctors and 62 nights, two of them day-only, and maxDeviationScaled sat at
+    # exactly 62 however evenly the other six were spread. A measure that cannot
+    # move is not a measure, and the engine was minimising a constant while one
+    # of those six came out four nights behind his identical colleagues.
+    allowed_by_doc = [set(doc.get('allowedCodes') or []) for doc in doctors]
+    night_eligible = sorted({i for (i, d, c) in x if is_night(c)
+                             and (not allowed_by_doc[i] or c in allowed_by_doc[i])})
+    Dn = len(night_eligible)
+    maxdev = m.NewIntVar(0, max(D, 1) * n_days, 'max_deviation')
+    if Dn >= 2:
+        for i in night_eligible:
+            m.Add(maxdev >= Dn * total_nights[i] - S)
+            m.Add(maxdev >= S - Dn * total_nights[i])
+    else:
+        m.Add(maxdev == 0)
 
     # Lexicographic, in the rule 45 order: the numbers first, then the cover
     # (an extra post is worse than a spare night), then fairness as min-max, and
