@@ -32,20 +32,44 @@ def solve(path, out_path, seconds, seed, workers):
     model = cp_model.CpModel()
     variables = []
     for v in spec['variables']:
-        lb, ub = clamp(v['domain'][0]), clamp(v['domain'][-1])
+        # Two shapes arrive here: the phone dump carries a protobuf domain, the
+        # recorder's spec carries lb and ub. Same model either way.
+        if 'domain' in v:
+            lb, ub = clamp(v['domain'][0]), clamp(v['domain'][-1])
+        else:
+            lb, ub = clamp(v['lb']), clamp(v['ub'])
         variables.append(model.NewIntVar(lb, ub, v['name']))
     for c in spec['constraints']:
-        expr = sum(coef * variables[i] for i, coef in zip(c['vars'], c['coeffs']))
-        lb, ub = clamp(c['domain'][0]), clamp(c['domain'][-1])
+        # The recorder writes terms as [index, coefficient] pairs; the phone dump
+        # writes two parallel lists. Same constraint either way.
+        if 'terms' in c:
+            pairs = [(int(i), int(coef)) for i, coef in c['terms']]
+            const = int(c.get('const') or 0)
+            target = -const
+            lb = ub = target if c['op'] == '==' else target
+            if c['op'] == '>=':
+                lb, ub = target, LIMIT
+            elif c['op'] == '<=':
+                lb, ub = -LIMIT, target
+        else:
+            pairs = list(zip(c['vars'], c['coeffs']))
+            lb, ub = clamp(c['domain'][0]), clamp(c['domain'][-1])
+        expr = sum(coef * variables[i] for i, coef in pairs)
         if lb == ub:
             model.Add(expr == lb)
         else:
             model.AddLinearConstraint(expr, lb, ub)
     objective = spec.get('objective')
     if objective:
-        terms = [coef * variables[i] for i, coef in zip(objective['vars'], objective['coeffs'])]
+        if 'terms' in objective:
+            pairs = [(int(i), int(coef)) for i, coef in objective['terms']]
+            offset = int(objective.get('const') or 0)
+        else:
+            pairs = list(zip(objective['vars'], objective['coeffs']))
+            offset = int(objective.get('offset') or 0)
+        terms = [coef * variables[i] for i, coef in pairs]
         if terms:
-            model.Minimize(sum(terms) + int(objective.get('offset') or 0))
+            model.Minimize(sum(terms) + offset)
 
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = seconds
