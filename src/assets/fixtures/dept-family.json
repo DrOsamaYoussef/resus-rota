@@ -1,0 +1,102 @@
+{
+  "id": "dept-family",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "AM",
+      "AM2",
+      "PM",
+      "PM2"
+    ],
+    "2": [
+      "AM",
+      "AM2",
+      "PM",
+      "PM2"
+    ],
+    "3": [
+      "AM",
+      "AM2",
+      "PM",
+      "PM2"
+    ],
+    "4": [
+      "AM",
+      "AM2",
+      "PM",
+      "PM2"
+    ],
+    "5": [
+      "AM",
+      "AM2",
+      "PM",
+      "PM2"
+    ],
+    "6": [
+      "AM",
+      "AM2",
+      "PM",
+      "PM2"
+    ],
+    "7": [
+      "AM",
+      "AM2",
+      "PM",
+      "PM2"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "AM",
+      "label": "Early",
+      "start": "08:00",
+      "end": "14:00"
+    },
+    {
+      "code": "AM2",
+      "label": "Late morning",
+      "start": "09:00",
+      "end": "15:00"
+    },
+    {
+      "code": "PM",
+      "label": "Late",
+      "start": "16:00",
+      "end": "22:00"
+    },
+    {
+      "code": "PM2",
+      "label": "Late two",
+      "start": "17:00",
+      "end": "23:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-one",
+      "name": "Dr One",
+      "targetShifts": 14
+    },
+    {
+      "id": "doc-two",
+      "name": "Dr Two",
+      "targetShifts": 14
+    },
+    {
+      "id": "doc-three",
+      "name": "Dr Three",
+      "targetShifts": 14
+    },
+    {
+      "id": "doc-four",
+      "name": "Dr Four",
+      "targetShifts": 14
+    }
+  ]
+}

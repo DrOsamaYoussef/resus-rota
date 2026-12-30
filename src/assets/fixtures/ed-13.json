@@ -1,0 +1,21 @@
+{
+  "id": "ed",
+  "name": "Department ed",
+  "hospital": "Example Hospital",
+  "weekendDays": [],
+  "coverage": {},
+  "shiftCodes": [
+    {
+      "code": "A",
+      "start": "08:00",
+      "end": "16:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doctor",
+      "name": "Doctor Example",
+      "targetShifts": 10
+    }
+  ]
+}

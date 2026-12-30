@@ -1,0 +1,72 @@
+{
+  "id": "dept",
+  "name": "Emergency",
+  "hospital": "Example Hospital",
+  "weekendDays": [
+    5,
+    6
+  ],
+  "coverage": {
+    "1": [
+      "A",
+      "C"
+    ],
+    "2": [
+      "A",
+      "C"
+    ],
+    "3": [
+      "A",
+      "C"
+    ],
+    "4": [
+      "A",
+      "C"
+    ],
+    "5": [
+      "A",
+      "C"
+    ],
+    "6": [
+      "A",
+      "C"
+    ],
+    "7": [
+      "A",
+      "C"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Morning",
+      "start": "07:00",
+      "end": "15:00"
+    },
+    {
+      "code": "C",
+      "label": "Night",
+      "start": "23:00",
+      "end": "07:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "d1",
+      "name": "Dr. One",
+      "targetShifts": 12,
+      "leave": [
+        {
+          "__type__": "LeaveRange",
+          "from": "2027-01-05",
+          "to": "2027-01-07"
+        }
+      ]
+    },
+    {
+      "id": "d2",
+      "name": "Dr. Two",
+      "targetShifts": 12
+    }
+  ]
+}

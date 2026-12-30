@@ -1,0 +1,13 @@
+{
+  "id": "dept-half",
+  "name": "New Department",
+  "hospital": "Example Hospital",
+  "headName": "",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {},
+  "shiftCodes": [],
+  "doctors": []
+}

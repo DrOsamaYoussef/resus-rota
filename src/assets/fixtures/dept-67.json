@@ -1,0 +1,51 @@
+{
+  "id": "dept-67",
+  "name": "Absence",
+  "hospital": "Test",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "A"
+    ],
+    "2": [
+      "A"
+    ],
+    "3": [
+      "A"
+    ],
+    "4": [
+      "A"
+    ],
+    "5": [
+      "A"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "start": "07:00",
+      "end": "19:00",
+      "distributable": true
+    }
+  ],
+  "doctors": [
+    {
+      "id": "d1",
+      "name": "Dr One",
+      "targetShifts": 12
+    },
+    {
+      "id": "d2",
+      "name": "Dr Two",
+      "targetShifts": 12
+    },
+    {
+      "id": "d3",
+      "name": "Dr Three",
+      "targetShifts": 12
+    }
+  ]
+}

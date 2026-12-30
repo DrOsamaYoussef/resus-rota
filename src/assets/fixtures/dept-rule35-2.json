@@ -1,0 +1,68 @@
+{
+  "id": "dept-rule35",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "A"
+    ],
+    "2": [
+      "A"
+    ],
+    "3": [
+      "A"
+    ],
+    "4": [
+      "A"
+    ],
+    "5": [
+      "A"
+    ],
+    "6": [
+      "A"
+    ],
+    "7": [
+      "A"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Day",
+      "start": "08:00",
+      "end": "20:00",
+      "distributable": true
+    }
+  ],
+  "rules": {
+    "maxConsecutiveShifts": 5,
+    "maxConsecutiveNights": 4,
+    "minRestHours": 11,
+    "overtimeDays": [
+      "2027-02-01",
+      "2027-02-02",
+      "2027-02-03",
+      "2027-02-04",
+      "2027-02-05"
+    ]
+  },
+  "doctors": [
+    {
+      "id": "d1",
+      "name": "Dr 1",
+      "targetShifts": 5,
+      "overtimeShifts": 0
+    },
+    {
+      "id": "d2",
+      "name": "Dr 2",
+      "targetShifts": 5,
+      "overtimeShifts": 0
+    }
+  ]
+}

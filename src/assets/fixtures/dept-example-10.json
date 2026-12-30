@@ -1,0 +1,38 @@
+{
+  "id": "dept-example",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [],
+  "coverage": {
+    "1": [
+      "A"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "start": "07:00",
+      "end": "15:00",
+      "distributable": true
+    },
+    {
+      "code": "B*",
+      "start": "19:00",
+      "end": "03:00",
+      "night": true,
+      "distributable": true
+    }
+  ],
+  "rules": {
+    "minRestHours": 11,
+    "noBackwardShiftWithoutDayOff": true
+  },
+  "doctors": [
+    {
+      "id": "doc-alpha",
+      "name": "Dr Alpha",
+      "targetShifts": 2
+    }
+  ]
+}
