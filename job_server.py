@@ -126,7 +126,12 @@ def _run(job_id, payload):
         fixed = payload.get('fixedAssignments') or []
         surplus = payload.get('surplus') or {}
         overtime = payload.get('overtime') or None
-        previous_family = payload.get('previousFamily') or None
+        # previousFamily is gone from the engine's API by the head's decision of
+        # 30 December 2026: the family reaches the engine through lastShift, and a
+        # parameter nobody sets is a trap. This server used to normalise it and
+        # hand it to solve(), which no longer takes it - every POST answered 400
+        # and the deploy was rolled back. A client that still sends it is ignored
+        # rather than refused, so an older app build keeps working.
         # Rule 16: the month before is read, not typed. The app sends the nights
         # each doctor carried and the last shift he worked in the previous month.
         # This server read neither, so every month solved here started from
@@ -137,7 +142,6 @@ def _run(job_id, payload):
         result = cpsat_engine.solve(config, year, month, time_limit=limit,
                                     seed=seed, fixed=fixed, surplus=surplus,
                                     overtime=overtime,
-                                    previous_family=previous_family,
                                     carried_nights=carried_nights,
                                     last_shift=last_shift)
         if fixed and result.get('status') not in ('OPTIMAL', 'FEASIBLE'):
@@ -241,8 +245,6 @@ class Handler(BaseHTTPRequestHandler):
             payload['overtime'] = cpsat_engine.normalize_overtime(
                 payload['config'], int(payload['year']), int(payload['month']),
                 payload.get('overtime'))
-            cpsat_engine.normalize_previous_family(
-                payload['config'], payload.get('previousFamily'))
             cpsat_engine.normalize_family_boundary(payload['config'])
         except Exception as error:  # noqa: BLE001
             self._send(400, {'error': f'bad request: {error}'})
