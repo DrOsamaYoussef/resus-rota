@@ -1149,13 +1149,17 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
                     began = _edge_start(dates[0], codes[c]['start'])
                     if began is not None:
                         gap = (began - ended).total_seconds() / 60
-                        if gap < min_rest * 60:
+                        # A fixed post on the first day is the head's own record
+                        # (rule 27): the rest it breaks is reported, not used to
+                        # make the month impossible.
+                        if gap < min_rest * 60 and (i, 0, c) not in fixed_pairs:
                             m.Add(x[i, 0, c] == 0)
                 prev_code = codes.get(tail.get('code'))
                 day_before = (datetime.date(year, month, 1)
                               - datetime.timedelta(days=1)).isoformat()
                 if (no_backward and prev_code and tail.get('date') == day_before
-                        and codes[c]['start'] < prev_code['start']):
+                        and codes[c]['start'] < prev_code['start']
+                        and (i, 0, c) not in fixed_pairs):
                     m.Add(x[i, 0, c] == 0)
                 # Rule 44: a month that ended on nights opens on nights. That is
                 # a preference, not a prohibition: the rule says the gathering
@@ -1190,6 +1194,14 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
             for cp in pcode[d]:
                 for cn in pcode[d + 1]:
                     if (i, d, cp) in x and (i, d + 1, cn) in x:
+                        # Two fixed posts on consecutive days are the head's own
+                        # record (rule 27). The live service honours them and
+                        # reports the rule they break; refusing the month instead
+                        # is the one thing a record must never cause. Everything
+                        # else still has to respect rest.
+                        if ((i, d, cp) in fixed_pairs
+                                and (i, d + 1, cn) in fixed_pairs):
+                            continue
                         backward = (no_backward
                                     and codes[cn]['start'] < codes[cp]['start'])
                         if backward or not rest_ok(codes[cp], codes[cn], min_rest):

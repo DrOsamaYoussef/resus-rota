@@ -342,4 +342,23 @@ class T(unittest.TestCase):
         self.assertEqual(out[0]['doctorId'],'a1')
         self.assertEqual(out[0]['date'],'2027-02-02')
 
+    def test_a_fixed_post_that_breaks_rest_still_builds_the_month(self):
+        # Rule 27: a fixed post is a hard record, not a hint - the head wrote it
+        # himself. The live service honours it and reports the rule it broke; this
+        # engine used to make the month impossible instead, which is the one thing
+        # a record must never do. On the oracle's own department (a night on 1 Feb
+        # and a day on 2 Feb for the same doctor) the month must build and the
+        # breach must be named.
+        import json as _json
+        p=_json.load(open('/workspace/oracleG.json'))
+        live=_json.load(open('/workspace/oracleG_out.json'))['result']
+        r=e.solve(p['config'],2027,2,time_limit=15,seed=p.get('seed',202705))
+        self.assertIn(r['status'],('OPTIMAL','FEASIBLE'))
+        self.assertGreater(len(r.get('assignments') or []),0)
+        mine=[b for b in (r.get('fixedBreaches') or []) if b['rule']==41]
+        theirs=[b for b in (live.get('fixedBreaches') or []) if b['rule']==41]
+        self.assertEqual(len(mine),len(theirs))
+        self.assertEqual(mine[0]['doctorId'],theirs[0]['doctorId'])
+        self.assertEqual(mine[0]['date'],theirs[0]['date'])
+
 if __name__=='__main__': unittest.main()
