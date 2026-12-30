@@ -25,6 +25,19 @@ from ortools.sat.python import cp_model
 SOLVER_VERSION = 'ortools-9.15.6755/cpsat-1'
 
 
+def _ordered(codes):
+    """The shift codes of one day, in a fixed order.
+
+    `set(posts[d])` was iterated here to build the model, and Python hashes
+    strings with a per-process random key: the constraints and the variables
+    went into CP-SAT in a different order on every run, the search took a
+    different path, and the same input handed back a different month - 99 of
+    124 slots apart with objectives one apart. Sorted, the build is the same
+    every time.
+    """
+    return sorted(set(codes))
+
+
 def hhmm(s):
     h, m = s.split(':')
     return int(h) * 60 + int(m)
@@ -609,13 +622,13 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
     x = {}
     for i in range(D):
         for d in range(n_days):
-            for c in set(posts[d]):
+            for c in _ordered(posts[d]):
                 x[i, d, c] = m.NewBoolVar(f'x_{i}_{d}_{c}')
     work = {}
     for i in range(D):
         for d in range(n_days):
             w = m.NewBoolVar(f'w_{i}_{d}')
-            terms = [x[i, d, c] for c in set(posts[d]) if (i, d, c) in x]
+            terms = [x[i, d, c] for c in _ordered(posts[d]) if (i, d, c) in x]
             m.Add(sum(terms) == w)
             work[i, d] = w
 
@@ -640,7 +653,7 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
     block_start = {}
     for i in range(D):
         for d in range(n_days):
-            for c in set(posts[d]):
+            for c in _ordered(posts[d]):
                 if (i, d, c) not in x:
                     continue
                 s = m.NewBoolVar(f'bs_{i}_{d}_{c}')
@@ -665,7 +678,7 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
     give = {}
     uncovered = {}
     for d in range(n_days):
-        for c in set(posts[d]):
+        for c in _ordered(posts[d]):
             need = posts[d].count(c)
             holders = [x[i, d, c] for i in range(D) if (i, d, c) in x]
             if cover_slack:
@@ -697,13 +710,13 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
         allowed = doc.get('allowedCodes') or []
         if allowed:
             for d in range(n_days):
-                for c in set(posts[d]):
+                for c in _ordered(posts[d]):
                     if c not in allowed and (i, d, c) in x:
                         m.Add(x[i, d, c] == 0)
         if doc.get('worksWeekends') is False:
             for d in range(n_days):
                 if datetime.date(year, month, d + 1).isoweekday() in weekend_wd:
-                    for c in set(posts[d]):
+                    for c in _ordered(posts[d]):
                         if (i, d, c) in x:
                             m.Add(x[i, d, c] == 0)
 
@@ -726,7 +739,7 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
         info = availability[doc.get('id')]
         for d, ds in enumerate(dates):
             if ds < info['start'] or ds in info['blocked']:
-                for c in set(posts[d]):
+                for c in _ordered(posts[d]):
                     if (i, d, c) in x:
                         m.Add(x[i, d, c] == 0)
 
@@ -735,7 +748,7 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
             m.Add(sum(work[i, s + k] for k in range(max_run + 1)) <= max_run)
         for s in range(n_days - max_nights):
             window = [x[i, d, c] for d in range(s, s + max_nights + 1)
-                      for c in set(posts[d])
+                      for c in _ordered(posts[d])
                       if (i, d, c) in x and is_night(c)]
             if window:
                 m.Add(sum(window) <= max_nights)
@@ -746,8 +759,8 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
     # backwards).
     for i in range(D):
         for d in range(n_days - 1):
-            for cp in set(posts[d]):
-                for cn in set(posts[d + 1]):
+            for cp in _ordered(posts[d]):
+                for cn in _ordered(posts[d + 1]):
                     if (i, d, cp) in x and (i, d + 1, cn) in x:
                         backward = codes[cn]['start'] < codes[cp]['start']
                         if backward or not rest_ok(codes[cp], codes[cn], min_rest):
@@ -773,7 +786,7 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
             # ended.
             room = int(max_run) - trailing_days
             if room <= 0:
-                for c in set(posts[0]):
+                for c in _ordered(posts[0]):
                     if (i, 0, c) in x:
                         m.Add(x[i, 0, c] == 0)
             else:
@@ -782,19 +795,19 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
         if trailing_nights:
             room = int(max_nights) - trailing_nights
             if room <= 0:
-                for c in set(posts[0]):
+                for c in _ordered(posts[0]):
                     if (i, 0, c) in x and is_night(c):
                         m.Add(x[i, 0, c] == 0)
             else:
                 head = range(min(n_days, room + 1))
                 window = [x[i, j, c] for j in head
-                          for c in set(posts[j])
+                          for c in _ordered(posts[j])
                           if (i, j, c) in x and is_night(c)]
                 if window:
                     m.Add(sum(window) <= room)
         prev_code = codes.get(info.get('code'))
         if prev_code and (info.get('end') or prev_code):
-            for c in set(posts[0]):
+            for c in _ordered(posts[0]):
                 if (i, 0, c) not in x:
                     continue
                 backward = codes[c]['start'] < prev_code['start']
@@ -819,7 +832,7 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
     max_hours_month = rules.get('maxHoursPerMonth')
     max_off_row = rules.get('maxDaysOffInRow')
     for i in range(D):
-        terms_all = [(d, c) for d in range(n_days) for c in set(posts[d])
+        terms_all = [(d, c) for d in range(n_days) for c in _ordered(posts[d])
                      if (i, d, c) in x]
         # Rule 29's ceilings are counted in minutes. int(dur / 60) threw away
         # the half hour: an 8.5-hour shift counted as 8, so a 42.5-hour week
@@ -892,7 +905,7 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
             # Overtime may only land on the days the card sets aside, so the work
             # outside those days cannot exceed his own number.
             outside = [x[i, d, c] for d, ds in enumerate(dates) if ds not in card_days
-                       for c in set(posts[d]) if (i, d, c) in x]
+                       for c in _ordered(posts[d]) if (i, d, c) in x]
             if outside:
                 m.Add(sum(outside) <= max(target, pinned_outside.get(i, 0)))
 
@@ -921,7 +934,7 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
 
     nights = {}
     for i in range(D):
-        terms = [x[i, d, c] for d in range(n_days) for c in set(posts[d])
+        terms = [x[i, d, c] for d in range(n_days) for c in _ordered(posts[d])
                  if (i, d, c) in x and is_night(c)]
         v = m.NewIntVar(0, n_days, f'nights_{i}')
         m.Add(v == sum(terms))
@@ -993,7 +1006,7 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
     if weekend_eligible and weekend_days:
         wk = {}
         for i in range(D):
-            terms = [x[i, d, c] for d in weekend_days for c in set(posts[d])
+            terms = [x[i, d, c] for d in weekend_days for c in _ordered(posts[d])
                      if (i, d, c) in x]
             v = m.NewIntVar(0, len(weekend_days), f'weekend_{i}')
             m.Add(v == sum(terms))
