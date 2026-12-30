@@ -1761,7 +1761,12 @@ def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,
         if (best.get('status') in ('OPTIMAL', 'FEASIBLE')
                 and (best.get('uncoveredCount') or 0) <= gap):
             break
-    # Rule 40: a search that cannot say what it tried is a search nobody can audit.
+    # Rule 40, in the document's own words: how many blocks a doctor works and how
+    # long each one is belongs to the department, and the app tries more than one
+    # and says which gave the fairest distribution. Rule 51 adds the other half:
+    # before a month is called short, the reasons must be tried and what blocked the
+    # solution must be named. So every arrangement carries its own numbers and the
+    # reason it was kept or refused, and the reason says which rule it answers to.
     # Every arrangement is listed with its own numbers and the reason it was kept or
     # refused, and a month that was never re-tried says why not.
     arrangements = []
@@ -1778,21 +1783,21 @@ def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,
                 if gap and (result.get('uncoveredCount') or 0) <= gap:
                     entry['reason'] = ('the only arrangement tried: the month is short '
                                        'by exactly its capacity gap, which no '
-                                       'arrangement can change')
+                                       'arrangement can change (rule 32)')
                 else:
-                    entry['reason'] = 'the only arrangement tried'
+                    entry['reason'] = 'the only arrangement tried (rule 51)'
             else:
-                entry['reason'] = f'the best of {len(tried)}'
+                entry['reason'] = f'the best of {len(tried)} (rule 40)'
         else:
             kept = best or {}
             if result.get('status') not in ('OPTIMAL', 'FEASIBLE'):
-                entry['reason'] = 'refused: the month could not be built'
+                entry['reason'] = 'refused: the month could not be built (rule 51)'
             elif (result.get('uncoveredCount') or 0) > (kept.get('uncoveredCount') or 0):
-                entry['reason'] = 'refused: more posts left empty'
+                entry['reason'] = 'refused: more posts left empty (rule 51)'
             elif (result.get('objective') or 0) > (kept.get('objective') or 0):
-                entry['reason'] = 'refused: a higher score for the same month'
+                entry['reason'] = 'refused: a higher score for the same month (rule 40)'
             else:
-                entry['reason'] = 'refused: no better than the month kept'
+                entry['reason'] = 'refused: no better than the month kept (rule 40)'
         if item['relaxed']:
             entry['relaxed'] = True
         arrangements.append(entry)

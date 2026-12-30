@@ -194,4 +194,76 @@ class T(unittest.TestCase):
         # engine derives Enas's 8 by itself from this same record, and with
         # keepFullShareOnLeave set the month reports her shortfall as rule 23.
 
+    def test_pin_on_a_leave_day_is_refused_by_name(self):
+        # T07/T13. A pin is a hard record, so a pin on a day the doctor is on leave
+        # must be refused with the doctor named - not executed, and not dropped in
+        # silence. The same pin on a working day is still honoured.
+        c=cfg(4)
+        c['doctors'][0]['leave']=[{'from':'2027-02-03','to':'2027-02-05'}]
+        with self.assertRaises(ValueError) as caught:
+            e.normalize_fixed(c,2027,2,[{'date':'2027-02-04','code':'D','doctorId':'p0'}])
+        self.assertIn('p0',str(caught.exception))
+        self.assertIn('unavailable',str(caught.exception))
+        self.assertEqual(len(e.normalize_fixed(c,2027,2,
+                         [{'date':'2027-02-09','code':'D','doctorId':'p0'}])),1)
+
+    def test_holidays_are_counted_like_a_weekend_day(self):
+        # T29. Rule 25: a holiday is counted in fairness like a weekend day. Monday
+        # 4 January 2027 is a working day by the calendar, so without the holiday
+        # list it is not a fair day; with it, it is.
+        plain=e.fair_days(2027,1,{5,6})
+        self.assertNotIn(3,plain)
+        with_holiday=e.fair_days(2027,1,{5,6},['2027-01-04'])
+        self.assertIn(3,with_holiday)
+
+    def test_a_broken_config_says_what_is_wrong(self):
+        # T27. A bad config is refused with a sentence, not a KeyError from a line
+        # number the head cannot read.
+        for bad, words in (({}, 'shiftCodes'), ({'shiftCodes':[]}, 'shiftCodes')):
+            with self.assertRaises(ValueError) as caught:
+                e.validate_config(bad)
+            self.assertIn(words,str(caught.exception))
+
+    def test_last_shift_reaches_the_relaxed_attempt(self):
+        # T18/T19. When the month cannot be built as asked, the second attempt lets
+        # posts stay empty - and it must still carry the previous month's tail, or
+        # the relaxed month silently drops the boundary and breaks the run cap.
+        tail={'p0':{'date':'2027-01-31','code':'E','end':'2027-02-01T07:00',
+                    'trailingNights':1,'trailingWorkDays':1}}
+        r=e._solve_once(cfg(4),2027,2,time_limit=8,seed=1,allow_uncovered=True,
+                        last_shift=tail)
+        entry=[b for b in (r.get('boundary') or []) if b.get('doctorId')=='p0']
+        self.assertTrue(entry, 'the relaxed attempt dropped last_shift entirely')
+        self.assertTrue(entry[0].get('known'))
+        self.assertEqual(entry[0].get('date'),'2027-01-31')
+
+    def test_a_refusal_names_its_rule(self):
+        # T14. A refusal that says what happened but not which rule it answers to
+        # leaves the head guessing at a policy. Rule 51 requires the reason to be
+        # named when a month is short; rule 40 requires the app to try more than one
+        # arrangement and say which was fairest. Both must appear by number.
+        c=cfg(1)
+        for d in c['doctors']: d['targetShifts']=12
+        r=run(c)
+        reasons=[a.get('reason') or '' for a in (r.get('arrangements') or [])]
+        self.assertTrue(reasons)
+        self.assertTrue(any('rule 51' in x or 'rule 40' in x or 'rule 32' in x
+                            for x in reasons), reasons)
+        for x in reasons:
+            self.assertIn('rule ', x, f'a reason with no rule number: {x!r}')
+
+    def test_hours_are_minutes_not_truncated(self):
+        # T21. Hours were said to be truncated. They are not: the month counts
+        # minutes and only prints hours, and the ceiling is reported against its own
+        # setting name without ever making the month unclean (rules 11 and 39).
+        c=cfg(4)
+        for d in c['doctors']: d['targetShifts']=4
+        c['rules']['maxHoursPerDay']=11
+        r=run(c)
+        self.assertIn(r['status'],('OPTIMAL','FEASIBLE'))
+        over=[b for b in r['breaches'] if b.get('setting')=='maxHoursPerDay']
+        self.assertTrue(over)
+        self.assertTrue(all(b['severity']=='soft' for b in over))
+        self.assertIn('12.0h', over[0]['detail'])
+
 if __name__=='__main__': unittest.main()
