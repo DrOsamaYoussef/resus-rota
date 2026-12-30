@@ -62,6 +62,15 @@ List<String> hardBreachesOf(DepartmentConfig config, MonthSchedule schedule) {
 /// the stored table is what the department works from.
 const String solverVersion = 'local-greedy-1';
 
+/// Whether the search narrates itself. Off by default: the tabu walk used to
+/// print one line per walk from production code, and a single widget test
+/// collected 2,651 of them - noise on every generate the doctor runs, and a
+/// stdout write on the page's own thread. Turn it on for a diagnosis with
+/// `--dart-define=RESUS_TRACE_SEARCH=true`; the step count the walk reports
+/// then comes from the trace, not from the screen.
+const bool traceSearch =
+    bool.fromEnvironment('RESUS_TRACE_SEARCH', defaultValue: false);
+
 /// The term the gathering pass accepts a move on that is not about the month's
 /// switches. It is here, public and pure, so a test can state it exactly instead
 /// of inferring it from a generated month: a guard that can only be observed
@@ -3484,9 +3493,11 @@ class _Attempt {
             }
           }
           restoreTable(bestTable);
-          // ignore: avoid_print
-          print('TABU steps=$steps admissible=$admissible '
-              'worst=${bestSeenMax.toStringAsFixed(2)}');
+          if (traceSearch) {
+            // ignore: avoid_print
+            print('TABU steps=$steps admissible=$admissible '
+                'worst=${bestSeenMax.toStringAsFixed(2)}');
+          }
           return;
         }
         final slotX = _slotFor(rotX, rotCode, rotH);
