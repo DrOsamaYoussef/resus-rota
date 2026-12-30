@@ -835,13 +835,28 @@ def validate_month(config, year, month, result, last_shift=None, surplus=None):
         minutes = [span(days[ds])[1]
                    if ds in days and not codes[days[ds]].get('noHours') else 0
                    for ds in dates]
+        # A ceiling of hours is a setting, not a rule: rules 11 and 39 keep the
+        # ceilings reported and out of the hard set, and the document sets no
+        # maximum of hours at all. It is measured against its own setting name so
+        # the screen can say which one, and it never makes a month unclean.
         for key, windows in (
                 ('maxHoursPerDay', minutes),
                 ('maxHoursPerWeek', [sum(minutes[k:k + 7])
                                      for k in range(len(dates) - 6)]),
                 ('maxHoursPerMonth', [sum(minutes)])):
             if rules.get(key) and max(windows) > rules[key] * 60:
-                add('hard', 29, f'{max(windows) / 60:.1f}h over {key}', who)
+                out.append({'severity': 'soft', 'rule': 0, 'setting': key,
+                            'detail': f'{max(windows) / 60:.1f}h over {key}',
+                            'doctorId': who, 'date': None})
+        # Rule 29: the floor in hours is a check on the number, compared to the
+        # panel's minimum and reported as a warning when a doctor falls under it.
+        # A code with no hours adds nothing (rule 29, second paragraph).
+        floor_hours = rules.get('minHoursPerMonth')
+        if floor_hours:
+            worked_hours = sum(minutes)
+            if worked_hours < floor_hours * 60:
+                add('soft', 29, f'{worked_hours / 60:.1f}h under a floor of '
+                                f'{floor_hours}h', who)
 
         quota = doctor_quota(doc, year, month, dates, info['blocked'],
                              bool(rules.get('targetsAlreadyProrated')))
@@ -1140,10 +1155,14 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
                 if (no_backward and prev_code and tail.get('date') == day_before
                         and codes[c]['start'] < prev_code['start']):
                     m.Add(x[i, 0, c] == 0)
-                # Rule 44: a month that ended on nights opens on nights, so his
-                # first shift here cannot be a day shift.
-                if is_night(tail.get('code')) and not is_night(c):
-                    m.Add(x[i, 0, c] == 0)
+                # Rule 44: a month that ended on nights opens on nights. That is
+                # a preference, not a prohibition: the rule says the gathering
+                # "moves with it when fairness takes precedence" (43 and 44), the
+                # real rest between a night and the next morning is rule 41's
+                # arithmetic and is already enforced by rest_ok above, and rule 45
+                # puts the cover above the fairness stage. The switch is counted
+                # and priced in _shape_terms, so a month that opens on the wrong
+                # family still builds and the cost is reported.
 
             # Rule 38, nights: the run already has trailing_nights behind it.
             allowed_nights = max(0, max_nights - trailing_nights)
@@ -1187,29 +1206,15 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
         if length <= 0:
             length += 24 * 60
         dur[code] = length
-    max_hours_day = rules.get('maxHoursPerDay')
-    max_hours_week = rules.get('maxHoursPerWeek')
-    max_hours_month = rules.get('maxHoursPerMonth')
-    max_off_row = rules.get('maxDaysOffInRow')
-    for i in range(D):
-        terms_all = [(d, c) for d in range(n_days) for c in pcode[d]
-                     if (i, d, c) in x]
-        if max_hours_day:
-            for d in range(n_days):
-                terms = [(dd, c) for (dd, c) in terms_all if dd == d]
-                if terms:
-                    m.Add(sum(dur[c] * x[i, dd, c]
-                              for (dd, c) in terms) <= int(round(max_hours_day * 60)))
-        if max_hours_week:
-            for start in range(0, n_days - 6):
-                terms = [(dd, c) for (dd, c) in terms_all
-                         if start <= dd < start + 7]
-                if terms:
-                    m.Add(sum(dur[c] * x[i, dd, c]
-                              for (dd, c) in terms) <= int(round(max_hours_week * 60)))
-        if max_hours_month:
-            m.Add(sum(dur[c] * x[i, dd, c]
-                      for (dd, c) in terms_all) <= int(round(max_hours_month * 60)))
+    # The hours ceilings (maxHoursPerDay, maxHoursPerWeek, maxHoursPerMonth) are
+    # NOT constraints. They were enforced here as hard inequalities and carried a
+    # citation to rule 29, which is the opposite rule: a MINIMUM of hours,
+    # compared to the panel's floor and reported as a warning. No rule in the
+    # document sets a maximum of hours at all. Rule 11 and rule 39 settle what a
+    # ceiling is for: the block ceilings and the days-off cap are reported and
+    # never make a month short, and the engine already treats them that way. The
+    # hours ceilings now follow the same shape - measured in validate_month and
+    # shown against their own setting name, never allowed to fail a month.
         # Rule 39's days-off cap is reported, not enforced (rules 37 and 39, and
         # rule 11: the engine does not relax or add of its own accord). The
         # validator measures it and the month screen shows it.
