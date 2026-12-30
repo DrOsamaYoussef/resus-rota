@@ -1269,6 +1269,181 @@ def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,
     return best
 
 
+def validate_month(config, year, month, result):
+    """Check a built month against the hard rules, and name every breach.
+
+    Rule 9 says the check reads the same numbers the plan used, and rule 10 says
+    a month that cannot hold its numbers is reported as short rather than
+    relaxed. Until now the engine returned a status and nothing else, so a month
+    that broke a hard rule looked exactly like one that did not, and the only
+    judgement was outside the engine. Each breach here carries the rule it
+    breaks and the numbers behind it, so a refusal can say which rule failed.
+
+    Returns a list of {'rule': ..., 'detail': ...}; empty means no breach found.
+    """
+    rules = config.get('rules') or {}
+    codes = {c['code']: c for c in (config.get('shiftCodes') or [])}
+    doctors = config.get('doctors') or []
+    assigns = result.get('assignments') or []
+    breaches = []
+
+    def dur(code):
+        c = codes.get(code) or {}
+        try:
+            a, b = hhmm(c['start']), hhmm(c['end'])
+        except (KeyError, ValueError):
+            return 0
+        d = b - a
+        return d if d > 0 else d + 24 * 60
+
+    def night(code):
+        c = codes.get(code) or {}
+        if c.get('night') is not None:
+            return bool(c.get('night'))
+        try:
+            return hhmm(c['start']) >= hhmm(rules.get('nightStart', '18:00'))
+        except (KeyError, ValueError):
+            return False
+
+    if not assigns:
+        return [{'rule': '10', 'detail': 'the result carries no assignments'}]
+
+    dates = sorted({a['date'] for a in assigns})
+    per_doc = {}
+    for a in assigns:
+        per_doc.setdefault(a['doctorId'], {}).setdefault(a['date'], []).append(a['code'])
+
+    # rule 23: the doctor's number is achieved in full, unless the month is
+    # reported short for him (rule 10 - the arithmetic is stated, not hidden).
+    short = result.get('short') or {}
+    for d in doctors:
+        did = d.get('id')
+        want = d.get('targetShifts')
+        if want is None:
+            continue
+        got = sum(len(v) for v in (per_doc.get(did) or {}).values())
+        if got < want and did not in short:
+            breaches.append({'rule': '23',
+                             'detail': f'{did} holds {got} of {want} and the month does not report him short'})
+
+    # rule 20: a clinical post is covered before anything else.
+    cover = config.get('coverage') or {}
+    weekend = set(config.get('weekendDays') or [5, 6])
+    for ds in dates:
+        try:
+            wd = datetime.date.fromisoformat(ds).isoweekday()
+        except ValueError:
+            continue
+        need = cover.get(str(wd)) or []
+        filled = [a['code'] for a in assigns if a['date'] == ds]
+        for code in need:
+            if code not in filled:
+                breaches.append({'rule': '20',
+                                 'detail': f'{ds}: post {code} is empty'})
+
+    # rules 16, 38: the run of days, and the run of nights.
+    max_run = int(rules.get('maxConsecutiveShifts') or 0)
+    max_nights = int(rules.get('maxConsecutiveNights') or 0)
+    for did, days in per_doc.items():
+        run = best = 0
+        nrun = bn = 0
+        prev = None
+        for ds in sorted(days):
+            if prev is not None:
+                gap = (datetime.date.fromisoformat(ds) - datetime.date.fromisoformat(prev)).days
+                if gap != 1:
+                    run = nrun = 0
+            prev = ds
+            run += 1
+            best = max(best, run)
+            if any(night(c) for c in days[ds]):
+                nrun += 1
+                bn = max(bn, nrun)
+            else:
+                nrun = 0
+        if max_run and best > max_run:
+            breaches.append({'rule': '16',
+                             'detail': f'{did} runs {best} days, the limit is {max_run}'})
+        if max_nights and bn > max_nights:
+            breaches.append({'rule': '16',
+                             'detail': f'{did} runs {bn} nights, the limit is {max_nights}'})
+
+    # rule 41: the rest between one shift and the next.
+    min_rest = float(rules.get('minRestHours') or 0)
+    if min_rest:
+        for did, days in per_doc.items():
+            seq = sorted(days)
+            for a, b in zip(seq, seq[1:]):
+                if (datetime.date.fromisoformat(b) - datetime.date.fromisoformat(a)).days != 1:
+                    continue
+                last = (codes.get(days[a][-1]) or {})
+                first = (codes.get(days[b][0]) or {})
+                if not last or not first:
+                    continue
+                if not rest_ok({'start': hhmm(last['start']), 'end': hhmm(last['end'])},
+                               {'start': hhmm(first['start']), 'end': hhmm(first['end'])},
+                               min_rest):
+                    breaches.append({'rule': '41',
+                                     'detail': f'{did}: {a} {days[a][-1]} into {b} {days[b][0]} '
+                                               f'leaves less than {min_rest}h of rest'})
+
+    # rule 29: the hour ceilings, counted in minutes and not in whole hours, so
+    # an eight-and-a-half-hour shift cannot slip under a forty-hour week.
+    cap_day = rules.get('maxHoursPerDay')
+    cap_week = rules.get('maxHoursPerWeek')
+    if cap_day or cap_week:
+        for did, days in per_doc.items():
+            for ds, cs in days.items():
+                mins = sum(dur(c) for c in cs)
+                if cap_day and mins > float(cap_day) * 60:
+                    breaches.append({'rule': '29',
+                                     'detail': f'{did} works {mins / 60:.1f}h on {ds}, the cap is {cap_day}h'})
+            if cap_week:
+                seq = sorted(days)
+                for i in range(len(seq)):
+                    start = datetime.date.fromisoformat(seq[i])
+                    week = [d for d in seq
+                            if 0 <= (datetime.date.fromisoformat(d) - start).days < 7]
+                    if len(week) < 7 and (datetime.date.fromisoformat(seq[-1]) - start).days < 6:
+                        continue
+                    mins = sum(dur(c) for d in week for c in days[d])
+                    if mins > float(cap_week) * 60:
+                        breaches.append({'rule': '29',
+                                         'detail': f'{did} works {mins / 60:.1f}h in the week from '
+                                                   f'{seq[i]}, the cap is {cap_week}h'})
+                        break
+
+    # rule 25: a leave is not a shift, and a holiday is not a working day.
+    holidays = set(config.get('holidays') or [])
+    for d in doctors:
+        did = d.get('id')
+        for leave in (d.get('leave') or d.get('leaves') or []):
+            if not isinstance(leave, dict):
+                continue
+            a = leave.get('from') or leave.get('start')
+            b = leave.get('to') or leave.get('end') or a
+            if not a or not b:
+                continue
+            for ds in (per_doc.get(did) or {}):
+                if a <= ds <= b:
+                    breaches.append({'rule': '25',
+                                     'detail': f'{did} is on leave {a}..{b} and holds {ds}'})
+
+    # rule 24: a doctor works the codes his row allows.
+    for d in doctors:
+        did = d.get('id')
+        allowed = d.get('allowedCodes') or []
+        if not allowed:
+            continue
+        for ds, cs in (per_doc.get(did) or {}).items():
+            for c in cs:
+                if c not in allowed:
+                    breaches.append({'rule': '24',
+                                     'detail': f'{did} works {c} on {ds}, which his row does not allow'})
+
+    return breaches
+
+
 if __name__ == '__main__':
     path, year, month = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
     limit = 60.0

@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Checks that the engine's own validator names the hard rule a month breaks.
+
+Run:  PYTHONPATH=/workspace/pylibs python3 tool/validate_month_test.py
+
+Rule 9 says the check reads the same numbers the plan used; rule 10 says a month
+that cannot hold its numbers is reported short rather than relaxed. Before this
+pass existed the engine returned a status and nothing else, so a month that broke
+a hard rule looked like one that did not and every judgement sat outside the
+engine. This test fails on that engine (validate_month is not there) and passes
+on the one that has it.
+"""
+import importlib.util
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ENGINE = os.path.join(os.path.dirname(HERE), 'cpsat_engine.py')
+
+spec = importlib.util.spec_from_file_location('engine', ENGINE)
+engine = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(engine)
+
+CFG = {
+    'rules': {'maxConsecutiveShifts': 5, 'minRestHours': 11, 'maxHoursPerWeek': 40},
+    'weekendDays': [5, 6],
+    'coverage': {str(w): ['A'] for w in range(1, 8)},
+    'shiftCodes': [{'code': 'A', 'start': '07:00', 'end': '15:30'},
+                   {'code': 'N', 'start': '23:00', 'end': '07:00', 'night': True}],
+    'doctors': [{'id': 'd1', 'targetShifts': 6, 'allowedCodes': ['A'],
+                 'leave': [{'from': '2027-01-03', 'to': '2027-01-03'}]}],
+}
+
+CFG_CLEAN = {**CFG, 'doctors': [{'id': 'd1', 'targetShifts': 3, 'allowedCodes': ['A']}]}
+
+CLEAN = {'assignments': [{'date': d, 'code': 'A', 'doctorId': 'd1'}
+                         for d in ('2027-01-04', '2027-01-05', '2027-01-06')]}
+
+BAD = {'assignments': [{'date': '2027-01-03', 'code': 'A', 'doctorId': 'd1'}] +
+                     [{'date': d, 'code': 'A', 'doctorId': 'd1'}
+                      for d in ('2027-01-04', '2027-01-05', '2027-01-06',
+                                '2027-01-07', '2027-01-08', '2027-01-09')]}
+
+failures = []
+
+
+def check(name, ok, detail=''):
+    print(('PASS' if ok else 'FAIL'), name, detail)
+    if not ok:
+        failures.append(name)
+
+
+if not hasattr(engine, 'validate_month'):
+    print('FAIL the engine has no validate_month: the check still lives outside it')
+    sys.exit(1)
+
+clean = engine.validate_month(CFG_CLEAN, 2027, 1, CLEAN)
+check('a clean month is named clean', clean == [], str(clean))
+
+bad = engine.validate_month(CFG, 2027, 1, BAD)
+rules = {b['rule'] for b in bad}
+check('the run over the limit is named (rule 16)', '16' in rules, str(bad))
+check('the hours over the cap are named (rule 29)', '29' in rules, str(bad))
+check('the shift on a leave day is named (rule 25)', '25' in rules, str(bad))
+check('every breach carries its numbers', all(b.get('detail') for b in bad))
+
+print()
+print('failures:', len(failures))
+sys.exit(1 if failures else 0)
