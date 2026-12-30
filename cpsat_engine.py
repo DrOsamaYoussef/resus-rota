@@ -16,6 +16,7 @@ not allow the engine to move. Omitted, the solve is exactly what it was before.
 import calendar
 import datetime
 import json
+import os
 import sys
 import time
 
@@ -1056,7 +1057,17 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
     solver = cp_model.CpSolver()
     solver.parameters.num_search_workers = 1
     solver.parameters.random_seed = seed if seed is not None else 0
-    solver.parameters.max_time_in_seconds = time_limit
+    # The stop that repeats. CP-SAT counts deterministic time in its own units,
+    # so the same model on the same build stops at the same place whatever else
+    # the machine is doing. A wall-clock stop does not: the same month stopped
+    # at 482 s on one run and at the 600 s cap on the next, and the two months
+    # differed in 99 of 124 slots with objectives one apart. The clock stays
+    # only as a safety cap, high enough that it is not what ends the search.
+    det_budget = float(os.environ.get('ENGINE_DET_BUDGET') or 0)
+    wall_cap = float(os.environ.get('ENGINE_WALL_CAP') or 0)
+    if det_budget > 0:
+        solver.parameters.max_deterministic_time = det_budget
+    solver.parameters.max_time_in_seconds = wall_cap if wall_cap > 0 else time_limit
     started = time.time()
     status = solver.Solve(m)
     elapsed = time.time() - started
