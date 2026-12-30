@@ -87,6 +87,27 @@ class RemoteEngine implements MonthEngine {
   /// The job lives beside the solve address: /solve/<id>.
   Uri _jobUri(String id) => Uri.parse('${_solveUri.toString()}/$id');
 
+  /// The engine the server says it is running, or null when it cannot be asked.
+  ///
+  /// Never throws: an offline phone has no health to read, and a month is still
+  /// allowed to be built by an engine that is proven current - which is only
+  /// provable when this answers.
+  Future<String?> fetchEngineDigest() async {
+    final base = endpoint.toString().replaceAll(RegExp(r'/solve/?$'), '');
+    try {
+      final response = await _client
+          .get(Uri.parse('$base/health'))
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return null;
+      final body = jsonDecode(response.body);
+      if (body is! Map) return null;
+      final digest = body['engineDigest'] ?? body['sourceDigest'];
+      return digest is String && digest.isNotEmpty ? digest : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Future<MonthSchedule> generate(DepartmentConfig config, int year, int month,
       {int seed = 0,

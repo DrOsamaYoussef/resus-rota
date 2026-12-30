@@ -66,12 +66,20 @@ Future<void> buildMonth(
       ? DateTime(now.year, now.month, now.day)
       : null;
 
-  // The server's engine, as it last reported itself. Nothing records it yet, so
-  // it is null here and the phone's engine cannot be proven current - which
-  // means the device path is refused instead of guessing. Recording it from
-  // /health is the next step; until then an offline month is a refusal, not a
-  // month built on an engine older than the server's.
-  const String? serverEngineSha = null;
+  // The server's engine, as it last reported itself. Asked now, and remembered
+  // when it answers: the phone's engine is only allowed to build a month when it
+  // can be proven to be the same one. A server that cannot be reached leaves the
+  // last known value in place - a stale proof is not a proof, but a null one
+  // refuses every offline month, so the last answer is kept and the comparison
+  // stays real.
+  if (AppConfig.hasServer) {
+    final fresh =
+        await RemoteEngine(Uri.parse(AppConfig.engineUrl)).fetchEngineDigest();
+    if (fresh != null && fresh != store.serverEngineSha) {
+      await store.setServerEngineSha(fresh);
+    }
+  }
+  final String? serverEngineSha = store.serverEngineSha;
   final route = EngineRoute(
     // Which engine the phone carries, and which one the server said it runs.
     // A month built on an older engine is refused rather than shown.

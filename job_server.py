@@ -6,7 +6,14 @@ deliberate: a proxied Cloudflare zone cuts a request at 125 seconds, and a hard
 month can take minutes, so nothing is answered inside one long request.
 
 Endpoints
-    GET  /health                 -> {"ok": true, "solver": "..."}
+    While the container is not ready the Worker in front of it answers
+    503 {"status": "waking", "retryAfterSeconds": 5} with Retry-After, so a
+    request that arrives during a rollout is told to wait rather than failing
+    as a broken connection. Nothing here answers that: it never reaches us.
+
+    GET  /health                 -> {"ok": true, "solver": "...",
+                                    "imageRevision": "...",
+                                    "sourceDigest": "..."}
     POST /solve                  -> 202 {"jobId": "..."}
          body: {"config": {...}, "year": 2027, "month": 1, "seed": 202701,
                 "fixedAssignments": [{"date": "2027-01-03", "code": "A",
@@ -48,31 +55,52 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import cpsat_engine
 
-# The revision of the image that is actually serving. The deploy sets it, so
-# /health proves which image is running instead of saying "unknown"; the default
-# is the last revision bumped by hand (21 Dec: added to prove the Workers Builds
-# image route).
-ENGINE_REVISION = os.environ.get('ENGINE_REVISION') or 'rev-2026-12-21-i'
+# What /health reports as the image it is running. It is the value the build hands
+# in, never a string kept here: a label someone has to remember to bump reads the
+# same for two different engines, which is worse than no label at all. With none
+# handed in it says unknown, and sourceDigest below still tells two images apart.
+ENGINE_REVISION = (os.environ.get('ENGINE_REVISION') or '').strip() or 'unknown'
 
 
 def _source_digest():
-    """A digest of the code that is running, so /health can be compared with a
-    tree: the same two files in the same order give the same twelve characters.
-    The deploy cannot fake it, and a tree that differs from the image shows it."""
-    h = hashlib.sha256()
-    here = os.path.dirname(os.path.abspath(__file__))
-    for name in ('cpsat_engine.py', 'job_server.py'):
-        path = os.path.join(here, name)
-        h.update(name.encode())
-        try:
-            with open(path, 'rb') as fh:
-                h.update(fh.read())
-        except OSError:
-            h.update(b'missing')
-    return h.hexdigest()[:12]
+    """A fingerprint of the two files this process runs.
+
+    Taken from the code being served, so it cannot drift from it: two images with
+    different engines have different digests even when neither was given a name.
+    """
+    digest = hashlib.sha256()
+    for path in (os.path.abspath(cpsat_engine.__file__),
+                 os.path.abspath(__file__)):
+        with open(path, 'rb') as handle:
+            digest.update(handle.read())
+    return digest.hexdigest()[:12]
 
 
 SOURCE_DIGEST = _source_digest()
+
+
+def _engine_digest():
+    """The engine file's own fingerprint.
+
+    sourceDigest covers the engine and this server together, which is right for
+    telling two images apart and wrong for the question the app asks: is the
+    engine on my phone the engine on the server? That question is about one file,
+    so it gets its own answer, taken from the code being served.
+    """
+    with open(os.path.abspath(cpsat_engine.__file__), 'rb') as handle:
+        return hashlib.sha256(handle.read()).hexdigest()[:12]
+
+
+ENGINE_DIGEST = _engine_digest()
+
+
+def health_payload():
+    """What GET /health answers: the engine, the revision it was built from, the
+    fingerprint of the code answering, and the engine file's own digest so the app
+    can prove its own engine is the same one before it builds a month offline."""
+    return {'ok': True, 'solver': cpsat_engine.__name__,
+            'imageRevision': ENGINE_REVISION, 'sourceDigest': SOURCE_DIGEST,
+            'engineDigest': ENGINE_DIGEST}
 
 JOBS = {}
 JOBS_LOCK = threading.Lock()
@@ -99,10 +127,19 @@ def _run(job_id, payload):
         surplus = payload.get('surplus') or {}
         overtime = payload.get('overtime') or None
         previous_family = payload.get('previousFamily') or None
+        # Rule 16: the month before is read, not typed. The app sends the nights
+        # each doctor carried and the last shift he worked in the previous month.
+        # This server read neither, so every month solved here started from
+        # nothing: the fairness total ignored the carry and a night run that
+        # crossed the month read as two separate runs.
+        carried_nights = payload.get('carriedNights') or None
+        last_shift = payload.get('lastShift') or None
         result = cpsat_engine.solve(config, year, month, time_limit=limit,
                                     seed=seed, fixed=fixed, surplus=surplus,
                                     overtime=overtime,
-                                    previous_family=previous_family)
+                                    previous_family=previous_family,
+                                    carried_nights=carried_nights,
+                                    last_shift=last_shift)
         if fixed and result.get('status') not in ('OPTIMAL', 'FEASIBLE'):
             # The fixed days are already checked against the cover, the doctor's
             # own codes and the weekend rule, so a month that cannot be built with
@@ -146,9 +183,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802 - the stdlib names these
         _prune()
         if self.path == '/health':
-            self._send(200, {'ok': True, 'solver': cpsat_engine.__name__,
-                             'imageRevision': ENGINE_REVISION,
-                             'sourceDigest': SOURCE_DIGEST})
+            self._send(200, health_payload())
             return
         if self.path.startswith('/solve/'):
             job_id = self.path.split('/solve/', 1)[1]
@@ -184,6 +219,7 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(raw)
             if 'config' not in payload:
                 raise ValueError('config is required')
+            cpsat_engine.validate_config(payload['config'])
             # Checked here, before a job exists, so a fixed day that cannot be
             # placed is refused with a 400 naming it instead of becoming a job
             # that fails a minute later.
@@ -230,4 +266,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-

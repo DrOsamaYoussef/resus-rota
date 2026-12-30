@@ -198,6 +198,7 @@ class AppStore extends ChangeNotifier implements RosterStore {
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
+    serverEngineSha = prefs.getString('serverEngineSha');
     // Loading is a REPLACEMENT of what the store holds, not an addition to it.
     // Every collection below is filled with `add` inside its own loop, and the
     // maps are keyed so they overwrite - which made a second call to `load()`
@@ -2236,6 +2237,24 @@ class AppStore extends ChangeNotifier implements RosterStore {
         return const MonthGeneration(errorKey: 'generateCancelled');
       }
       return MonthGeneration(errorKey: 'generateFailed', detail: '$error');
+    }
+  }
+
+  /// The engine the server last said it was running, as /health reported it.
+  ///
+  /// Written when /health answers and read before a month is built. The phone's
+  /// own engine is only allowed to build when this equals the engine compiled
+  /// into the bundle: an offline month on an older engine is a wrong month that
+  /// says nothing.
+  String? serverEngineSha;
+
+  Future<void> setServerEngineSha(String? sha) async {
+    serverEngineSha = sha;
+    final prefs = await SharedPreferences.getInstance();
+    if (sha == null || sha.isEmpty) {
+      await prefs.remove('serverEngineSha');
+    } else {
+      await prefs.setString('serverEngineSha', sha);
     }
   }
 
