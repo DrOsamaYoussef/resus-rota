@@ -122,17 +122,55 @@ List<EnginePath> engineOrder({required bool hasServer}) => hasServer
     ? const [EnginePath.server, EnginePath.device, EnginePath.offline]
     : const [EnginePath.device, EnginePath.offline];
 
+/// The engine compiled into the phone's bundle, and the engine the server says
+/// it is running.
+///
+/// The phone's model is a port, and a port drifts: on 30 December 2026 the one
+/// in the app was pinned to an engine from before the leave change the head
+/// approved, so an offline solve would have produced a month that quietly
+/// disagreed with the server's on the number a doctor on leave carries. A month
+/// built on an older engine is a wrong month delivered without a word, which is
+/// worse than "you need a connection for this one".
+class EngineIdentity {
+  /// The engine the device bundle carries. Null when the build carries none.
+  final String? device;
+
+  /// What the server reported last. Null when it was never reached.
+  final String? server;
+
+  const EngineIdentity({this.device, this.server});
+
+  /// True only when both are known and equal. Unknown is not current: a build
+  /// that cannot prove its engine matches does not get to build a month offline.
+  bool get deviceIsCurrent =>
+      device != null && server != null && device == server;
+
+  String get behindReason =>
+      "the phone's engine is ${device ?? 'unknown'} and the server's is "
+      "${server ?? 'unknown'}: connect once so the phone builds with the "
+      'current engine';
+}
+
 class EngineRoute {
   final bool hasServer;
+
+  /// Which engine the phone carries and which the server runs.
+  final EngineIdentity identity;
 
   /// Runs one path. Supplied by the screen, which knows about dialogs.
   final Future<EngineAttempt> Function(EnginePath path) run;
 
-  const EngineRoute({required this.hasServer, required this.run});
+  const EngineRoute({required this.hasServer, this.identity = const EngineIdentity(), required this.run});
 
   Future<EngineRouteResult> build() async {
     final reasons = <String>[];
     for (final path in engineOrder(hasServer: hasServer)) {
+      // The device path is only asked when its engine is proven to be the
+      // server's. Otherwise the phone is skipped, and the screen is told why.
+      if (path == EnginePath.device && !identity.deviceIsCurrent) {
+        reasons.add(identity.behindReason);
+        continue;
+      }
       final attempt = await run(path);
       if (attempt.month != null) {
         return EngineRouteResult(
@@ -160,8 +198,15 @@ class EngineRoute {
           continue;
       }
     }
-    // Every path was unavailable. The caller shows what they said; a build that
-    // produced nothing is not a month and is not saved.
+    // Every path was unavailable. A stale device engine is a refusal, not a
+    // silence: there is no month, and the reason is the one the screen shows.
+    if (!identity.deviceIsCurrent && identity.device != null) {
+      return EngineRouteResult(
+          refusal: identity.behindReason,
+          unavailableReason: reasons.isEmpty ? null : reasons.join(' \u00b7 '));
+    }
+    // The caller shows what they said; a build that produced nothing is not a
+    // month and is not saved.
     return EngineRouteResult(
         unavailableReason: reasons.isEmpty ? null : reasons.join(' \u00b7 '));
   }

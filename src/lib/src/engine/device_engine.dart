@@ -11,7 +11,18 @@ import 'dart:convert';
 
 import '../model/model.dart';
 import 'ledger.dart';
+
 import 'month_engine.dart';
+
+/// The engine the phone's bundle was built from.
+///
+/// The model in `assets/solver/rota_model.js` says in its own header that it is
+/// a port of `cpsat_engine.py at 821c8d8`. That is the identity this build can
+/// prove, and it is the one the route compares with the server's. Until the
+/// device model is generated from the engine instead of hand-ported, this
+/// constant is the whole proof - so it is written once, here, next to the engine
+/// it describes, and a build that changes the model must change it.
+const String kDeviceEngineSha = '821c8d8';
 
 /// The request the page's own model understands.
 ///

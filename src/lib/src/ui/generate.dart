@@ -66,7 +66,16 @@ Future<void> buildMonth(
       ? DateTime(now.year, now.month, now.day)
       : null;
 
+  // The server's engine, as it last reported itself. Nothing records it yet, so
+  // it is null here and the phone's engine cannot be proven current - which
+  // means the device path is refused instead of guessing. Recording it from
+  // /health is the next step; until then an offline month is a refusal, not a
+  // month built on an engine older than the server's.
+  const String? serverEngineSha = null;
   final route = EngineRoute(
+    // Which engine the phone carries, and which one the server said it runs.
+    // A month built on an older engine is refused rather than shown.
+    identity: EngineIdentity(device: kDeviceEngineSha, server: serverEngineSha),
     hasServer: AppConfig.hasServer,
     run: (path) =>
         _runPath(context, store, cfg, path, year, month, standing, freeze),

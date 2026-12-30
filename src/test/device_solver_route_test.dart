@@ -75,7 +75,7 @@ void main() {
     test('an unreachable server selects the device, and the scaffold is never asked',
         () async {
       final asked = <EnginePath>[];
-      final route = EngineRoute(hasServer: true, run: (path) async {
+      final route = EngineRoute(identity: const EngineIdentity(device: 'x', server: 'x'), hasServer: true, run: (path) async {
         asked.add(path);
         if (path == EnginePath.server) return const EngineAttempt.unavailable();
         return EngineAttempt.month(month());
@@ -89,7 +89,7 @@ void main() {
     test('no server at all builds on the device without trying the server',
         () async {
       final asked = <EnginePath>[];
-      final route = EngineRoute(hasServer: false, run: (path) async {
+      final route = EngineRoute(identity: const EngineIdentity(device: 'x', server: 'x'), hasServer: false, run: (path) async {
         asked.add(path);
         return EngineAttempt.month(month());
       });
@@ -100,7 +100,7 @@ void main() {
 
     test('a device that cannot answer falls to the offline engine', () async {
       final asked = <EnginePath>[];
-      final route = EngineRoute(hasServer: false, run: (path) async {
+      final route = EngineRoute(identity: const EngineIdentity(device: 'x', server: 'x'), hasServer: false, run: (path) async {
         asked.add(path);
         if (path == EnginePath.device) return const EngineAttempt.unavailable();
         return EngineAttempt.month(month());
@@ -112,7 +112,7 @@ void main() {
 
     test('a refusal ends the route and no other engine is asked', () async {
       final asked = <EnginePath>[];
-      final route = EngineRoute(hasServer: false, run: (path) async {
+      final route = EngineRoute(identity: const EngineIdentity(device: 'x', server: 'x'), hasServer: false, run: (path) async {
         asked.add(path);
         return const EngineAttempt.refused(
             'pin cannot be honoured: d1 is pinned to C');
@@ -135,7 +135,7 @@ void main() {
     test('a month the head stopped saves nothing and falls to nothing',
         () async {
       final asked = <EnginePath>[];
-      final route = EngineRoute(hasServer: true, run: (path) async {
+      final route = EngineRoute(identity: const EngineIdentity(device: 'x', server: 'x'), hasServer: true, run: (path) async {
         asked.add(path);
         if (path == EnginePath.server) return const EngineAttempt.unavailable();
         return const EngineAttempt.stopped();
