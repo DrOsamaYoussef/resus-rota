@@ -1,0 +1,54 @@
+{
+  "id": "dept-ed",
+  "name": "Emergency Department",
+  "hospital": "Northwind Hospital",
+  "headName": "Dr Head",
+  "headTitle": "Consultant",
+  "weekendDays": [
+    5,
+    6
+  ],
+  "coverage": {
+    "1": [
+      "A"
+    ],
+    "2": [
+      "A"
+    ],
+    "3": [
+      "A"
+    ],
+    "4": [
+      "A"
+    ],
+    "5": [
+      "A"
+    ],
+    "6": [
+      "A"
+    ],
+    "7": [
+      "A"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "start": "07:00",
+      "end": "15:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-one",
+      "name": "Dr One",
+      "targetShifts": 2,
+      "accountEmail": "dr.one@hospital.sa"
+    },
+    {
+      "id": "doc-two",
+      "name": "Dr Two",
+      "targetShifts": 2
+    }
+  ]
+}

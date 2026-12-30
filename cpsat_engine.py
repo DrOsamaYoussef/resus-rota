@@ -771,6 +771,29 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
             if outside:
                 m.Add(sum(outside) <= max(target, pinned_outside.get(i, 0)))
 
+    # Rule 97 (his decision, 30 December 2026): the overtime shift is a decision
+    # of the search, not a placement made after it. Each post a doctor could carry
+    # as overtime gets a flag, a doctor's flags add up to the overtime he carries,
+    # and a flag can only sit on a post the search gave him. The placement used to
+    # sort his posts after the solve, so the solver never saw where the overtime
+    # landed and the fairness it solved for was not the month it returned.
+    ot = {}
+    if gap > 0 and card['mode']:
+        for (i, d, c) in x:
+            if card['mode'] == 'days' and dates[d] not in card_days:
+                continue
+            if ot_cap[i] <= 0:
+                continue
+            v = m.NewBoolVar(f'ot_{i}_{d}_{c}')
+            m.Add(v <= x[i, d, c])
+            ot[i, d, c] = v
+        for i in range(D):
+            mine_terms = [v for (ii, d, c), v in ot.items() if ii == i]
+            if mine_terms:
+                m.Add(sum(mine_terms) == over[i])
+            else:
+                m.Add(over[i] == 0)
+
     nights = {}
     for i in range(D):
         terms = [x[i, d, c] for d in range(n_days) for c in set(posts[d])
@@ -799,10 +822,24 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
         total_nights[i] = v
     S = m.NewIntVar(0, D * (n_days + max(carried_vals or [0])), 'sum_nights')
     m.Add(S == sum(total_nights.values()))
-    maxdev = m.NewIntVar(0, D * n_days, 'max_deviation')
-    for i in range(D):
-        m.Add(maxdev >= D * total_nights[i] - S)
-        m.Add(maxdev >= S - D * total_nights[i])
+    # The fairness of the nights is measured over the doctors who can work one.
+    # It used to be measured over all of them, and one doctor whose codes are all
+    # daytime pinned the measure at the whole night total: dept-allowed-set has 8
+    # doctors and 62 nights, two of them day-only, and maxDeviationScaled sat at
+    # exactly 62 however evenly the other six were spread. A measure that cannot
+    # move is not a measure, and the engine was minimising a constant while one
+    # of those six came out four nights behind his identical colleagues.
+    allowed_by_doc = [set(doc.get('allowedCodes') or []) for doc in doctors]
+    night_eligible = sorted({i for (i, d, c) in x if is_night(c)
+                             and (not allowed_by_doc[i] or c in allowed_by_doc[i])})
+    Dn = len(night_eligible)
+    maxdev = m.NewIntVar(0, max(D, 1) * n_days, 'max_deviation')
+    if Dn >= 2:
+        for i in night_eligible:
+            m.Add(maxdev >= Dn * total_nights[i] - S)
+            m.Add(maxdev >= S - Dn * total_nights[i])
+    else:
+        m.Add(maxdev == 0)
 
     # Lexicographic, in the rule 45 order: the numbers first, then the cover
     # (an extra post is worse than a spare night), then fairness as min-max, and
@@ -1067,22 +1104,25 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
         # the ceiling rises to meet it.
         placed = []
         if gap > 0 and card['mode']:
-            day_totals = {}
-            for i in range(D):
-                for d in mine[i]:
-                    day_totals[d] = day_totals.get(d, 0) + 1
-            for i, doc in enumerate(doctors):
-                carried = solver.Value(over[i])
-                if not carried:
+            # Rule 97: read the flags the search decided, and carry the facts an
+            # outside check needs - who is permitted on that post, the doctor's
+            # number, what he actually works - with no verdict: the engine does
+            # not certify its own fairness.
+            for (i, d, c), flag in sorted(ot.items()):
+                if not solver.Value(flag):
                     continue
-                his = [(d, c) for d, c in mine[i].items()
-                       if card['mode'] != 'days' or dates[d] in card_days]
-                # Deterministic and explainable: the overtime sits on the
-                # thinnest-covered days, earliest first.
-                his.sort(key=lambda dc: (day_totals.get(dc[0], 0), dc[0], dc[1]))
-                for d, c in his[:carried]:
-                    placed.append({'date': dates[d], 'code': c,
-                                   'doctorId': doc['id']})
+                doc = doctors[i]
+                permitted_here = sum(1 for j in range(D) if (j, d, c) in x)
+                worked = sum(solver.Value(x[i, dd, cc])
+                             for (dd, cc) in mine[i].items())
+                placed.append({'date': dates[d], 'code': c,
+                               'doctorId': doc['id'],
+                               'permittedOnPost': permitted_here,
+                               'quota': quotas[doc['id']],
+                               'worked': worked,
+                               'over': worked - quotas[doc['id']],
+                               'placedBy': 'the search',
+                               'verdict': None})
             placed.sort(key=lambda item: (item['date'], item['code'],
                                           item['doctorId']))
         if gap > 0:

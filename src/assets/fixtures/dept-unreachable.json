@@ -1,0 +1,47 @@
+{
+  "id": "dept-unreachable",
+  "name": "Accident and Emergency",
+  "hospital": "Example Regional Hospital",
+  "weekendDays": [],
+  "coverage": {
+    "1": [
+      "A"
+    ],
+    "2": [
+      "A"
+    ],
+    "3": [
+      "A"
+    ],
+    "4": [
+      "A"
+    ],
+    "5": [
+      "A"
+    ],
+    "6": [
+      "A"
+    ],
+    "7": [
+      "A"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Morning",
+      "start": "07:00",
+      "end": "15:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "d1",
+      "name": "Dr Omar Farouk",
+      "targetShifts": 18,
+      "allowedCodes": [
+        "A"
+      ]
+    }
+  ]
+}

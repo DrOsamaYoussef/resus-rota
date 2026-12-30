@@ -1,0 +1,116 @@
+{
+  "id": "dept-ed",
+  "name": "ED",
+  "hospital": "Example Hospital",
+  "headName": "Dr Alpha",
+  "headTitle": "Consultant",
+  "weekendDays": [
+    5,
+    6
+  ],
+  "coverage": {
+    "1": [
+      "A",
+      "B",
+      "C"
+    ],
+    "2": [
+      "A",
+      "B",
+      "C"
+    ],
+    "3": [
+      "A",
+      "B",
+      "C"
+    ],
+    "4": [
+      "A",
+      "B",
+      "C"
+    ],
+    "5": [
+      "A",
+      "B",
+      "C"
+    ],
+    "6": [
+      "A",
+      "B",
+      "C"
+    ],
+    "7": [
+      "A",
+      "B",
+      "C"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Morning",
+      "start": "07:00",
+      "end": "15:00",
+      "distributable": false
+    },
+    {
+      "code": "B",
+      "label": "Evening",
+      "start": "15:00",
+      "end": "23:00",
+      "distributable": false
+    },
+    {
+      "code": "C",
+      "label": "Night",
+      "start": "23:00",
+      "end": "07:00",
+      "distributable": false
+    }
+  ],
+  "rules": {
+    "minRestHours": 11
+  },
+  "doctors": [
+    {
+      "id": "d1",
+      "name": "Doctor 1",
+      "targetShifts": 18
+    },
+    {
+      "id": "d2",
+      "name": "Doctor 2",
+      "targetShifts": 18
+    },
+    {
+      "id": "d3",
+      "name": "Doctor 3",
+      "targetShifts": 18
+    },
+    {
+      "id": "d4",
+      "name": "Doctor 4",
+      "targetShifts": 18
+    },
+    {
+      "id": "d5",
+      "name": "Doctor 5",
+      "targetShifts": 18
+    },
+    {
+      "id": "d6",
+      "name": "Doctor 6",
+      "targetShifts": 18
+    },
+    {
+      "id": "d7",
+      "name": "Doctor 7",
+      "targetShifts": 18
+    },
+    {
+      "id": "d8",
+      "name": "Doctor 8",
+      "targetShifts": 18
+    }
+  ]
+}

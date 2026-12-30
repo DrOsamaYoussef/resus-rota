@@ -81,6 +81,16 @@ const Set<String> inventedDepartments = {
 
 /// Invented people: heads of department and doctors.
 const Set<String> inventedPeople = {
+  // Added 30 December 2026, after the department fixtures were exported as JSON
+  // (tool/export_fixture_configs.py). These names are not new people and they
+  // were not accepted from outside: the tests generate them at run time, from
+  // `'Dr $i'` inside a loop and from a name built by interpolating a whole list
+  // of Greek letters, and the export wrote them out literally. Dart prints a
+  // list as [Alpha, Beta, ...], so the last entry is exactly the name the test
+  // builds. Listed deliberately, at the review this list exists to force.
+  'Dr 0', 'Dr 1', 'Dr 2', 'Dr 3', 'Dr 4', 'Dr 5', 'Dr 6',
+  'Dr 7', 'Dr 8', 'Dr 9', 'Dr 10', 'Dr 11', 'Dr 12',
+  'Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]',
   // Added 28 Dec 2026 for rules_24_doctor_restrictions_test.dart, whose weekday
   // fixture is one doctor allowed a single weekday and one allowed every day.
   // Both names are invented for that fixture: the check was right and the list

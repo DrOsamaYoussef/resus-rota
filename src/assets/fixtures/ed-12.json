@@ -1,0 +1,84 @@
+{
+  "id": "ed",
+  "name": "ED",
+  "hospital": "A Hospital",
+  "headName": "Dr Head",
+  "headTitle": "Consultant",
+  "weekendDays": [],
+  "coverage": {
+    "1": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "2": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "3": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "4": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "5": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "6": [
+      "A",
+      "A*",
+      "B*",
+      "C"
+    ],
+    "7": [
+      "A",
+      "A",
+      "B",
+      "B*",
+      "C"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "start": "07:00",
+      "end": "15:00"
+    },
+    {
+      "code": "A*",
+      "start": "11:00",
+      "end": "19:00"
+    },
+    {
+      "code": "B",
+      "start": "15:00",
+      "end": "23:00"
+    },
+    {
+      "code": "B*",
+      "start": "19:00",
+      "end": "03:00",
+      "night": true
+    },
+    {
+      "code": "C",
+      "start": "23:00",
+      "end": "07:00",
+      "night": true
+    }
+  ],
+  "rules": {},
+  "doctors": []
+}

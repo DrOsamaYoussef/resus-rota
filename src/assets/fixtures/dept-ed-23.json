@@ -1,0 +1,112 @@
+{
+  "id": "dept-ed",
+  "name": "ED",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "headTitle": "Consultant",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "D",
+      "N"
+    ],
+    "2": [
+      "D",
+      "N"
+    ],
+    "3": [
+      "D",
+      "N"
+    ],
+    "4": [
+      "D",
+      "N"
+    ],
+    "5": [
+      "D",
+      "N"
+    ],
+    "6": [
+      "D",
+      "N"
+    ],
+    "7": [
+      "D",
+      "N"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "D",
+      "start": "07:00",
+      "end": "19:00"
+    },
+    {
+      "code": "N",
+      "start": "19:00",
+      "end": "07:00",
+      "night": true
+    }
+  ],
+  "rules": {},
+  "doctors": [
+    {
+      "id": "d0",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
+      "targetShifts": 14
+    },
+    {
+      "id": "d1",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
+      "targetShifts": 14
+    },
+    {
+      "id": "d2",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
+      "targetShifts": 14
+    },
+    {
+      "id": "d3",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
+      "targetShifts": 14
+    },
+    {
+      "id": "d4",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
+      "targetShifts": 14
+    },
+    {
+      "id": "d5",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
+      "targetShifts": 14
+    },
+    {
+      "id": "d6",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
+      "targetShifts": 14
+    },
+    {
+      "id": "d7",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
+      "targetShifts": 14
+    },
+    {
+      "id": "d8",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
+      "targetShifts": 14
+    },
+    {
+      "id": "d9",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
+      "targetShifts": 14
+    },
+    {
+      "id": "d10",
+      "name": "Dr. [Alpha, Beta, Gamma, Delta, Epsilon, Zeta, Eta, Theta, Iota, Kappa, Lambda]",
+      "targetShifts": 14
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "id": "dept-gather",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "D",
+      "N"
+    ],
+    "2": [
+      "D",
+      "N"
+    ],
+    "3": [
+      "D",
+      "N"
+    ],
+    "4": [
+      "D",
+      "N"
+    ],
+    "5": [
+      "D",
+      "N"
+    ],
+    "6": [
+      "D",
+      "N"
+    ],
+    "7": [
+      "D",
+      "N"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "D",
+      "label": "Day",
+      "start": "08:00",
+      "end": "20:00",
+      "distributable": true
+    },
+    {
+      "code": "N",
+      "label": "Night",
+      "start": "20:00",
+      "end": "08:00",
+      "night": true
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-one",
+      "name": "Dr One",
+      "targetShifts": 14
+    },
+    {
+      "id": "doc-two",
+      "name": "Dr Two",
+      "targetShifts": 14
+    },
+    {
+      "id": "doc-three",
+      "name": "Dr Three",
+      "targetShifts": 14
+    },
+    {
+      "id": "doc-four",
+      "name": "Dr Four",
+      "targetShifts": 14
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "id": "export-dept",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "weekendDays": [
+    5,
+    6
+  ],
+  "coverage": {
+    "1": [
+      "A",
+      "C"
+    ],
+    "2": [
+      "A",
+      "B",
+      "C"
+    ],
+    "3": [
+      "A",
+      "B",
+      "C"
+    ],
+    "4": [
+      "A",
+      "B",
+      "C"
+    ],
+    "5": [
+      "A",
+      "B",
+      "C"
+    ],
+    "6": [
+      "A",
+      "B"
+    ],
+    "7": [
+      "A",
+      "C"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Morning",
+      "start": "07:00",
+      "end": "15:00"
+    },
+    {
+      "code": "B",
+      "label": "Evening",
+      "start": "15:00",
+      "end": "23:00"
+    },
+    {
+      "code": "C",
+      "label": "Night",
+      "start": "23:00",
+      "end": "07:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "d1",
+      "name": "Dr One",
+      "targetShifts": 16
+    },
+    {
+      "id": "d2",
+      "name": "Dr Two",
+      "targetShifts": 16
+    },
+    {
+      "id": "d3",
+      "name": "Dr Three",
+      "targetShifts": 16
+    },
+    {
+      "id": "d4",
+      "name": "Dr Four",
+      "targetShifts": 16
+    }
+  ]
+}
