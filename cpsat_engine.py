@@ -349,6 +349,21 @@ def normalize_previous_family(config, previous):
     return out
 
 
+def fair_days(year, month, weekend_wd, holidays=None):
+    """The days fairness counts: the department's weekend, and the holidays.
+
+    Rule 25 (assets/rules/rules-v1.25.txt, line 108): "official holidays are a
+    list of dates in the panel, coloured, and counted in fairness like a weekend
+    day." The engine read weekendDays and never the holiday list, so a holiday was
+    a working day like any other and the fairness never saw it.
+    """
+    holidays = set(holidays or [])
+    n_days = calendar.monthrange(year, month)[1]
+    return [d for d in range(n_days)
+            if datetime.date(year, month, d + 1).isoweekday() in weekend_wd
+            or f'{year:04d}-{month:02d}-{d + 1:02d}' in holidays]
+
+
 def plan_surplus(config, year, month, surplus):
     """Decide where the surplus posts go, before the solve.
 
@@ -904,8 +919,11 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
     # and another nine. Only doctors who can actually take a weekend post are
     # counted, or the spread would be measured against a doctor who never works
     # one and force everyone else to zero.
-    weekend_days = [d for d in range(n_days)
-                    if datetime.date(year, month, d + 1).isoweekday() in weekend_wd]
+    # Rule 25 (assets/rules/rules-v1.25.txt, line 108): "official holidays are a
+    # list of dates in the panel, coloured, and counted in fairness like a weekend
+    # day." The engine read weekendDays and never the holiday list, so a holiday
+    # was a working day like any other and the fairness never saw it.
+    weekend_days = fair_days(year, month, weekend_wd, config.get('holidays'))
     weekend_codes = {c for d in weekend_days for c in posts[d]}
     weekend_eligible = []
     for i, doc in enumerate(doctors):

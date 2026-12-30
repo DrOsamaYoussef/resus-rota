@@ -105,6 +105,16 @@ second = [a for a in (edge.get('assignments') or []) if a['date'] == '2027-04-02
 check('the day after is worked, so the month is not simply refused',
       len(second) > 0, f'{len(second)} shifts on 2027-04-02')
 
+
+# rule 25: a holiday is counted in fairness like a weekend day. The engine read
+# weekendDays and never the holiday list, so a holiday was a working day like any
+# other and the fairness never saw it.
+plain = engine.fair_days(2027, 1, {5, 6})
+with_holiday = engine.fair_days(2027, 1, {5, 6}, ['2027-01-05'])
+check('a holiday joins the days fairness counts (rule 25)',
+      4 in with_holiday and 4 not in plain,
+      f'{len(plain)} fair days without the holiday, {len(with_holiday)} with it')
+
 print()
 print('failures:', len(failures))
 sys.exit(1 if failures else 0)
