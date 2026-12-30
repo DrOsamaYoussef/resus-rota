@@ -2,13 +2,13 @@
  "counts": {
   "builds": 184,
   "builds_unresolved": 68,
-  "definitions": 374,
-  "departments": 128,
-  "fixtures": 343,
+  "definitions": 375,
+  "departments": 129,
+  "fixtures": 344,
   "measured": 343,
   "measured_clean": 79,
   "measured_with_failures": 264,
-  "test_files": 222,
+  "test_files": 223,
   "unresolved": 9
  },
  "departments": [
@@ -398,6 +398,13 @@
     "dept-blank.json"
    ],
    "id": "dept-blank"
+  },
+  {
+   "builds": [],
+   "fixtures": [
+    "dept-blocks.json"
+   ],
+   "id": "dept-blocks"
   },
   {
    "builds": [
@@ -3262,6 +3269,18 @@
      "file": "on_duty_never_blank_test.dart",
      "line": 22,
      "origin": "department() with its own defaults"
+    }
+   ]
+  },
+  {
+   "doctors": 2,
+   "file": "dept-blocks.json",
+   "id": "dept-blocks",
+   "sources": [
+    {
+     "file": "rule_40_block_shape_test.dart",
+     "line": 17,
+     "origin": "_department() with its own defaults"
     }
    ]
   },

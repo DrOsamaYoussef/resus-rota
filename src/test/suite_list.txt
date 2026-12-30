@@ -141,6 +141,7 @@ test/rule_24_doctor_record_test.dart
 test/rule_2_confirm_buttons_test.dart
 test/rule_30_capacity_test.dart
 test/rule_35_overtime_card_test.dart
+test/rule_40_block_shape_test.dart
 test/rule_49_analysis_table_test.dart
 test/rule_51_search_before_short_test.dart
 test/rule_56_determinism_test.dart
