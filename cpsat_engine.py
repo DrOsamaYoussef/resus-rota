@@ -1268,8 +1268,10 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
             if outside:
                 m.Add(sum(outside) <= max(target, pinned_outside.get(i, 0)))
 
-    # Rule 97 (his decision, 30 December 2026): the overtime shift is a decision
-    # of the search, not a placement made after it. Each post a doctor could carry
+    # A decision of 30 December 2026, with no rule number: the overtime shift is
+    # a decision of the search, not a placement made after it. It was cited here
+    # as "rule 97"; the rules document has 81 rules and no 97, so the citation is
+    # a dated decision and never a rule. What it does: Each post a doctor could carry
     # as overtime gets a flag, a doctor's flags add up to the overtime he carries,
     # and a flag can only sit on a post the search gave him. The placement used to
     # sort his posts after the solve, so the solver never saw where the overtime
@@ -1613,7 +1615,8 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
         # the ceiling rises to meet it.
         placed = []
         if gap > 0 and card['mode']:
-            # Rule 97: read the flags the search decided, and carry the facts an
+            # The overtime decision of 30 December 2026 (no rule number): read the
+            # flags the search decided, and carry the facts an
             # outside check needs - who is permitted on that post, the doctor's
             # number, what he actually works - with no verdict: the engine does
             # not certify its own fairness.
