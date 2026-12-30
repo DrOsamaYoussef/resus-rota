@@ -702,22 +702,28 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
     for i in range(D):
         terms_all = [(d, c) for d in range(n_days) for c in set(posts[d])
                      if (i, d, c) in x]
+        # Rule 29's ceilings are counted in minutes. int(dur / 60) threw away
+        # the half hour: an 8.5-hour shift counted as 8, so a 42.5-hour week
+        # passed a 40-hour cap and the month was reported clean (T21).
         if max_hours_day:
+            cap_day = int(round(float(max_hours_day) * 60))
             for d in range(n_days):
                 terms = [(dd, c) for (dd, c) in terms_all if dd == d]
                 if terms:
-                    m.Add(sum(int(dur[c] / 60) * x[i, dd, c]
-                              for (dd, c) in terms) <= max_hours_day)
+                    m.Add(sum(dur[c] * x[i, dd, c]
+                              for (dd, c) in terms) <= cap_day)
         if max_hours_week:
+            cap_week = int(round(float(max_hours_week) * 60))
             for start in range(0, n_days - 6):
                 terms = [(dd, c) for (dd, c) in terms_all
                          if start <= dd < start + 7]
                 if terms:
-                    m.Add(sum(int(dur[c] / 60) * x[i, dd, c]
-                              for (dd, c) in terms) <= max_hours_week)
+                    m.Add(sum(dur[c] * x[i, dd, c]
+                              for (dd, c) in terms) <= cap_week)
         if max_hours_month:
-            m.Add(sum(int(dur[c] / 60) * x[i, dd, c]
-                      for (dd, c) in terms_all) <= max_hours_month)
+            cap_month = int(round(float(max_hours_month) * 60))
+            m.Add(sum(dur[c] * x[i, dd, c]
+                      for (dd, c) in terms_all) <= cap_month)
         # Rule 39's days-off cap is reported, not enforced (rules 37 and 39, and
         # rule 11: the engine does not relax or add of its own accord). The
         # validator measures it and the month screen shows it.

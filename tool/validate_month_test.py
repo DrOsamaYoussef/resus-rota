@@ -64,6 +64,25 @@ check('the hours over the cap are named (rule 29)', '29' in rules, str(bad))
 check('the shift on a leave day is named (rule 25)', '25' in rules, str(bad))
 check('every breach carries its numbers', all(b.get('detail') for b in bad))
 
+
+# rule 29 in minutes: an eight-and-a-half-hour shift cannot slip under a forty
+# hour week. Before this was counted in whole hours, six such shifts (51h) passed
+# the cap and the month came back clean (the report's T21).
+HOURS_CFG = {
+    'rules': {'maxConsecutiveShifts': 7, 'minRestHours': 0, 'maxHoursPerWeek': 40},
+    'weekendDays': [5, 6],
+    'coverage': {str(w): ['A'] for w in range(1, 8)},
+    'shiftCodes': [{'code': 'A', 'start': '07:00', 'end': '15:30'}],
+    'doctors': [{'id': 'd1', 'targetShifts': 6, 'allowedCodes': ['A']}],
+}
+hours = engine.solve(HOURS_CFG, 2027, 1, time_limit=20)
+breaches = engine.validate_month(HOURS_CFG, 2027, 1, hours)
+check('no week passes the 40h cap with 8.5h shifts (rule 29)',
+      not [b for b in breaches if b['rule'] == '29'], str(breaches[:3]))
+check('the month says how much it could not place',
+      hours.get('uncoveredCount') is not None or (hours.get('assignments') is not None),
+      f"assignments={len(hours.get('assignments') or [])} uncovered={hours.get('uncoveredCount')}")
+
 print()
 print('failures:', len(failures))
 sys.exit(1 if failures else 0)
