@@ -72,10 +72,26 @@ class RemoteEngine implements MonthEngine {
   /// apart on a spinner.
   final Duration silenceLimit;
 
+  /// The whole budget for waking a sleeping host, across every 503 in one call.
+  ///
+  /// The loop below used to bound each wait and nothing else: five retries, each
+  /// with a thirty-second POST behind it and a delay the server itself chose with
+  /// no clamp at all. A host that asked for five minutes at a time bought about
+  /// twenty-eight minutes in one call, and the store could then do the whole
+  /// thing three times - eighty-four minutes of spinner, which is not a long
+  /// wait but a hang. Every individual bound multiplied because no total one
+  /// existed.
+  ///
+  /// The only cold start anyone has measured is 8.9 seconds, so ninety is ten
+  /// times what has been seen: enough that a host which really is waking still
+  /// answers, short enough that one which is not cannot hold the screen.
+  final Duration wakeBudget;
+
   RemoteEngine(this.endpoint,
       {this.timeout = const Duration(minutes: 10),
       this.pollInterval = const Duration(milliseconds: 700),
       this.silenceLimit = const Duration(seconds: 45),
+      this.wakeBudget = const Duration(seconds: 90),
       this.onProgress,
       http.Client? client})
       : _client = client ?? http.Client();
@@ -267,12 +283,30 @@ class RemoteEngine implements MonthEngine {
     // to be asked again, not a failure - treating it as one dropped a cold
     // department onto the offline scaffold and saved a provisional month where
     // a real one was seconds away.
+    final wakeStarted = DateTime.now();
     var waking = 0;
     while (accepted.statusCode == 503 && waking < 5) {
+      final left = wakeBudget - DateTime.now().difference(wakeStarted);
+      if (left <= Duration.zero) break;
       waking++;
-      await Future<void>.delayed(
-          _retryAfter(accepted) ?? const Duration(seconds: 5));
+      // What the server asks for is clamped to what is left of the budget: a
+      // host asking for five minutes does not get five minutes out of a ninety
+      // second allowance.
+      final asked = _retryAfter(accepted) ?? const Duration(seconds: 5);
+      await Future<void>.delayed(asked > left ? left : asked);
+      if (DateTime.now().difference(wakeStarted) >= wakeBudget) break;
       accepted = await postSolve();
+    }
+    if (accepted.statusCode == 503) {
+      // The budget, not the retry count, is what ends this. Retryable on
+      // purpose: the store may spend one more budget, which makes the worst
+      // case two of these instead of one and gives a host that really is waking
+      // a second chance. The sentence claims nothing about why, because the
+      // client does not know why.
+      throw const EngineUnavailable(
+          'the engine did not wake in time, so the month was not built',
+          retryable: true,
+          wakeBudgetSpent: true);
     }
     if (accepted.statusCode == 400) {
       // The reason is the whole point of a refusal: a body that is json names it
@@ -471,7 +505,14 @@ class EngineUnavailable implements Exception {
   /// hour. The head pressed generate at 06:58 on 31 December and watched a
   /// dead button until he reloaded the page.
   final bool retryable;
-  const EngineUnavailable(this.message, {this.retryable = true});
+
+  /// True when this ending spent the whole budget for waking a sleeping host.
+  /// It stays retryable - a host that is genuinely waking gets one more budget -
+  /// but the store caps it at that second attempt, so the worst case is two
+  /// budgets rather than three.
+  final bool wakeBudgetSpent;
+  const EngineUnavailable(this.message,
+      {this.retryable = true, this.wakeBudgetSpent = false});
   @override
   String toString() => message;
 }

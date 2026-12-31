@@ -70,6 +70,8 @@ http.Response _gone() => http.Response('{"status":"unknown"}', 404,
     headers: const {'content-type': 'application/json'});
 
 void main() {
+  _wakingBudgetTests();
+
   test('a job the server has lost stops the wait, says so, and is not retried',
       () async {
     // Accepted, then gone twice: the client resubmits once, as it has since the
@@ -132,4 +134,57 @@ void main() {
 
 class SocketishFailure implements Exception {
   const SocketishFailure();
+}
+
+// The waking budget: one total, clamped per ask.
+void _wakingBudgetTests() {
+  http.Response waking(String ask) => http.Response(
+        '{"status":"waking","retryAfterSeconds":$ask}',
+        503,
+        headers: const {'content-type': 'application/json'},
+      );
+
+  test('a host that keeps asking for minutes gets only the budget', () async {
+    // The server asks for five minutes each time; the budget is 200 ms here,
+    // the shape of the 90 s one in production. Before this, the ask was taken
+    // as given and five of them were honoured.
+    final client = _ScriptedClient([(_) => waking('300')]);
+    final engine = RemoteEngine(Uri.parse('https://engine.test'),
+        client: client,
+        pollInterval: const Duration(milliseconds: 1),
+        wakeBudget: const Duration(milliseconds: 200));
+    final started = DateTime.now();
+    await expectLater(
+      engine.generate(_department(), 2026, 12),
+      throwsA(isA<EngineUnavailable>()
+          .having((e) => e.retryable, 'retryable', isTrue)
+          .having((e) => e.wakeBudgetSpent, 'wakeBudgetSpent', isTrue)
+          .having((e) => e.message, 'message', contains('did not wake in time'))),
+    );
+    expect(DateTime.now().difference(started),
+        lessThan(const Duration(seconds: 3)),
+        reason: 'the budget ends it, not the server\'s five-minute ask');
+  });
+
+  test('a host that wakes inside the budget is still asked again', () async {
+    final client = _ScriptedClient([
+      (_) => waking('0'),
+      (_) => _accepted(),
+      (_) => http.Response(
+            '{"status":"done","result":{"status":"OPTIMAL","proven":true,'
+            '"assignments":['
+            '{"date":"2026-12-01","code":"A","doctorId":"d1"},'
+            '{"date":"2026-12-01","code":"A","doctorId":"d2"}],'
+            '"solverVersion":"cpsat-1","seed":202612}}',
+            200,
+            headers: const {'content-type': 'application/json'},
+          ),
+    ]);
+    final engine = RemoteEngine(Uri.parse('https://engine.test'),
+        client: client,
+        pollInterval: const Duration(milliseconds: 1),
+        wakeBudget: const Duration(seconds: 5));
+    final month = await engine.generate(_department(), 2026, 12);
+    expect(month.days['2026-12-01']!.length, 2);
+  });
 }

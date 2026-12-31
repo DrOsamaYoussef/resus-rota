@@ -2218,7 +2218,11 @@ class AppStore extends ChangeNotifier implements RosterStore {
             // A lost job and a silent server are answers, not a host to wake:
             // retrying them is the half hour of dead button he sat through on
             // 31 December. Only a host that says it is waking is asked again.
-            if (!error.retryable || attempt == 3) {
+            // A spent wake budget gets one more attempt, not two: the worst
+            // case is two budgets (180 s) rather than three, and a host that is
+            // really waking still gets its second chance.
+            final cap = error.wakeBudgetSpent ? 2 : 3;
+            if (!error.retryable || attempt >= cap) {
               debugPrint('engine unavailable: ${error.message}');
               break;
             }
