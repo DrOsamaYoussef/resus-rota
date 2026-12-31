@@ -5,77 +5,78 @@
   "headName": "Dr Alpha",
   "headTitle": "Consultant",
   "weekendDays": [
-    5,
-    6
+    6,
+    7
   ],
   "coverage": {
     "1": [
       "A",
+      "A",
       "B*"
     ],
     "2": [
-      "A",
-      "B*"
+      "A"
     ],
     "3": [
-      "A",
-      "B*"
+      "A"
     ],
     "4": [
-      "A",
-      "B*"
+      "A"
     ],
     "5": [
-      "A",
-      "B*"
+      "A"
     ],
     "6": [
-      "A",
-      "B*"
+      "A"
     ],
     "7": [
-      "A",
-      "B*"
+      "A"
     ]
   },
   "shiftCodes": [
     {
       "code": "A",
-      "label": "Morning",
       "start": "07:00",
-      "end": "15:00"
+      "end": "15:00",
+      "distributable": true
     },
     {
       "code": "B*",
-      "label": "Late",
       "start": "19:00",
-      "end": "03:00"
-    },
-    {
-      "code": "C",
-      "label": "Night",
-      "start": "23:00",
-      "end": "07:00"
+      "end": "03:00",
+      "night": true
     }
   ],
   "rules": {
-    "minRestHours": 11
+    "surplusOrder": [
+      {
+        "__type__": "SurplusRow",
+        "code": "A",
+        "weekday": 1
+      }
+    ],
+    "maxConsecutiveShifts": 8
   },
   "doctors": [
     {
-      "id": "d1",
-      "name": "Dr One",
-      "targetShifts": 12
+      "id": "doc-alpha",
+      "name": "Dr Alpha",
+      "targetShifts": 10
     },
     {
-      "id": "d2",
-      "name": "Dr Two",
-      "targetShifts": 12
+      "id": "doc-beta",
+      "name": "Dr Beta",
+      "targetShifts": 10
     },
     {
-      "id": "d3",
-      "name": "Dr Three",
-      "targetShifts": 12
+      "id": "doc-gamma",
+      "name": "Dr Gamma",
+      "targetShifts": 10
+    },
+    {
+      "id": "doc-delta",
+      "name": "Dr Delta",
+      "targetShifts": 10
     }
   ]
 }

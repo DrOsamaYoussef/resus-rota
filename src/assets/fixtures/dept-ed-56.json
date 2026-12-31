@@ -52,7 +52,7 @@
     }
   ],
   "rules": {
-    "overtimeAcceptPercent": 80,
+    "overtimeAcceptPercent": 60,
     "overtimeDays": []
   },
   "doctors": [

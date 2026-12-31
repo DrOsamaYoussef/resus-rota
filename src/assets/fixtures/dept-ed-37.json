@@ -11,6 +11,24 @@
   "coverage": {
     "1": [
       "A"
+    ],
+    "2": [
+      "A"
+    ],
+    "3": [
+      "A"
+    ],
+    "4": [
+      "A"
+    ],
+    "5": [
+      "A"
+    ],
+    "6": [
+      "A"
+    ],
+    "7": [
+      "A"
     ]
   },
   "shiftCodes": [
@@ -24,12 +42,12 @@
     {
       "id": "doc-alpha",
       "name": "Dr Alpha",
-      "targetShifts": 10
+      "targetShifts": 1
     },
     {
       "id": "doc-beta",
       "name": "Dr Beta",
-      "targetShifts": 10
+      "targetShifts": 1
     }
   ]
 }

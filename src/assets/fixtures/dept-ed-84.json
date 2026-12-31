@@ -20,15 +20,6 @@
     ],
     "4": [
       "A"
-    ],
-    "5": [
-      "A"
-    ],
-    "6": [
-      "A"
-    ],
-    "7": [
-      "A"
     ]
   },
   "shiftCodes": [
@@ -50,12 +41,12 @@
     {
       "id": "doc-a",
       "name": "Dr Alpha",
-      "targetShifts": 2
+      "targetShifts": 8
     },
     {
       "id": "doc-b",
       "name": "Dr Beta",
-      "targetShifts": 2
+      "targetShifts": 8
     }
   ]
 }

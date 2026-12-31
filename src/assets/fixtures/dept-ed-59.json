@@ -56,7 +56,12 @@
       "id": "doc-alpha",
       "name": "Dr Alpha",
       "targetShifts": 10
+    },
+    {
+      "id": "doc-beta",
+      "name": "Dr Beta",
+      "targetShifts": 10
     }
   ],
-  "settingsVersion": 1
+  "settingsVersion": 2
 }

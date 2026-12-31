@@ -10,10 +10,22 @@
   ],
   "coverage": {
     "1": [
-      "S"
+      "A",
+      "B*"
     ]
   },
   "shiftCodes": [
+    {
+      "code": "A",
+      "start": "07:00",
+      "end": "15:00"
+    },
+    {
+      "code": "B*",
+      "start": "19:00",
+      "end": "03:00",
+      "night": true
+    },
     {
       "code": "S",
       "start": "08:00",
@@ -22,14 +34,16 @@
       "noHours": true
     }
   ],
-  "rules": {
-    "minHoursPerMonth": 40
-  },
   "doctors": [
     {
       "id": "doc-a",
       "name": "Dr Alpha",
-      "targetShifts": 5
+      "targetShifts": 6
+    },
+    {
+      "id": "doc-b",
+      "name": "Dr Beta",
+      "targetShifts": 6
     }
   ]
 }

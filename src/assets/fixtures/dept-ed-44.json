@@ -47,13 +47,9 @@
     {
       "code": "B*",
       "start": "19:00",
-      "end": "03:00",
-      "night": true
+      "end": "03:00"
     }
   ],
-  "rules": {
-    "minRestHours": 11
-  },
   "doctors": [
     {
       "id": "doc-alpha",
@@ -65,6 +61,5 @@
       "name": "Dr Beta",
       "targetShifts": 10
     }
-  ],
-  "settingsVersion": 4
+  ]
 }

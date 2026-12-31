@@ -48,14 +48,8 @@
     }
   ],
   "rules": {
-    "surplusOrder": [
-      {
-        "__type__": "SurplusRow",
-        "code": "A",
-        "weekday": 1
-      }
-    ],
-    "maxConsecutiveShifts": 8
+    "surplusOrder": [],
+    "maxConsecutiveShifts": 6
   },
   "doctors": [
     {

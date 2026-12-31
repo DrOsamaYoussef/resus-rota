@@ -10,32 +10,25 @@
   ],
   "coverage": {
     "1": [
-      "A",
-      "B*"
+      "A"
     ],
     "2": [
-      "A",
-      "B*"
+      "A"
     ],
     "3": [
-      "A",
-      "B*"
+      "A"
     ],
     "4": [
-      "A",
-      "B*"
+      "A"
     ],
     "5": [
-      "A",
-      "B*"
+      "A"
     ],
     "6": [
-      "A",
-      "B*"
+      "A"
     ],
     "7": [
-      "A",
-      "B*"
+      "A"
     ]
   },
   "shiftCodes": [
@@ -47,20 +40,22 @@
     {
       "code": "B*",
       "start": "19:00",
-      "end": "03:00",
-      "night": true
+      "end": "03:00"
     }
   ],
+  "rules": {
+    "maxConsecutiveShifts": 6
+  },
   "doctors": [
     {
       "id": "doc-a",
       "name": "Dr Alpha",
-      "targetShifts": 6
+      "targetShifts": 2
     },
     {
       "id": "doc-b",
       "name": "Dr Beta",
-      "targetShifts": 6
+      "targetShifts": 2
     }
   ]
 }

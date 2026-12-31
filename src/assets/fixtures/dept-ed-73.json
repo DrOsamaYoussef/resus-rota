@@ -10,8 +10,25 @@
   ],
   "coverage": {
     "1": [
-      "A",
-      "B*"
+      "A"
+    ],
+    "2": [
+      "A"
+    ],
+    "3": [
+      "A"
+    ],
+    "4": [
+      "A"
+    ],
+    "5": [
+      "A"
+    ],
+    "6": [
+      "A"
+    ],
+    "7": [
+      "A"
     ]
   },
   "shiftCodes": [
@@ -29,17 +46,22 @@
       "distributable": false
     }
   ],
-  "rules": {},
+  "rules": {
+    "maxBlocks": 1,
+    "maxSingleDayBlocks": 0,
+    "maxFamilySwitches": 0,
+    "blockMaxDays": 1
+  },
   "doctors": [
     {
       "id": "doc-a",
       "name": "Dr Alpha",
-      "targetShifts": 6
+      "targetShifts": 16
     },
     {
       "id": "doc-b",
       "name": "Dr Beta",
-      "targetShifts": 6
+      "targetShifts": 16
     }
   ],
   "settingsVersion": 1

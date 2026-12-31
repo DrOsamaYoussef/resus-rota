@@ -48,29 +48,18 @@
     }
   ],
   "rules": {
-    "surplusOrder": [],
-    "maxConsecutiveShifts": 6
+    "surplusOrder": []
   },
   "doctors": [
     {
       "id": "doc-alpha",
       "name": "Dr Alpha",
-      "targetShifts": 10
+      "targetShifts": 20
     },
     {
       "id": "doc-beta",
       "name": "Dr Beta",
-      "targetShifts": 10
-    },
-    {
-      "id": "doc-gamma",
-      "name": "Dr Gamma",
-      "targetShifts": 10
-    },
-    {
-      "id": "doc-delta",
-      "name": "Dr Delta",
-      "targetShifts": 10
+      "targetShifts": 20
     }
   ]
 }

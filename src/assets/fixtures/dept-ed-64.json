@@ -2,40 +2,35 @@
   "id": "dept-ed",
   "name": "ED",
   "hospital": "Example Hospital",
-  "headName": "Dr Head",
+  "headName": "Dr Alpha",
   "headTitle": "Consultant",
   "weekendDays": [
-    5,
-    6
+    6,
+    7
   ],
   "coverage": {
     "1": [
       "A",
+      "A",
       "B*"
     ],
     "2": [
-      "A",
-      "B*"
+      "A"
     ],
     "3": [
-      "A",
-      "B*"
+      "A"
     ],
     "4": [
-      "A",
-      "B*"
+      "A"
     ],
     "5": [
-      "A",
-      "B*"
+      "A"
     ],
     "6": [
-      "A",
-      "B*"
+      "A"
     ],
     "7": [
-      "A",
-      "B*"
+      "A"
     ]
   },
   "shiftCodes": [
@@ -53,21 +48,14 @@
   ],
   "doctors": [
     {
-      "id": "doc-a",
+      "id": "doc-alpha",
       "name": "Dr Alpha",
-      "targetShifts": 6
+      "targetShifts": 20
     },
     {
-      "id": "doc-b",
+      "id": "doc-beta",
       "name": "Dr Beta",
-      "targetShifts": 6
+      "targetShifts": 20
     }
-  ],
-  "confirmedSteps": {
-    "hospital": true,
-    "codes": true,
-    "cover": true,
-    "limits": true,
-    "doctors": true
-  }
+  ]
 }

@@ -51,12 +51,7 @@
       "night": true
     }
   ],
-  "rules": {
-    "emptyPostPriority": [
-      "B*",
-      "A"
-    ]
-  },
+  "rules": {},
   "doctors": [
     {
       "id": "doc-a",

@@ -2,7 +2,7 @@
   "id": "dept-ed",
   "name": "ED",
   "hospital": "Example Hospital",
-  "headName": "",
+  "headName": "Dr Head",
   "headTitle": "Consultant",
   "weekendDays": [
     5,

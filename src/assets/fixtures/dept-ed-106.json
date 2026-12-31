@@ -1,8 +1,8 @@
 {
   "id": "dept-ed",
-  "name": "ED",
-  "hospital": "Example Hospital",
-  "headName": "Dr Alpha",
+  "name": "Emergency Department",
+  "hospital": "Northwind Hospital",
+  "headName": "Dr Head",
   "headTitle": "Consultant",
   "weekendDays": [
     5,
@@ -10,32 +10,25 @@
   ],
   "coverage": {
     "1": [
-      "A",
-      "B*"
+      "A"
     ],
     "2": [
-      "A",
-      "B*"
+      "A"
     ],
     "3": [
-      "A",
-      "B*"
+      "A"
     ],
     "4": [
-      "A",
-      "B*"
+      "A"
     ],
     "5": [
-      "A",
-      "B*"
+      "A"
     ],
     "6": [
-      "A",
-      "B*"
+      "A"
     ],
     "7": [
-      "A",
-      "B*"
+      "A"
     ]
   },
   "shiftCodes": [
@@ -43,25 +36,19 @@
       "code": "A",
       "start": "07:00",
       "end": "15:00"
-    },
-    {
-      "code": "B*",
-      "start": "19:00",
-      "end": "03:00",
-      "night": true
     }
   ],
   "doctors": [
     {
-      "id": "doc-alpha",
-      "name": "Dr Alpha",
-      "targetShifts": 10
+      "id": "doc-one",
+      "name": "Dr One",
+      "targetShifts": 2,
+      "accountEmail": "dr.one@hospital.sa"
     },
     {
-      "id": "doc-beta",
-      "name": "Dr Beta",
-      "targetShifts": 10
+      "id": "doc-two",
+      "name": "Dr Two",
+      "targetShifts": 2
     }
-  ],
-  "settingsVersion": 2
+  ]
 }

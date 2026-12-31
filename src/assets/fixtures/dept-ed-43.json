@@ -50,6 +50,9 @@
       "end": "03:00"
     }
   ],
+  "rules": {
+    "nightWindowSet": false
+  },
   "doctors": [
     {
       "id": "doc-alpha",
@@ -61,5 +64,6 @@
       "name": "Dr Beta",
       "targetShifts": 10
     }
-  ]
+  ],
+  "settingsVersion": 1
 }

@@ -3,33 +3,39 @@
   "name": "ED",
   "hospital": "Example Hospital",
   "headName": "Dr Alpha",
+  "headTitle": "Consultant",
   "weekendDays": [
-    6,
-    7
+    5,
+    6
   ],
   "coverage": {
     "1": [
       "A",
-      "A",
       "B*"
     ],
     "2": [
-      "A"
+      "A",
+      "B*"
     ],
     "3": [
-      "A"
+      "A",
+      "B*"
     ],
     "4": [
-      "A"
+      "A",
+      "B*"
     ],
     "5": [
-      "A"
+      "A",
+      "B*"
     ],
     "6": [
-      "A"
+      "A",
+      "B*"
     ],
     "7": [
-      "A"
+      "A",
+      "B*"
     ]
   },
   "shiftCodes": [
@@ -49,12 +55,18 @@
     {
       "id": "doc-alpha",
       "name": "Dr Alpha",
-      "targetShifts": 20
+      "targetShifts": 12
     },
     {
       "id": "doc-beta",
       "name": "Dr Beta",
-      "targetShifts": 20
+      "targetShifts": 12
+    },
+    {
+      "id": "nayel",
+      "name": "Dr Gamma",
+      "targetShifts": 12
     }
-  ]
+  ],
+  "settingsVersion": 7
 }

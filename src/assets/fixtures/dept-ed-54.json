@@ -41,34 +41,41 @@
   "shiftCodes": [
     {
       "code": "A",
+      "label": "Morning",
       "start": "07:00",
       "end": "15:00"
     },
     {
       "code": "B*",
+      "label": "Late",
       "start": "19:00",
-      "end": "03:00",
-      "night": true
+      "end": "03:00"
+    },
+    {
+      "code": "C",
+      "label": "Night",
+      "start": "23:00",
+      "end": "07:00"
     }
   ],
   "rules": {
-    "overtimeAcceptPercent": 60,
-    "overtimeDays": [
-      "2027-01-09",
-      "2027-01-16"
-    ]
+    "minRestHours": 11
   },
   "doctors": [
     {
-      "id": "doc-alpha",
-      "name": "Dr Alpha",
-      "targetShifts": 10
+      "id": "d1",
+      "name": "Dr One",
+      "targetShifts": 12
     },
     {
-      "id": "doc-beta",
-      "name": "Dr Beta",
-      "targetShifts": 10
+      "id": "d2",
+      "name": "Dr Two",
+      "targetShifts": 12
+    },
+    {
+      "id": "d3",
+      "name": "Dr Three",
+      "targetShifts": 12
     }
-  ],
-  "settingsVersion": 2
+  ]
 }

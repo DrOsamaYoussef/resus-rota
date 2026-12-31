@@ -51,6 +51,10 @@
       "night": true
     }
   ],
+  "rules": {
+    "overtimeAcceptPercent": null,
+    "overtimeDays": []
+  },
   "doctors": [
     {
       "id": "doc-alpha",

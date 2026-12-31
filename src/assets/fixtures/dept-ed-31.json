@@ -2,7 +2,7 @@
   "id": "dept-ed",
   "name": "ED",
   "hospital": "Example Hospital",
-  "headName": "Dr Head",
+  "headName": "Dr Alpha",
   "headTitle": "Consultant",
   "weekendDays": [
     5,
@@ -10,25 +10,32 @@
   ],
   "coverage": {
     "1": [
-      "A"
+      "A",
+      "B*"
     ],
     "2": [
-      "A"
+      "A",
+      "B*"
     ],
     "3": [
-      "A"
+      "A",
+      "B*"
     ],
     "4": [
-      "A"
+      "A",
+      "B*"
     ],
     "5": [
-      "A"
+      "A",
+      "B*"
     ],
     "6": [
-      "A"
+      "A",
+      "B*"
     ],
     "7": [
-      "A"
+      "A",
+      "B*"
     ]
   },
   "shiftCodes": [
@@ -36,19 +43,32 @@
       "code": "A",
       "start": "07:00",
       "end": "15:00"
+    },
+    {
+      "code": "B*",
+      "start": "19:00",
+      "end": "03:00",
+      "night": true
     }
   ],
   "doctors": [
     {
       "id": "doc-alpha",
       "name": "Dr Alpha",
-      "targetShifts": 16
+      "targetShifts": 12
     },
     {
       "id": "doc-beta",
       "name": "Dr Beta",
-      "targetShifts": 15,
-      "leftDate": "2027-01-15"
+      "targetShifts": 12,
+      "leave": [
+        {
+          "__type__": "LeaveRange",
+          "from": "2026-11-01",
+          "to": "2026-11-10"
+        }
+      ]
     }
-  ]
+  ],
+  "settingsVersion": 3
 }

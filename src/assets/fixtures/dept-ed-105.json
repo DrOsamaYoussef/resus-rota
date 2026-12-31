@@ -1,7 +1,7 @@
 {
   "id": "dept-ed",
-  "name": "Emergency Department",
-  "hospital": "Northwind Hospital",
+  "name": "ED",
+  "hospital": "Example Hospital",
   "headName": "Dr Head",
   "headTitle": "Consultant",
   "weekendDays": [
@@ -40,15 +40,20 @@
   ],
   "doctors": [
     {
-      "id": "doc-one",
-      "name": "Dr One",
-      "targetShifts": 2,
-      "accountEmail": "dr.one@hospital.sa"
+      "id": "doc-alpha",
+      "name": "Dr Alpha",
+      "targetShifts": 2
     },
     {
-      "id": "doc-two",
-      "name": "Dr Two",
-      "targetShifts": 2
+      "id": "doc-beta",
+      "name": "Dr Beta",
+      "targetShifts": 1
+    },
+    {
+      "id": "doc-zero",
+      "name": "Dr Zero",
+      "targetShifts": 0
     }
-  ]
+  ],
+  "reviewHours": 72
 }

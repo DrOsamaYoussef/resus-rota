@@ -3,7 +3,6 @@
   "name": "ED",
   "hospital": "Example Hospital",
   "headName": "Dr Alpha",
-  "headTitle": "Consultant",
   "weekendDays": [
     6,
     7

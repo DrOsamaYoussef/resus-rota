@@ -18,13 +18,15 @@
     {
       "code": "A",
       "start": "07:00",
-      "end": "15:00"
+      "end": "15:00",
+      "distributable": false
     },
     {
       "code": "B*",
       "start": "19:00",
       "end": "03:00",
-      "night": true
+      "night": true,
+      "distributable": false
     }
   ],
   "rules": {},
@@ -39,5 +41,6 @@
       "name": "Dr Beta",
       "targetShifts": 6
     }
-  ]
+  ],
+  "settingsVersion": 1
 }

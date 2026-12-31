@@ -62,18 +62,12 @@
     {
       "id": "doc-alpha",
       "name": "Dr Alpha",
-      "targetShifts": 1,
-      "unavailableDates": [
-        "2027-02-10"
-      ]
+      "targetShifts": 28
     },
     {
       "id": "doc-beta",
       "name": "Dr Beta",
-      "targetShifts": 1,
-      "unavailableDates": [
-        "2027-02-10"
-      ]
+      "targetShifts": 28
     }
   ]
 }

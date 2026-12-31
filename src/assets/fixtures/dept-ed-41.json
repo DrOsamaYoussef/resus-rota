@@ -51,7 +51,7 @@
     }
   ],
   "rules": {
-    "nightWindowSet": false
+    "nightWindowSet": true
   },
   "doctors": [
     {

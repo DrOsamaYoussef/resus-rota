@@ -38,12 +38,12 @@
     {
       "id": "doc-a",
       "name": "Dr Alpha",
-      "targetShifts": 3
+      "targetShifts": 6
     },
     {
       "id": "doc-b",
       "name": "Dr Beta",
-      "targetShifts": 3
+      "targetShifts": 6
     }
   ]
 }

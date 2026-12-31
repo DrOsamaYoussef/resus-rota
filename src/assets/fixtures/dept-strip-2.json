@@ -10,98 +10,67 @@
   "coverage": {
     "1": [
       "A",
-      "A*",
-      "B*",
-      "C"
+      "N"
     ],
     "2": [
       "A",
-      "A*",
-      "B*",
-      "C"
+      "N"
     ],
     "3": [
       "A",
-      "A*",
-      "B*",
-      "C"
+      "N"
     ],
     "4": [
       "A",
-      "A*",
-      "B*",
-      "C"
+      "N"
     ],
     "5": [
       "A",
-      "A*",
-      "B*",
-      "C"
+      "N"
     ],
     "6": [
       "A",
-      "A*",
-      "B*",
-      "C"
+      "N"
     ],
     "7": [
       "A",
-      "A*",
-      "B*",
-      "C"
+      "N"
     ]
   },
   "shiftCodes": [
     {
       "code": "A",
-      "label": "Morning",
-      "start": "07:00",
-      "end": "15:00"
+      "label": "Day",
+      "start": "08:00",
+      "end": "16:00"
     },
     {
-      "code": "A*",
-      "label": "Late",
-      "start": "11:00",
-      "end": "19:00"
-    },
-    {
-      "code": "B*",
-      "label": "Evening",
-      "start": "19:00",
-      "end": "03:00"
-    },
-    {
-      "code": "C",
+      "code": "N",
       "label": "Night",
-      "start": "23:00",
-      "end": "07:00"
+      "start": "20:00",
+      "end": "08:00"
     }
   ],
   "doctors": [
     {
-      "id": "doc-a",
-      "name": "Dr Alpha",
-      "targetShifts": 8
+      "id": "doc-one",
+      "name": "Dr One",
+      "targetShifts": 14
     },
     {
-      "id": "doc-b",
-      "name": "Dr Beta",
-      "targetShifts": 8
+      "id": "doc-two",
+      "name": "Dr Two",
+      "targetShifts": 14
     },
     {
-      "id": "doc-c",
-      "name": "Dr Gamma",
-      "targetShifts": 8
+      "id": "doc-three",
+      "name": "Dr Three",
+      "targetShifts": 14
     },
     {
-      "id": "doc-d",
-      "name": "Dr Delta",
-      "targetShifts": 8
-    },
-    {
-      "id": "doc-e",
-      "name": "Dr Epsilon",
-      "targetShifts": 8
+      "id": "doc-four",
+      "name": "Dr Four",
+      "targetShifts": 14
     }
   ]
 }

@@ -13,8 +13,29 @@
       "A",
       "B*"
     ],
+    "2": [
+      "A",
+      "B*"
+    ],
     "3": [
-      "A"
+      "A",
+      "B*"
+    ],
+    "4": [
+      "A",
+      "B*"
+    ],
+    "5": [
+      "A",
+      "B*"
+    ],
+    "6": [
+      "A",
+      "B*"
+    ],
+    "7": [
+      "A",
+      "B*"
     ]
   },
   "shiftCodes": [
@@ -28,13 +49,6 @@
       "start": "19:00",
       "end": "03:00",
       "night": true
-    },
-    {
-      "code": "S",
-      "start": "08:00",
-      "end": "16:00",
-      "kind": "supervision",
-      "noHours": true
     }
   ],
   "doctors": [
@@ -48,5 +62,12 @@
       "name": "Dr Beta",
       "targetShifts": 6
     }
-  ]
+  ],
+  "confirmedSteps": {
+    "hospital": true,
+    "codes": true,
+    "cover": true,
+    "limits": true,
+    "doctors": true
+  }
 }
