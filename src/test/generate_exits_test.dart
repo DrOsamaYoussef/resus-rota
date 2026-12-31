@@ -27,10 +27,18 @@ const _arabic = L10n(Locale('ar'), {});
 
 /// The route's answer for one attempt, as the screen would receive it.
 Future<EngineRouteResult> _routeTo(EngineAttempt attempt) {
-  final route = EngineRoute(hasServer: false, run: (path) async {
-    if (path == EnginePath.device) return attempt;
-    return const EngineAttempt.unavailable();
-  });
+  // The device path is only asked when its engine is proven to be the server's
+  // (engine_route.dart: `deviceIsCurrent`). Without an identity the route skips
+  // the device path entirely and answers "every path unavailable", so these
+  // tests measured the skip and not the ending they are about.
+  final route = EngineRoute(
+      hasServer: false,
+      identity:
+          const EngineIdentity(device: 'same-engine', server: 'same-engine'),
+      run: (path) async {
+        if (path == EnginePath.device) return attempt;
+        return const EngineAttempt.unavailable();
+      });
   return route.build();
 }
 

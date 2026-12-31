@@ -18,6 +18,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:resus_rota/src/app.dart';
+import 'package:resus_rota/src/config.dart';
 import 'package:resus_rota/src/model/model.dart';
 import 'package:resus_rota/src/engine/background.dart';
 import 'package:resus_rota/src/engine/generator.dart' show GenerationStatus;
@@ -142,6 +143,12 @@ class _NoLocalMonth extends BackgroundGeneration {
 }
 
 Future<AppStore> _store(http.Client client, {Duration? silence}) async {
+  // The app only asks the server when the build carries an ENGINE_URL, and a
+  // test build carries none. Without this the four screens below were the
+  // offline path wearing the server's name: the scripted client was never
+  // called and "Building the month" never appeared.
+  AppConfig.hasServerOverride = true;
+  addTearDown(() => AppConfig.hasServerOverride = null);
   SharedPreferences.setMockInitialValues({});
   final store = AppStore();
   store.engineClient = client;

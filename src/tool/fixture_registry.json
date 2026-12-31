@@ -1,14 +1,14 @@
 {
  "counts": {
   "builds": 184,
-  "builds_unresolved": 68,
-  "definitions": 375,
-  "departments": 129,
-  "fixtures": 344,
+  "builds_unresolved": 73,
+  "definitions": 377,
+  "departments": 130,
+  "fixtures": 346,
   "measured": 343,
   "measured_clean": 79,
   "measured_with_failures": 264,
-  "test_files": 223,
+  "test_files": 227,
   "unresolved": 9
  },
  "departments": [
@@ -801,7 +801,7 @@
    "builds": [
     {
      "file": "line31_contract_ends_mid_month_test.dart",
-     "fixture": "dept-ed-34.json",
+     "fixture": "dept-ed-35.json",
      "line": 43,
      "month": 1,
      "seed": 202701,
@@ -809,7 +809,7 @@
     },
     {
      "file": "line31_contract_ends_mid_month_test.dart",
-     "fixture": "dept-ed-35.json",
+     "fixture": "dept-ed-36.json",
      "line": 104,
      "month": 1,
      "seed": 202701,
@@ -817,7 +817,7 @@
     },
     {
      "file": "line31_contract_ends_mid_month_test.dart",
-     "fixture": "dept-ed-35.json",
+     "fixture": "dept-ed-36.json",
      "line": 150,
      "month": 1,
      "seed": 202701,
@@ -825,7 +825,7 @@
     },
     {
      "file": "rule33_map_is_the_record_test.dart",
-     "fixture": "dept-ed-62.json",
+     "fixture": "dept-ed-63.json",
      "line": 68,
      "month": 2,
      "seed": 202702,
@@ -833,7 +833,7 @@
     },
     {
      "file": "rule33_map_is_the_surface_test.dart",
-     "fixture": "dept-ed-62.json",
+     "fixture": "dept-ed-63.json",
      "line": 68,
      "month": 2,
      "seed": 202702,
@@ -841,7 +841,7 @@
     },
     {
      "file": "rule33_stage0_map_test.dart",
-     "fixture": "dept-ed-63.json",
+     "fixture": "dept-ed-64.json",
      "line": 79,
      "month": 2,
      "seed": 202702,
@@ -849,7 +849,7 @@
     },
     {
      "file": "rule33_stage0_map_test.dart",
-     "fixture": "dept-ed-63.json",
+     "fixture": "dept-ed-64.json",
      "line": 79,
      "month": 2,
      "seed": 202702,
@@ -857,7 +857,7 @@
     },
     {
      "file": "rules_31_32_18_28_13_test.dart",
-     "fixture": "dept-ed-67.json",
+     "fixture": "dept-ed-68.json",
      "line": 126,
      "month": 1,
      "seed": 202701,
@@ -865,7 +865,7 @@
     },
     {
      "file": "rules_31_32_18_28_13_test.dart",
-     "fixture": "dept-ed-70.json",
+     "fixture": "dept-ed-71.json",
      "line": 125,
      "month": 1,
      "seed": 202701,
@@ -873,7 +873,7 @@
     },
     {
      "file": "rules_31_32_18_28_13_test.dart",
-     "fixture": "dept-ed-70.json",
+     "fixture": "dept-ed-71.json",
      "line": 253,
      "month": 1,
      "seed": 202701,
@@ -881,7 +881,7 @@
     },
     {
      "file": "rules_48_74_76_test.dart",
-     "fixture": "dept-ed-82.json",
+     "fixture": "dept-ed-83.json",
      "line": 159,
      "month": 1,
      "seed": 202701,
@@ -889,7 +889,7 @@
     },
     {
      "file": "rules_4_9_11_test.dart",
-     "fixture": "dept-ed-83.json",
+     "fixture": "dept-ed-84.json",
      "line": 97,
      "month": 1,
      "seed": 202701,
@@ -905,6 +905,7 @@
     "dept-ed-104.json",
     "dept-ed-105.json",
     "dept-ed-106.json",
+    "dept-ed-107.json",
     "dept-ed-11.json",
     "dept-ed-12.json",
     "dept-ed-13.json",
@@ -2411,6 +2412,13 @@
    "id": "dept-strip"
   },
   {
+   "builds": [],
+   "fixtures": [
+    "dept-stuck.json"
+   ],
+   "id": "dept-stuck"
+  },
+  {
    "builds": [
     {
      "file": "surplus_no_per_day_cap_test.dart",
@@ -3690,14 +3698,14 @@
    ]
   },
   {
-   "doctors": 3,
+   "doctors": 2,
    "file": "dept-ed-100.json",
    "id": "dept-ed",
    "sources": [
     {
-     "file": "send_for_review_test.dart",
-     "line": 19,
-     "origin": "_department() at line 57 (main() with its own defaults)"
+     "file": "rules_cover_and_numbers_test.dart",
+     "line": 24,
+     "origin": "_department() at line 340 (main() with its own defaults)"
     }
    ]
   },
@@ -3709,7 +3717,7 @@
     {
      "file": "send_for_review_test.dart",
      "line": 19,
-     "origin": "_department() at line 87 (main() with its own defaults)"
+     "origin": "_department() at line 57 (main() with its own defaults)"
     }
    ]
   },
@@ -3721,7 +3729,7 @@
     {
      "file": "send_for_review_test.dart",
      "line": 19,
-     "origin": "_department() at line 101 (main() with its own defaults)"
+     "origin": "_department() at line 87 (main() with its own defaults)"
     }
    ]
   },
@@ -3733,7 +3741,7 @@
     {
      "file": "send_for_review_test.dart",
      "line": 19,
-     "origin": "_department() at line 117 (main() with its own defaults)"
+     "origin": "_department() at line 101 (main() with its own defaults)"
     }
    ]
   },
@@ -3745,13 +3753,25 @@
     {
      "file": "send_for_review_test.dart",
      "line": 19,
+     "origin": "_department() at line 117 (main() with its own defaults)"
+    }
+   ]
+  },
+  {
+   "doctors": 3,
+   "file": "dept-ed-105.json",
+   "id": "dept-ed",
+   "sources": [
+    {
+     "file": "send_for_review_test.dart",
+     "line": 19,
      "origin": "_department() at line 131 (main() with its own defaults)"
     }
    ]
   },
   {
    "doctors": 2,
-   "file": "dept-ed-105.json",
+   "file": "dept-ed-106.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -3763,7 +3783,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-106.json",
+   "file": "dept-ed-107.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4031,8 +4051,8 @@
    "id": "dept-ed",
    "sources": [
     {
-     "file": "ledger_availability_test.dart",
-     "line": 13,
+     "file": "job_lost_stops_the_wait_test.dart",
+     "line": 22,
      "origin": "_department() with its own defaults"
     }
    ]
@@ -4043,9 +4063,9 @@
    "id": "dept-ed",
    "sources": [
     {
-     "file": "line31_contract_ends_mid_month_test.dart",
-     "line": 18,
-     "origin": "_department() at line 42 (main() with its own defaults)"
+     "file": "ledger_availability_test.dart",
+     "line": 13,
+     "origin": "_department() with its own defaults"
     }
    ]
   },
@@ -4057,7 +4077,7 @@
     {
      "file": "line31_contract_ends_mid_month_test.dart",
      "line": 18,
-     "origin": "_department() at line 78 (main() with its own defaults)"
+     "origin": "_department() at line 42 (main() with its own defaults)"
     }
    ]
   },
@@ -4069,7 +4089,7 @@
     {
      "file": "line31_contract_ends_mid_month_test.dart",
      "line": 18,
-     "origin": "_department() at line 103 (main() with its own defaults)"
+     "origin": "_department() at line 78 (main() with its own defaults)"
     }
    ]
   },
@@ -4081,7 +4101,7 @@
     {
      "file": "line31_contract_ends_mid_month_test.dart",
      "line": 18,
-     "origin": "_department() at line 125 (main() with its own defaults)"
+     "origin": "_department() at line 103 (main() with its own defaults)"
     }
    ]
   },
@@ -4093,13 +4113,25 @@
     {
      "file": "line31_contract_ends_mid_month_test.dart",
      "line": 18,
-     "origin": "_department() at line 145 (main() with its own defaults)"
+     "origin": "_department() at line 125 (main() with its own defaults)"
     }
    ]
   },
   {
    "doctors": 2,
    "file": "dept-ed-36.json",
+   "id": "dept-ed",
+   "sources": [
+    {
+     "file": "line31_contract_ends_mid_month_test.dart",
+     "line": 18,
+     "origin": "_department() at line 145 (main() with its own defaults)"
+    }
+   ]
+  },
+  {
+   "doctors": 2,
+   "file": "dept-ed-37.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4111,7 +4143,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-37.json",
+   "file": "dept-ed-38.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4123,25 +4155,13 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-38.json",
+   "file": "dept-ed-39.json",
    "id": "dept-ed",
    "sources": [
     {
      "file": "month_review_panel_test.dart",
      "line": 12,
      "origin": "_department() with its own defaults"
-    }
-   ]
-  },
-  {
-   "doctors": 2,
-   "file": "dept-ed-39.json",
-   "id": "dept-ed",
-   "sources": [
-    {
-     "file": "night_window_gate_test.dart",
-     "line": 16,
-     "origin": "_department() at line 48 (main() with its own defaults)"
     }
    ]
   },
@@ -4165,7 +4185,7 @@
     {
      "file": "night_window_gate_test.dart",
      "line": 16,
-     "origin": "_department() at line 49 (main() with its own defaults)"
+     "origin": "_department() at line 48 (main() with its own defaults)"
     }
    ]
   },
@@ -4177,7 +4197,7 @@
     {
      "file": "night_window_gate_test.dart",
      "line": 16,
-     "origin": "_department() at line 58 (main() with its own defaults)"
+     "origin": "_department() at line 49 (main() with its own defaults)"
     }
    ]
   },
@@ -4189,13 +4209,25 @@
     {
      "file": "night_window_gate_test.dart",
      "line": 16,
-     "origin": "_department() at line 105 (main() with its own defaults)"
+     "origin": "_department() at line 58 (main() with its own defaults)"
     }
    ]
   },
   {
    "doctors": 2,
    "file": "dept-ed-43.json",
+   "id": "dept-ed",
+   "sources": [
+    {
+     "file": "night_window_gate_test.dart",
+     "line": 16,
+     "origin": "_department() at line 105 (main() with its own defaults)"
+    }
+   ]
+  },
+  {
+   "doctors": 2,
+   "file": "dept-ed-44.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4207,7 +4239,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-44.json",
+   "file": "dept-ed-45.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4219,7 +4251,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-45.json",
+   "file": "dept-ed-46.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4231,7 +4263,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-46.json",
+   "file": "dept-ed-47.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4243,7 +4275,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-47.json",
+   "file": "dept-ed-48.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4255,25 +4287,13 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-48.json",
-   "id": "dept-ed",
-   "sources": [
-    {
-     "file": "package3_overtime_least_covered_test.dart",
-     "line": 20,
-     "origin": "_department() at line 238 (main() with its own defaults)"
-    }
-   ]
-  },
-  {
-   "doctors": 2,
    "file": "dept-ed-49.json",
    "id": "dept-ed",
    "sources": [
     {
      "file": "package3_overtime_least_covered_test.dart",
      "line": 20,
-     "origin": "_department() at line 268 (main() with its own defaults)"
+     "origin": "_department() at line 238 (main() with its own defaults)"
     }
    ]
   },
@@ -4297,19 +4317,19 @@
     {
      "file": "package3_overtime_least_covered_test.dart",
      "line": 20,
-     "origin": "_department() at line 277 (main() with its own defaults)"
+     "origin": "_department() at line 268 (main() with its own defaults)"
     }
    ]
   },
   {
-   "doctors": 4,
+   "doctors": 2,
    "file": "dept-ed-51.json",
    "id": "dept-ed",
    "sources": [
     {
      "file": "package3_overtime_least_covered_test.dart",
-     "line": 56,
-     "origin": "_department34() at line 118 (main() with its own defaults)"
+     "line": 20,
+     "origin": "_department() at line 277 (main() with its own defaults)"
     }
    ]
   },
@@ -4321,13 +4341,25 @@
     {
      "file": "package3_overtime_least_covered_test.dart",
      "line": 56,
+     "origin": "_department34() at line 118 (main() with its own defaults)"
+    }
+   ]
+  },
+  {
+   "doctors": 4,
+   "file": "dept-ed-53.json",
+   "id": "dept-ed",
+   "sources": [
+    {
+     "file": "package3_overtime_least_covered_test.dart",
+     "line": 56,
      "origin": "_department34() at line 146 (main() with its own defaults)"
     }
    ]
   },
   {
    "doctors": 3,
-   "file": "dept-ed-53.json",
+   "file": "dept-ed-54.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4339,7 +4371,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-54.json",
+   "file": "dept-ed-55.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4351,7 +4383,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-55.json",
+   "file": "dept-ed-56.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4363,7 +4395,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-56.json",
+   "file": "dept-ed-57.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4375,7 +4407,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-57.json",
+   "file": "dept-ed-58.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4387,23 +4419,11 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-58.json",
-   "id": "dept-ed",
-   "sources": [
-    {
-     "file": "panel_stepper_writes_test.dart",
-     "line": 16,
-     "origin": "_department() with its own defaults"
-    }
-   ]
-  },
-  {
-   "doctors": 1,
    "file": "dept-ed-59.json",
    "id": "dept-ed",
    "sources": [
     {
-     "file": "rota_departed_doctor_test.dart",
+     "file": "panel_stepper_writes_test.dart",
      "line": 16,
      "origin": "_department() with its own defaults"
     }
@@ -4422,8 +4442,20 @@
    ]
   },
   {
-   "doctors": 3,
+   "doctors": 1,
    "file": "dept-ed-60.json",
+   "id": "dept-ed",
+   "sources": [
+    {
+     "file": "rota_departed_doctor_test.dart",
+     "line": 16,
+     "origin": "_department() with its own defaults"
+    }
+   ]
+  },
+  {
+   "doctors": 3,
+   "file": "dept-ed-61.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4435,7 +4467,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-61.json",
+   "file": "dept-ed-62.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4447,7 +4479,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-62.json",
+   "file": "dept-ed-63.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4459,7 +4491,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-63.json",
+   "file": "dept-ed-64.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4471,7 +4503,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-64.json",
+   "file": "dept-ed-65.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4483,7 +4515,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-65.json",
+   "file": "dept-ed-66.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4495,7 +4527,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-66.json",
+   "file": "dept-ed-67.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4507,7 +4539,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-67.json",
+   "file": "dept-ed-68.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4519,25 +4551,13 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-68.json",
-   "id": "dept-ed",
-   "sources": [
-    {
-     "file": "rules_31_32_18_28_13_test.dart",
-     "line": 42,
-     "origin": "_department() at line 152 (main() with its own defaults)"
-    }
-   ]
-  },
-  {
-   "doctors": 2,
    "file": "dept-ed-69.json",
    "id": "dept-ed",
    "sources": [
     {
      "file": "rules_31_32_18_28_13_test.dart",
      "line": 42,
-     "origin": "_department() at line 183 (main() with its own defaults)"
+     "origin": "_department() at line 152 (main() with its own defaults)"
     }
    ]
   },
@@ -4561,13 +4581,25 @@
     {
      "file": "rules_31_32_18_28_13_test.dart",
      "line": 42,
+     "origin": "_department() at line 183 (main() with its own defaults)"
+    }
+   ]
+  },
+  {
+   "doctors": 2,
+   "file": "dept-ed-71.json",
+   "id": "dept-ed",
+   "sources": [
+    {
+     "file": "rules_31_32_18_28_13_test.dart",
+     "line": 42,
      "origin": "_department() at line 252 (main() with its own defaults)"
     }
    ]
   },
   {
    "doctors": 1,
-   "file": "dept-ed-71.json",
+   "file": "dept-ed-72.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4579,7 +4611,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-72.json",
+   "file": "dept-ed-73.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4591,7 +4623,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-73.json",
+   "file": "dept-ed-74.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4603,7 +4635,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-74.json",
+   "file": "dept-ed-75.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4615,7 +4647,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-75.json",
+   "file": "dept-ed-76.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4627,7 +4659,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-76.json",
+   "file": "dept-ed-77.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4639,7 +4671,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-77.json",
+   "file": "dept-ed-78.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4651,25 +4683,13 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-78.json",
+   "file": "dept-ed-79.json",
    "id": "dept-ed",
    "sources": [
     {
      "file": "rules_37_55_57_66_test.dart",
      "line": 52,
      "origin": "_department() at line 392 (main() with its own defaults)"
-    }
-   ]
-  },
-  {
-   "doctors": 2,
-   "file": "dept-ed-79.json",
-   "id": "dept-ed",
-   "sources": [
-    {
-     "file": "rules_48_74_76_test.dart",
-     "line": 31,
-     "origin": "_department() at line 70 (main() with its own defaults)"
     }
    ]
   },
@@ -4686,14 +4706,14 @@
    ]
   },
   {
-   "doctors": 1,
+   "doctors": 2,
    "file": "dept-ed-80.json",
    "id": "dept-ed",
    "sources": [
     {
      "file": "rules_48_74_76_test.dart",
      "line": 31,
-     "origin": "_department() at line 101 (one() at line 109 (main() with its own defaults))"
+     "origin": "_department() at line 70 (main() with its own defaults)"
     }
    ]
   },
@@ -4705,13 +4725,25 @@
     {
      "file": "rules_48_74_76_test.dart",
      "line": 31,
+     "origin": "_department() at line 101 (one() at line 109 (main() with its own defaults))"
+    }
+   ]
+  },
+  {
+   "doctors": 1,
+   "file": "dept-ed-82.json",
+   "id": "dept-ed",
+   "sources": [
+    {
+     "file": "rules_48_74_76_test.dart",
+     "line": 31,
      "origin": "_department() at line 101 (one() at line 124 (main() with its own defaults))"
     }
    ]
   },
   {
    "doctors": 2,
-   "file": "dept-ed-82.json",
+   "file": "dept-ed-83.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4723,7 +4755,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-83.json",
+   "file": "dept-ed-84.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4735,7 +4767,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-84.json",
+   "file": "dept-ed-85.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4747,7 +4779,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-85.json",
+   "file": "dept-ed-86.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4759,7 +4791,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-86.json",
+   "file": "dept-ed-87.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4771,7 +4803,7 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-87.json",
+   "file": "dept-ed-88.json",
    "id": "dept-ed",
    "sources": [
     {
@@ -4783,25 +4815,13 @@
   },
   {
    "doctors": 2,
-   "file": "dept-ed-88.json",
+   "file": "dept-ed-89.json",
    "id": "dept-ed",
    "sources": [
     {
      "file": "rules_50_52_53_70_test.dart",
      "line": 35,
      "origin": "_department() at line 185 (main() with its own defaults)"
-    }
-   ]
-  },
-  {
-   "doctors": 1,
-   "file": "dept-ed-89.json",
-   "id": "dept-ed",
-   "sources": [
-    {
-     "file": "rules_count_test.dart",
-     "line": 18,
-     "origin": "_department() with its own defaults"
     }
    ]
   },
@@ -4818,14 +4838,14 @@
    ]
   },
   {
-   "doctors": 2,
+   "doctors": 1,
    "file": "dept-ed-90.json",
    "id": "dept-ed",
    "sources": [
     {
-     "file": "rules_cover_and_numbers_test.dart",
-     "line": 24,
-     "origin": "_department() at line 147 (main() with its own defaults)"
+     "file": "rules_count_test.dart",
+     "line": 18,
+     "origin": "_department() with its own defaults"
     }
    ]
   },
@@ -4837,7 +4857,7 @@
     {
      "file": "rules_cover_and_numbers_test.dart",
      "line": 24,
-     "origin": "_department() at line 190 (main() with its own defaults)"
+     "origin": "_department() at line 147 (main() with its own defaults)"
     }
    ]
   },
@@ -4849,7 +4869,7 @@
     {
      "file": "rules_cover_and_numbers_test.dart",
      "line": 24,
-     "origin": "_department() at line 200 (main() with its own defaults)"
+     "origin": "_department() at line 190 (main() with its own defaults)"
     }
    ]
   },
@@ -4861,7 +4881,7 @@
     {
      "file": "rules_cover_and_numbers_test.dart",
      "line": 24,
-     "origin": "_department() at line 228 (main() with its own defaults)"
+     "origin": "_department() at line 200 (main() with its own defaults)"
     }
    ]
   },
@@ -4873,7 +4893,7 @@
     {
      "file": "rules_cover_and_numbers_test.dart",
      "line": 24,
-     "origin": "_department() at line 251 (main() with its own defaults)"
+     "origin": "_department() at line 228 (main() with its own defaults)"
     }
    ]
   },
@@ -4885,7 +4905,7 @@
     {
      "file": "rules_cover_and_numbers_test.dart",
      "line": 24,
-     "origin": "_department() at line 264 (main() with its own defaults)"
+     "origin": "_department() at line 251 (main() with its own defaults)"
     }
    ]
   },
@@ -4897,7 +4917,7 @@
     {
      "file": "rules_cover_and_numbers_test.dart",
      "line": 24,
-     "origin": "_department() at line 281 (main() with its own defaults)"
+     "origin": "_department() at line 264 (main() with its own defaults)"
     }
    ]
   },
@@ -4909,7 +4929,7 @@
     {
      "file": "rules_cover_and_numbers_test.dart",
      "line": 24,
-     "origin": "_department() at line 303 (main() with its own defaults)"
+     "origin": "_department() at line 281 (main() with its own defaults)"
     }
    ]
   },
@@ -4921,7 +4941,7 @@
     {
      "file": "rules_cover_and_numbers_test.dart",
      "line": 24,
-     "origin": "_department() at line 321 (main() with its own defaults)"
+     "origin": "_department() at line 303 (main() with its own defaults)"
     }
    ]
   },
@@ -4933,7 +4953,7 @@
     {
      "file": "rules_cover_and_numbers_test.dart",
      "line": 24,
-     "origin": "_department() at line 340 (main() with its own defaults)"
+     "origin": "_department() at line 321 (main() with its own defaults)"
     }
    ]
   },
@@ -6553,6 +6573,18 @@
    ]
   },
   {
+   "doctors": 2,
+   "file": "dept-stuck.json",
+   "id": "dept-stuck",
+   "sources": [
+    {
+     "file": "generate_stopped_screens_test.dart",
+     "line": 30,
+     "origin": "_department() with its own defaults"
+    }
+   ]
+  },
+  {
    "doctors": 8,
    "file": "dept-surplus-cap.json",
    "id": "dept-surplus-cap",
@@ -7140,7 +7172,7 @@
   {
    "expr": "engine",
    "file": "engine_waking_retry_test.dart",
-   "line": 116,
+   "line": 121,
    "why": "unknown name"
   },
   {
@@ -7177,6 +7209,36 @@
    "expr": "RosterEngine(config, seed: 7)",
    "file": "import_roundtrip_test.dart",
    "line": 28,
+   "why": "unknown name"
+  },
+  {
+   "expr": "engine",
+   "file": "job_lost_stops_the_wait_test.dart",
+   "line": 85,
+   "why": "unknown name"
+  },
+  {
+   "expr": "engine",
+   "file": "job_lost_stops_the_wait_test.dart",
+   "line": 104,
+   "why": "unknown name"
+  },
+  {
+   "expr": "engine",
+   "file": "job_lost_stops_the_wait_test.dart",
+   "line": 125,
+   "why": "unknown name"
+  },
+  {
+   "expr": "engine",
+   "file": "job_lost_stops_the_wait_test.dart",
+   "line": 158,
+   "why": "unknown name"
+  },
+  {
+   "expr": "engine",
+   "file": "job_lost_stops_the_wait_test.dart",
+   "line": 187,
    "why": "unknown name"
   },
   {

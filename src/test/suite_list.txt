@@ -27,6 +27,8 @@ test/doctor_row_link_test.dart
 test/doctor_target_test.dart
 test/editing_gaps_test.dart
 test/engine_banner_words_test.dart
+test/engine_behind_refuses_test.dart
+test/engine_digest_from_health_test.dart
 test/engine_failure_says_why_test.dart
 test/engine_probe_test.dart
 test/engine_refusal_says_why_test.dart
@@ -46,6 +48,7 @@ test/fixture_registry_is_current_test.dart
 test/gather_nights_guard_test.dart
 test/generate_exits_test.dart
 test/generate_stays_alive_test.dart
+test/generate_stopped_screens_test.dart
 test/generation_dialog_ceiling_test.dart
 test/generation_status_test.dart
 test/generator_repair_reasons_test.dart
@@ -65,6 +68,7 @@ test/invite_checksum_test.dart
 test/item50_language_rule_test.dart
 test/item9_month_target_test.dart
 test/item9_target_print_test.dart
+test/job_lost_stops_the_wait_test.dart
 test/lcg_platform_test.dart
 test/leave_dialog_one_day_test.dart
 test/leave_is_not_duplicated_test.dart

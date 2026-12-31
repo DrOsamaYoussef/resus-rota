@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 /// One place for the generation service's address.
 ///
 /// The host is a decision that belongs to the owner, so it is configuration, not
@@ -9,7 +11,15 @@ class AppConfig {
   static const String engineUrl =
       String.fromEnvironment('ENGINE_URL', defaultValue: '');
 
-  static bool get hasServer => engineUrl.isNotEmpty;
+  /// A seam for the suite, not a setting: `flutter test` runs without the
+  /// dart-defines a release build carries, so a widget test that has to reach
+  /// the server path - the three ways a wait ends - could never get there and
+  /// measured the offline path while claiming to measure the server's. Null in
+  /// production, where the build's own define answers.
+  @visibleForTesting
+  static bool? hasServerOverride;
+
+  static bool get hasServer => hasServerOverride ?? engineUrl.isNotEmpty;
 
   /// The accounts service's address, the same way: configuration, not code.
   ///
