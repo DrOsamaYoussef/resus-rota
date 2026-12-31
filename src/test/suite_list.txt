@@ -43,6 +43,7 @@ test/export_tab_exports_test.dart
 test/fairness_stages_test.dart
 test/fairness_window_reaches_the_build_test.dart
 test/family_trace_test.dart
+test/first_run_done_opens_home_test.dart
 test/fixture_privacy_test.dart
 test/fixture_registry_is_current_test.dart
 test/gather_nights_guard_test.dart

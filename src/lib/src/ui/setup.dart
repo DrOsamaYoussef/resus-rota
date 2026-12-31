@@ -3049,11 +3049,19 @@ class _GuidedSetupPageState extends State<GuidedSetupPage> {
     );
 
     void finish() {
-      if (widget.embedded) {
-        widget.onDone?.call();
-      } else {
-        Navigator.of(context).pop();
+      // A caller that gave this page a way to finish gets the ending. The
+      // first-run gate builds the wizard as the navigator's HOME, so popping
+      // there removes the only route and leaves an empty navigator - a white
+      // screen that stays white until a reload, with the gate never told the
+      // wizard finished (measured 31 December on dd369ec: twelve seconds of
+      // white after Done, then Today only after a reload). The push-and-pop
+      // path still pops, because a page that was pushed is a page to leave.
+      final onDone = widget.onDone;
+      if (onDone != null) {
+        onDone();
+        return;
       }
+      Navigator.of(context).pop();
     }
 
     // Rule 2: the step's own screen carries the one button that confirms its
