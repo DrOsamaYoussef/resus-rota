@@ -21,6 +21,8 @@ test/departed_left_date_test.dart
 test/department_field_focus_test.dart
 test/device_solver_route_test.dart
 test/doctor_account_month_test.dart
+test/doctor_date_typed_test.dart
+test/doctor_dialog_date_test.dart
 test/doctor_draft_month_test.dart
 test/doctor_link_entry_test.dart
 test/doctor_row_link_test.dart
@@ -201,6 +203,7 @@ test/second_department_test.dart
 test/send_for_review_test.dart
 test/server_month_lookup_test.dart
 test/setup_layout_test.dart
+test/seven_day_strip_opens_the_day_test.dart
 test/seven_day_strip_test.dart
 test/sheet_month_test.dart
 test/shift_delete_takes_its_posts_test.dart

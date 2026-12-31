@@ -2785,7 +2785,7 @@ class _DoctorsTab extends StatelessWidget {
                 final startText = startDate.text.trim();
                 DateTime? start;
                 if (startText.isNotEmpty) {
-                  start = DateTime.tryParse(startText);
+                  start = parseTypedDate(startText);
                   if (start == null) {
                     setDialogState(() => problem = l.t('startDateBad'));
                     return;
@@ -2801,7 +2801,7 @@ class _DoctorsTab extends StatelessWidget {
                 final leftText = leftDate.text.trim();
                 DateTime? left;
                 if (leftText.isNotEmpty) {
-                  left = DateTime.tryParse(leftText);
+                  left = parseTypedDate(leftText);
                   if (left == null) {
                     setDialogState(() => problem = l.t('leftDateBad'));
                     return;
@@ -2901,6 +2901,45 @@ Future<bool?> _confirmDeleteShift(BuildContext context, ShiftCode shift) {
 /// Nothing is built until it is complete. The gate in the shell reads the
 /// department, so a half-answered department cannot build a month even if the
 /// head leaves this page.
+/// A date as a person types it.
+///
+/// The dialog used to accept only what `DateTime.tryParse` accepts - yyyy-mm-dd
+/// - and refused 31/12/2026 by leaving itself open with the message far below
+/// the fold. Measured 31 December 2026: a start date typed the way the sheet
+/// writes dates could not be saved and nothing on screen said why.
+///
+/// The order is day-first, because that is how the department writes a date and
+/// how the field's own hint reads in Arabic. An ISO date is still read as ISO:
+/// four leading digits are a year, never a day.
+DateTime? parseTypedDate(String text) {
+  final t = text.trim();
+  if (t.isEmpty) return null;
+  final iso = DateTime.tryParse(t);
+  if (iso != null) {
+    // tryParse rolls an impossible date over instead of refusing it: 2026-13-01
+    // comes back as 2027-01-01. A date that did not survive being read is not a
+    // date, so the parts have to be the ones that were written.
+    final parts = t.split('-');
+    if (parts.length == 3) {
+      final y = int.tryParse(parts[0]);
+      final mo = int.tryParse(parts[1]);
+      final d = int.tryParse(parts[2]);
+      if (y == null || mo == null || d == null) return null;
+      if (iso.year != y || iso.month != mo || iso.day != d) return null;
+    }
+    return DateTime(iso.year, iso.month, iso.day);
+  }
+  final m = RegExp(r'^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$').firstMatch(t);
+  if (m == null) return null;
+  final day = int.parse(m.group(1)!);
+  final month = int.parse(m.group(2)!);
+  final year = int.parse(m.group(3)!);
+  if (month < 1 || month > 12 || day < 1) return null;
+  final built = DateTime(year, month, day);
+  if (built.day != day || built.month != month) return null; // 31/02 and the like
+  return built;
+}
+
 class GuidedSetupPage extends StatefulWidget {
   /// True when the path is shown inside the shell's Department tab. The tab
   /// owns the app bar, so the page draws its step strip and editors only, and

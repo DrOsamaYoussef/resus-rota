@@ -2,13 +2,13 @@
  "counts": {
   "builds": 184,
   "builds_unresolved": 73,
-  "definitions": 377,
+  "definitions": 378,
   "departments": 130,
-  "fixtures": 346,
+  "fixtures": 347,
   "measured": 343,
   "measured_clean": 79,
   "measured_with_failures": 264,
-  "test_files": 228,
+  "test_files": 231,
   "unresolved": 9
  },
  "departments": [
@@ -2398,7 +2398,7 @@
    "builds": [
     {
      "file": "seven_day_strip_test.dart",
-     "fixture": "dept-strip.json",
+     "fixture": "dept-strip-2.json",
      "line": 45,
      "month": 12,
      "seed": 202612,
@@ -2407,6 +2407,7 @@
    ],
    "fixtures": [
     "dept-strip-2.json",
+    "dept-strip-3.json",
     "dept-strip.json"
    ],
    "id": "dept-strip"
@@ -6549,8 +6550,20 @@
    ]
   },
   {
-   "doctors": 4,
+   "doctors": 1,
    "file": "dept-strip.json",
+   "id": "dept-strip",
+   "sources": [
+    {
+     "file": "seven_day_strip_opens_the_day_test.dart",
+     "line": 21,
+     "origin": "_department() with its own defaults"
+    }
+   ]
+  },
+  {
+   "doctors": 4,
+   "file": "dept-strip-2.json",
    "id": "dept-strip",
    "sources": [
     {
@@ -6562,7 +6575,7 @@
   },
   {
    "doctors": 5,
-   "file": "dept-strip-2.json",
+   "file": "dept-strip-3.json",
    "id": "dept-strip",
    "sources": [
     {

@@ -1156,6 +1156,21 @@ class _SevenDaysCard extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                           fontSize: 15),
                 ),
+                // The month, on the days that are not this month's. On 31
+                // December the strip runs 31, 1, 2, 3 - and a reader pressing
+                // the 1 read it as a December day and got January, which is the
+                // right month for the day he pressed and the wrong month for
+                // what he thought he pressed. The cell says which month it is in.
+                if (day.month != today.month)
+                  Text(
+                    l.month(day.month),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: p.muted, fontSize: 9),
+                  ),
                 Text(
                   // No rota, no ratio: one dash in the quiet ink, so the strip
                   // never reads an unknown day as an empty one.
