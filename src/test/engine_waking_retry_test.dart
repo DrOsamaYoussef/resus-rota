@@ -111,12 +111,25 @@ void main() {
   test('a host that never wakes is still a failure, and it is said plainly',
       () async {
     final client = _ScriptedClient([(_) => _waking()]);
-    final engine = RemoteEngine(Uri.parse('https://engine.test'), client: client);
+    final engine = RemoteEngine(Uri.parse('https://engine.test'),
+        client: client,
+        // The production budget is 90 s; a test spends it in a moment. What is
+        // being measured is the shape - one budget ends the loop, not a count of
+        // retries - not the number 90.
+        wakeBudget: const Duration(milliseconds: 150));
     await expectLater(
       engine.generate(_department(), 2026, 12),
-      throwsA(isA<EngineUnavailable>().having(
-          (e) => e.message, 'message', contains('503'))),
+      throwsA(isA<EngineUnavailable>()
+          .having((e) => e.message, 'message',
+              contains('the engine did not wake in time'))
+          .having((e) => e.retryable, 'retryable', isTrue)
+          .having((e) => e.wakeBudgetSpent, 'wakeBudgetSpent', isTrue)),
     );
-    expect(client.calls, 6); // the first ask and five retries, then it stops
+    // This used to assert six calls - the first ask and five retries. Main
+    // replaced that contract on 31 December: the loop ends when the budget is
+    // spent, not when a retry count runs out, so the count is now whatever fits
+    // inside the budget and the assertion is the ending, not the number.
+    expect(client.calls, greaterThanOrEqualTo(1));
+    expect(client.calls, lessThanOrEqualTo(6));
   });
 }
