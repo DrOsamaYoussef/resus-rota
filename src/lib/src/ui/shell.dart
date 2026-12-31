@@ -142,9 +142,21 @@ class _HomeShellState extends State<HomeShell> {
     final store = AppScope.of(context);
     final l = L10n.of(context);
     setState(() => _generating = true);
-    final result = await store.generateMonth(year: year, month: month);
+    // The button comes back whatever happens. It used to come back only on the
+    // line after the await, so a build that ended any other way left the screen
+    // on a spinner with a dead button until the page was reloaded.
+    MonthGeneration result;
+    try {
+      result = await store.generateMonth(year: year, month: month);
+    } on Object catch (error) {
+      if (mounted) setState(() => _generating = false);
+      if (mounted) _say(l.t('generateFailed'));
+      debugPrint('generate threw: $error');
+      return;
+    } finally {
+      if (mounted && _generating) setState(() => _generating = false);
+    }
     if (!mounted) return;
-    setState(() => _generating = false);
     final blocked = result.blockedKey;
     if (blocked != null) {
       _say(l.t(blocked));

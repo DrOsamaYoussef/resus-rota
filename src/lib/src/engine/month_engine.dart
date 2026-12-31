@@ -66,9 +66,16 @@ class RemoteEngine implements MonthEngine {
   /// Told the elapsed time on each poll, so a screen can say it is working.
   final void Function(Duration elapsed)? onProgress;
 
+  /// How long the server may go without answering a poll before the wait ends.
+  /// The whole-call budget is ten minutes, which is right for a solve that is
+  /// working and far too long for one that is not: a head cannot tell the two
+  /// apart on a spinner.
+  final Duration silenceLimit;
+
   RemoteEngine(this.endpoint,
       {this.timeout = const Duration(minutes: 10),
       this.pollInterval = const Duration(milliseconds: 700),
+      this.silenceLimit = const Duration(seconds: 45),
       this.onProgress,
       http.Client? client})
       : _client = client ?? http.Client();
@@ -295,6 +302,7 @@ class RemoteEngine implements MonthEngine {
       // A server that answers the solve in one request is still accepted.
       return provenMonth(config, year, month, handedIn, existing?.terms);
     }
+    var lastAnswer = DateTime.now();
     while (DateTime.now().difference(started) < timeout) {
       await Future<void>.delayed(pollInterval);
       onProgress?.call(DateTime.now().difference(started));
@@ -303,8 +311,19 @@ class RemoteEngine implements MonthEngine {
         poll = await _client
             .get(_jobUri(jobId!))
             .timeout(const Duration(seconds: 30));
+        lastAnswer = DateTime.now();
       } on Object {
-        // A dropped poll is not a failed solve: ask again until the deadline.
+        // A dropped poll is not a failed solve, but a server that has stopped
+        // answering altogether is not a solve either. The budget is ten
+        // minutes; nobody watching a spinner can tell ten minutes of work from
+        // ten minutes of nothing, so silence gets its own, much shorter,
+        // bound.
+        if (DateTime.now().difference(lastAnswer) > silenceLimit) {
+          throw const EngineUnavailable(
+              'the generation stopped: the server stopped answering, so the '
+              'month was not built',
+              retryable: false);
+        }
         continue;
       }
       if (poll.statusCode == 404) {
@@ -312,7 +331,13 @@ class RemoteEngine implements MonthEngine {
         // drops them: hand the same month in again, once, rather than calling
         // a lost job a failed solve.
         if (resubmits >= 1) {
-          throw const EngineUnavailable('the server lost the job twice');
+          // The server has lost this job twice: its container was replaced
+          // while the month was being built. Handing the same month in a third
+          // time is another ten minutes of spinner for the same nothing.
+          throw const EngineUnavailable(
+              'the generation stopped: the server lost this job when its '
+              'engine restarted, so nothing was built',
+              retryable: false);
         }
         resubmits++;
         accepted = await _client
@@ -335,6 +360,15 @@ class RemoteEngine implements MonthEngine {
                   if (overtime != null) 'overtime': overtime,
                 }))
             .timeout(const Duration(seconds: 30));
+        if (accepted.statusCode == 404) {
+          // Handing the same month back and being told the server has no such
+          // job either is the same answer as losing it: the container went, and
+          // asking a third time is another wait for the same nothing.
+          throw const EngineUnavailable(
+              'the generation stopped: the server lost this job when its '
+              'engine restarted, so nothing was built',
+              retryable: false);
+        }
         if (accepted.statusCode != 200 && accepted.statusCode != 202) {
           throw EngineUnavailable('server said ${accepted.statusCode} on resubmit');
         }
@@ -365,7 +399,18 @@ class RemoteEngine implements MonthEngine {
       }
       final result = body['result'];
       if (result is! Map) {
-        throw const EngineUnavailable('the server sent no month');
+        // The service now keeps jobs in a database, so a job whose container
+        // died comes back as a word rather than a 404. Either way it is gone,
+        // and the screen is told which of the two happened instead of a status
+        // code.
+        final lost = status == 'failed' || status == 'gone' ||
+            status == 'unknown' || status == 'lost';
+        throw EngineUnavailable(
+            lost
+                ? 'the generation stopped: the server lost this job when its '
+                    'engine restarted, so nothing was built'
+                : 'the generation stopped: the server sent no month',
+            retryable: !lost);
       }
       return provenMonth(config, year, month,
           result.cast<String, dynamic>(), existing?.terms);
@@ -420,7 +465,15 @@ Duration? _retryAfter(http.Response response) {
 /// the provisional engine and says so, rather than failing the department.
 class EngineUnavailable implements Exception {
   final String message;
-  const EngineUnavailable(this.message);
+
+  /// Whether asking again could plausibly answer. A host that is waking is
+  /// worth asking again; a job the server has lost is not - the same request
+  /// handed in again after a restart is the same wait for the same nothing,
+  /// and a screen that retries it three times sits on a spinner for half an
+  /// hour. The head pressed generate at 06:58 on 31 December and watched a
+  /// dead button until he reloaded the page.
+  final bool retryable;
+  const EngineUnavailable(this.message, {this.retryable = true});
   @override
   String toString() => message;
 }

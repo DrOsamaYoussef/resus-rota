@@ -2191,7 +2191,10 @@ class AppStore extends ChangeNotifier implements RosterStore {
             return MonthGeneration(
                 errorKey: 'generateFailed', detail: error.message);
           } on EngineUnavailable catch (error) {
-            if (attempt == 3) {
+            // A lost job and a silent server are answers, not a host to wake:
+            // retrying them is the half hour of dead button he sat through on
+            // 31 December. Only a host that says it is waking is asked again.
+            if (!error.retryable || attempt == 3) {
               debugPrint('engine unavailable: ${error.message}');
               break;
             }
