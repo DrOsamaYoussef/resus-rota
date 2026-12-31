@@ -9,6 +9,7 @@
 // The pictures are goldens: `flutter test --update-goldens
 // test/generate_stopped_screens_test.dart` writes them to test/ui_sweep/.
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -62,6 +63,17 @@ Future<void> loadAppFont() async {
     loader.addFont(Future.value(ByteData.view(data.buffer)));
   }
   await loader.load();
+  // The icon font too. Without it every icon is drawn as an empty box, which
+  // is a fact about the test and not about the app: the first thing a reader
+  // would see is a screen with no icons and he would not get as far as the
+  // sentence. The SDK ships the font; the test reads it from disk.
+  final icons = File(
+      '/workspace/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+  if (icons.existsSync()) {
+    final iconLoader = FontLoader('MaterialIcons')
+      ..addFont(Future.value(ByteData.view(icons.readAsBytesSync().buffer)));
+    await iconLoader.load();
+  }
 }
 
 http.Response _accepted() => http.Response('{"jobId":"job-1"}', 202,

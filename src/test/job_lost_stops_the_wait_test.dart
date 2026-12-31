@@ -83,7 +83,7 @@ void main() {
       engine.generate(_department(), 2026, 12),
       throwsA(isA<EngineUnavailable>()
           .having((e) => e.retryable, 'retryable', isFalse)
-          .having((e) => e.message, 'message', contains('lost this job'))),
+          .having((e) => e.message, 'message', contains('no longer has this job'))),
     );
     // Two posts and two polls, not a ten-minute wait: the answer is known.
     expect(DateTime.now().difference(started), lessThan(const Duration(seconds: 5)));

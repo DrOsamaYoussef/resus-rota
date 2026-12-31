@@ -334,8 +334,7 @@ class RemoteEngine implements MonthEngine {
           // while the month was being built. Handing the same month in a third
           // time is another ten minutes of spinner for the same nothing.
           throw const EngineUnavailable(
-              'the server lost this job when its engine restarted, so nothing '
-              'was built',
+              'the server no longer has this job, so nothing was built',
               retryable: false);
         }
         resubmits++;
@@ -364,8 +363,7 @@ class RemoteEngine implements MonthEngine {
           // job either is the same answer as losing it: the container went, and
           // asking a third time is another wait for the same nothing.
           throw const EngineUnavailable(
-              'the server lost this job when its engine restarted, so nothing '
-              'was built',
+              'the server no longer has this job, so nothing was built',
               retryable: false);
         }
         if (accepted.statusCode != 200 && accepted.statusCode != 202) {
@@ -402,14 +400,15 @@ class RemoteEngine implements MonthEngine {
         // died comes back as a word rather than a 404. Either way it is gone,
         // and the screen is told which of the two happened instead of a status
         // code.
-        final lost = status == 'failed' || status == 'gone' ||
-            status == 'unknown' || status == 'lost';
+        final failed = status == 'failed';
+        final lost = status == 'gone' || status == 'unknown' || status == 'lost';
         throw EngineUnavailable(
-            lost
-                ? 'the server lost this job when its engine restarted, so '
-                    'nothing was built'
-                : 'the server sent no month',
-            retryable: !lost);
+            failed
+                ? 'the server reported this job as failed, so nothing was built'
+                : lost
+                    ? 'the server no longer has this job, so nothing was built'
+                    : 'the server sent no month',
+            retryable: !(failed || lost));
       }
       return provenMonth(config, year, month,
           result.cast<String, dynamic>(), existing?.terms);
