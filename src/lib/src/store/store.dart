@@ -4,6 +4,7 @@ import '../export/sheet_launcher.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
@@ -2118,6 +2119,14 @@ class AppStore extends ChangeNotifier implements RosterStore {
     return asked;
   }
 
+  /// Test seams for the server engine. Null in production: the engine then
+  /// makes its own http client and uses its own silence bound. They are here so
+  /// that "the job is gone" and "the server stopped answering" can be put in
+  /// front of the real screen in a test, which is the only way the pictures of
+  /// those states can be reproduced later.
+  http.Client? engineClient;
+  Duration? engineSilenceLimit;
+
   /// Set when the head pressed Stop on a build, so the screen can say it was
   /// stopped rather than that it took too long.
   bool generationStopped = false;
@@ -2165,6 +2174,13 @@ class AppStore extends ChangeNotifier implements RosterStore {
       // the freeze the head reported, seconds with a button that cannot say
       // anything, while a server that solves off the page sat one call away.
       MonthSchedule? schedule;
+      // What the server said, when it said anything. A month that falls through
+      // to the page's engine and gets nothing back used to report only that the
+      // engine produced no month, which threw away the one sentence that named
+      // what actually happened - "the server lost this job when its engine
+      // restarted" - and left the head with a sentence about an engine he never
+      // saw.
+      String? serverSaid;
       if (AppConfig.hasServer) {
         // The engine sleeps between months. The first call after a quiet spell
         // answers 503 with `{"status":"waking","retryAfterSeconds":5}`, and
@@ -2175,8 +2191,15 @@ class AppStore extends ChangeNotifier implements RosterStore {
         // start; after them the page's engine still gets the month.
         for (var attempt = 1; attempt <= 3 && schedule == null; attempt++) {
           try {
-            schedule =
-                await RemoteEngine(Uri.parse(AppConfig.engineUrl)).generate(
+            schedule = await RemoteEngine(
+              Uri.parse(AppConfig.engineUrl),
+              // Both null in production: the engine makes its own client and
+              // uses its own silence bound. They exist so a test can put the
+              // screen in front of a job that is gone, or a server that has
+              // stopped answering, without a live engine and without a deploy.
+              client: engineClient,
+              silenceLimit: engineSilenceLimit ?? const Duration(seconds: 45),
+            ).generate(
               department,
               y,
               m,
@@ -2191,6 +2214,7 @@ class AppStore extends ChangeNotifier implements RosterStore {
             return MonthGeneration(
                 errorKey: 'generateFailed', detail: error.message);
           } on EngineUnavailable catch (error) {
+            serverSaid = error.message;
             // A lost job and a silent server are answers, not a host to wake:
             // retrying them is the half hour of dead button he sat through on
             // 31 December. Only a host that says it is waking is asked again.
@@ -2229,7 +2253,7 @@ class AppStore extends ChangeNotifier implements RosterStore {
             errorKey: generationStopped ? 'generateCancelled' : 'generateFailed',
             detail: generationStopped
                 ? null
-                : 'the engine answered and produced no month');
+                : (serverSaid ?? 'the engine answered and produced no month'));
       }
       setPreview(schedule);
       await saveMonth(department.id, schedule);
