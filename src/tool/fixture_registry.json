@@ -8,7 +8,7 @@
   "measured": 343,
   "measured_clean": 79,
   "measured_with_failures": 264,
-  "test_files": 233,
+  "test_files": 234,
   "unresolved": 9
  },
  "departments": [
@@ -7575,13 +7575,13 @@
   {
    "expr": "RosterEngine(config, seed: 202701)",
    "file": "store_save_stamps_a_real_department_test.dart",
-   "line": 78,
+   "line": 81,
    "why": "the engine is given something that is not a department"
   },
   {
    "expr": "RosterEngine(config, seed: 202701)",
    "file": "store_save_stamps_a_real_department_test.dart",
-   "line": 112,
+   "line": 115,
    "why": "the engine is given something that is not a department"
   },
   {
