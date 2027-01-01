@@ -36,7 +36,13 @@ flutter:
     # The house mark: the approved launcher, downscaled, drawn in the header of
     # every screen (R-12).
     - assets/brand/
-    - assets/fixtures/
+    # Only the two fixtures the app reads at runtime ship in the bundle:
+    # example_department.json (loadExample, store.dart:2045) and one_breach.json
+    # (seeded only when a build passes --dart-define=FIXTURE=one-breach, main.dart:31).
+    # The other 348 files are test fixtures; they stay in the tree for the tests and
+    # no longer ship to a doctor (main, 31 Dec 23:24).
+    - assets/fixtures/example_department.json
+    - assets/fixtures/one_breach.json
     - assets/splash/
     # The device solver: a hidden WebView hosts it, nothing here is drawn.
     - assets/solver/
