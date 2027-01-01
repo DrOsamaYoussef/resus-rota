@@ -34,6 +34,7 @@ test/engine_digest_from_health_test.dart
 test/engine_failure_says_why_test.dart
 test/engine_probe_test.dart
 test/engine_refusal_says_why_test.dart
+test/engine_request_carries_prorated_numbers_test.dart
 test/engine_unreachable_test.dart
 test/engine_waking_retry_test.dart
 test/excel_workbook_flow_test.dart
