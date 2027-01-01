@@ -202,6 +202,7 @@ test/scroll_mouse_drag_test.dart
 test/search_pool_short_month_test.dart
 test/second_department_test.dart
 test/send_for_review_test.dart
+test/server_answer_is_a_month_test.dart
 test/server_month_lookup_test.dart
 test/setup_layout_test.dart
 test/seven_day_strip_opens_the_day_test.dart
