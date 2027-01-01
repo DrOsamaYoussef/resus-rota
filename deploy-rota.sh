@@ -334,7 +334,15 @@ say "ledger: $LEDGER"
 # build lane's own record); the suite hash comes from its own result file. Different commits -> refused. A hash typed by hand
 # into a report is not evidence.
 DEPLOY_COMMIT="${BUILD_COMMIT:-$( [ -f "$DIR/build-commit.txt" ] && head -1 "$DIR/build-commit.txt" || true )}"
-SUITE_FILE="${SUITE_RESULT:-/workspace/rota/suite-result.json}"
+# THE ARTIFACT IS THE SUBJECT (main, 1 January 2027 11:13: any gate that judges an artifact reads its inputs from inside
+# that artifact). This line used to default to /workspace/rota/suite-result.json - a record on disk. On 1 January the
+# pre-upload gate read the artifact and passed while this one read the repo copy and refused a build whose own
+# suite-result.json named the right commit. SUITE_RESULT stays as a named override for the rollback path only.
+if [ -f "$DIR/suite-result.json" ]; then
+  SUITE_FILE="$DIR/suite-result.json"
+else
+  SUITE_FILE="${SUITE_RESULT:-/workspace/rota/suite-result.json}"
+fi
 # GATE 9 HAS NO N/A (main, 31 Dec 13:11). Gate 8 asks a question that has no meaning on a web artifact; gate 9 asks a
 # question that always has one - what code was this built from? "I don't know" is not an answer. A refusal here is a FACT
 # ABOUT THIS DEPLOY and it is written to the ledger as one: the bytes are still measured and still serving, and the record
