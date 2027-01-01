@@ -22,7 +22,9 @@ Usage:
 Exit 0 = may publish (warnings allowed). Exit 1 = refused, reasons printed.
 """
 import argparse
+import hashlib
 import json
+import subprocess
 import sys
 
 REQUIRED = ("id", "sentence", "artifact", "head_sha",
@@ -35,6 +37,56 @@ SCREEN_WORDS = ("الشاشة", "شاشة", "بيعرض", "بتعرض", "يظه�
                 "rendered", "view")
 
 
+# The files that draw a screen: the UI sources, the entry point, and the assets
+# a screen reads. A carried-forward row claims "the code that draws this screen
+# did not move", and this is what makes that a measurement rather than a
+# promise: the gate reads both trees out of git itself and hashes them.
+UI_PATHS = ("src/lib/src/ui", "src/lib/main.dart", "src/assets")
+
+# Assets a screen reads. `assets/fixtures/` is excluded on purpose: those files
+# are read only by a build compiled with --dart-define=FIXTURE=..., never by a
+# screen of the build being served, so a fixture edit is not a screen change.
+# Without this line the 1 January fixture regeneration moved the hash on all
+# nine rows and would have forced nine reshoots for a file no screen opens.
+UI_ASSET_EXCLUDE = ("src/assets/fixtures/",)
+
+
+def commit_of(stamp):
+    """The commit a build stamp names: `<short sha>-<timestamp>`, or a plain sha."""
+    stamp = (stamp or "").strip()
+    if not stamp:
+        return ""
+    head = stamp.split("-")[0]
+    return head if all(c in "0123456789abcdef" for c in head.lower()) else ""
+
+
+def ui_source_hash(repo, commit):
+    """(sha256, file count) over the screen-drawing files as they are at `commit`.
+
+    Recomputed from git on every run. Nothing in the record can supply it: a
+    hash a caller hands in proves that the caller can type.
+    """
+    listed = subprocess.run(
+        ["git", "-C", repo, "ls-tree", "-r", "--name-only", commit, "--", *UI_PATHS],
+        capture_output=True, text=True)
+    if listed.returncode != 0:
+        raise SystemExit(f"ui_source_hash: cannot list {commit}: {listed.stderr.strip()}")
+    paths = sorted(p for p in listed.stdout.split("\n")
+                   if p.strip() and not p.startswith(UI_ASSET_EXCLUDE))
+    if not paths:
+        raise SystemExit(f"ui_source_hash: {commit} has no files under {UI_PATHS}")
+    h = hashlib.sha256()
+    for path in paths:
+        blob = subprocess.run(["git", "-C", repo, "show", f"{commit}:{path}"],
+                              capture_output=True)
+        if blob.returncode != 0:
+            raise SystemExit(f"ui_source_hash: cannot read {commit}:{path}")
+        h.update(path.encode())
+        h.update(b"\0")
+        h.update(hashlib.sha256(blob.stdout).digest())
+    return h.hexdigest(), len(paths)
+
+
 def load(path):
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
@@ -44,7 +96,7 @@ def load(path):
     return rows
 
 
-def check(rows, publishing):
+def check(rows, publishing, repo):
     refusals, warnings = [], []
     for i, row in enumerate(rows, 1):
         name = row.get("id") or f"row {i}"
@@ -62,7 +114,35 @@ def check(rows, publishing):
                 f"{name}: evidence is {kind} but measured_on is 'tree' - the "
                 f"published build does not carry this yet (map row 78), so the "
                 f"item is unmeasured on what is being served")
-        if on and on.lower() != "tree" and on != publishing:
+        carried = bool(row.get("carried_forward"))
+        carried_ok = False
+        if carried:
+            # Carried forward is a claim the gate checks: the screen-drawing
+            # sources must be byte-identical between the build the evidence was
+            # taken on and the build going out. Equal hashes carry the row;
+            # different hashes make it reshoot-required, never a warning.
+            was, now = commit_of(on), commit_of(publishing)
+            if not was or not now:
+                refusals.append(
+                    f"{name}: carried_forward needs a build stamp that names a "
+                    f"commit on both sides - measured_on '{on}', publishing "
+                    f"'{publishing}'")
+            else:
+                h_was, n_was = ui_source_hash(repo, was)
+                h_now, n_now = ui_source_hash(repo, now)
+                if h_was == h_now and n_was == n_now:
+                    carried_ok = True
+                    warnings.append(
+                        f"{name}: carried forward from '{on}' - ui_source_hash "
+                        f"{h_now[:16]}... over {n_now} files, identical on '{was}' "
+                        f"and '{now}'")
+                else:
+                    refusals.append(
+                        f"{name}: carried_forward REFUSED - the screen-drawing "
+                        f"sources moved: '{was}' {h_was[:16]}... over {n_was} files "
+                        f"vs '{now}' {h_now[:16]}... over {n_now} files. This row "
+                        f"is reshoot-required on '{publishing}'")
+        if on and on.lower() != "tree" and on != publishing and not carried_ok:
             refusals.append(
                 f"{name}: measured_on '{on}' is not the version being "
                 f"published '{publishing}'")
@@ -73,7 +153,7 @@ def check(rows, publishing):
         # change shipping with a tree-only proof while the published build does
         # not carry Dart at all (map row 78).
         claims_screen = any(w in sentence.lower() for w in SCREEN_WORDS)
-        if claims_screen and not (kind == "rendered" and on == publishing):
+        if claims_screen and not ((kind == "rendered" and on == publishing) or carried_ok):
             refusals.append(
                 f"{name}: the sentence claims what a screen shows, and its "
                 f"evidence is {kind or 'none'} on '{on or 'nothing'}' - only a "
@@ -86,9 +166,11 @@ def main():
     ap.add_argument("--record", default="publish-record.json")
     ap.add_argument("--publishing", required=True,
                     help="the version or build stamp going live")
+    ap.add_argument("--repo", default="/workspace/rota/repo",
+                    help="the git repo the carried_forward hashes are read from")
     args = ap.parse_args()
     rows = load(args.record)
-    refusals, warnings = check(rows, args.publishing)
+    refusals, warnings = check(rows, args.publishing, args.repo)
     print(f"publish_check: {len(rows)} rows, publishing {args.publishing}")
     for w in warnings:
         print(f"WARN  {w}")
