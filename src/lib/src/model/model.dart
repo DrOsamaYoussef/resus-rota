@@ -70,6 +70,7 @@ MonthSchedule recountMonth(DepartmentConfig config, MonthSchedule schedule) {
       targets: targets,
       breaches: old.breaches,
       analysis: old.analysis,
+      rules: old.rules,
       capacity: capacity,
       baseRequirement: rule,
       requirement: rule,
@@ -2804,6 +2805,19 @@ class GenerationReport {
   final List<String> breaches;
   final Map<String, DoctorAnalysis> analysis;
 
+  /// The independent validator's row for every rule it reports, as the month
+  /// was last saved: `rule`, `title`, `kind`, `evaluated`, `breaches`.
+  ///
+  /// Main, 1 January 2027: the validator ran on every save and its result was
+  /// thrown away, so no month carried the check that produced it - the stored
+  /// report said what the generator believed and never what the validator
+  /// measured. The store writes it on every save, the export carries it, and it
+  /// reads back untouched. Empty only on a month written before the field
+  /// existed. A row that says `notImplemented` stays in the record: a rule that
+  /// was not checked is a fact about the product, and dropping the row is how a
+  /// report comes to look covered when it is not.
+  final List<Map<String, dynamic>> rules;
+
   /// Rules 30-32: capacity (the numbers the doctors must achieve), requirement
   /// (the cover summed over the month), the month's size and the surplus or
   /// shortfall between them.
@@ -2877,6 +2891,7 @@ class GenerationReport {
     this.targets = const {},
     this.breaches = const [],
     this.analysis = const {},
+    this.rules = const [],
     this.capacity = 0,
     this.baseRequirement = 0,
     this.requirement = 0,
@@ -2891,6 +2906,37 @@ class GenerationReport {
     this.fairness,
     this.smallestChanges = const [],
   });
+
+  /// The same report with the validator's rows replaced, every other field
+  /// carried over untouched. The store calls this on every save.
+  GenerationReport withRuleRows(List<Map<String, dynamic>> rows) =>
+      GenerationReport(
+        scoreTrace: scoreTrace,
+        familySwitchTrace: familySwitchTrace,
+        gatherTrace: gatherTrace,
+        gatherBlockTrace: gatherBlockTrace,
+        required: required,
+        filled: filled,
+        notes: notes,
+        perDoctor: perDoctor,
+        targets: targets,
+        breaches: breaches,
+        analysis: analysis,
+        rules: rows,
+        capacity: capacity,
+        baseRequirement: baseRequirement,
+        requirement: requirement,
+        surplusPlaced: surplusPlaced,
+        surplus: surplus,
+        surplusUnplaced: surplusUnplaced,
+        surplusRowPlaced: surplusRowPlaced,
+        surplusFallback: surplusFallback,
+        shortfall: shortfall,
+        searchAttempts: searchAttempts,
+        searchMs: searchMs,
+        fairness: fairness,
+        smallestChanges: smallestChanges,
+      );
 
   bool get complete => filled == required;
 
@@ -2943,6 +2989,7 @@ class GenerationReport {
         'targets': targets,
         'breaches': breaches,
         'analysis': analysis.map((k, v) => MapEntry(k, v.toJson())),
+        'rules': rules,
         'capacity': capacity,
         'baseRequirement': baseRequirement,
         'requirement': requirement,
@@ -3007,6 +3054,10 @@ class GenerationReport {
             .map((k, v) => MapEntry(k.toString(), (v as num).toInt())),
         breaches: ((j['breaches'] as List?) ?? const []).cast<String>().toList(),
         analysis: _analysisByDoctorId((j['analysis'] as Map?) ?? const {}),
+        rules: [
+          for (final r in (j['rules'] as List?) ?? const [])
+            (r as Map).cast<String, dynamic>(),
+        ],
         capacity: (j['capacity'] as num?)?.toInt() ?? 0,
         baseRequirement: (j['baseRequirement'] as num?)?.toInt() ??
             (j['requirement'] as num?)?.toInt() ??

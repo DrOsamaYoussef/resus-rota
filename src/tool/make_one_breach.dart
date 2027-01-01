@@ -73,9 +73,17 @@ void main() {
         '(${fail.map((x) => x.rule).join(",")}) breaches $total '
         '${fail.expand((x) => x.breaches).map((b) => '${b.doctor ?? "-"}: ${b.detail}').join(" | ")}');
     if (fail.length == 1 && total == 1) {
+      // The month carries the check that was run on it: one row per rule the
+      // validator reports, with the breach it found. Written here because this
+      // tool writes the month straight to a file, without the store that stamps
+      // every saved month the same way.
+      final monthJson = month.toJson();
+      (monthJson['report'] as Map)['rules'] = [
+        for (final r in rep.rules) r.toJson()
+      ];
       final out = {
         'departments': [c.toJson()],
-        'months': {'example-one-breach|2027-01': month.toJson()},
+        'months': {'example-one-breach|2027-01': monthJson},
         'active': 'example-one-breach',
       };
       File('assets/fixtures/one_breach.json')

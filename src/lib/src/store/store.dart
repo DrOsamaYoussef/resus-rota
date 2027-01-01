@@ -146,6 +146,13 @@ class AppStore extends ChangeNotifier implements RosterStore {
 
   String? get activeId => _activeId;
 
+  DepartmentConfig? _departmentById(String id) {
+    for (final d in _departments) {
+      if (d.id == id) return d;
+    }
+    return null;
+  }
+
   @override
   DepartmentConfig? get activeDepartment {
     if (_activeId == null) return _departments.isEmpty ? null : _departments.first;
@@ -1400,12 +1407,27 @@ class AppStore extends ChangeNotifier implements RosterStore {
   }
 
   /// Saving keeps the month editable (rule 13).
+  ///
+  /// The month is stamped with the independent validator's rows before it is
+  /// stored (main, 1 January 2027). The check already ran on every edit and its
+  /// result went nowhere: a stored month could be opened by anyone and would
+  /// never say what was checked, how many times, or what fired. The stamp is the
+  /// check as of this save and nothing else - it adds no rule and changes none.
   @override
   Future<void> saveMonth(String departmentId, MonthSchedule schedule) async {
     final key = monthKeyFor(departmentId, schedule.year, schedule.month);
     final existing = _months[key];
     if (existing != null && existing.isApproved) return;
-    _months[key] = schedule.copyWith(
+    var stamped = schedule;
+    final department = _departmentById(departmentId);
+    if (department != null) {
+      final verdict = Validator(department).run(schedule);
+      stamped = schedule.copyWith(
+        report: schedule.report
+            .withRuleRows([for (final r in verdict.rules) r.toJson()]),
+      );
+    }
+    _months[key] = stamped.copyWith(
       state: MonthState.saved,
       updatedAt: DateTime.now().toIso8601String(),
     );

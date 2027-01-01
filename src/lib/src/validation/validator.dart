@@ -62,6 +62,26 @@ class RuleResult {
   });
 
   bool get clean => breaches.isEmpty;
+
+  /// The row as the month's record keeps it: what was checked, how it was
+  /// classified, how many times it ran, and every breach it found.
+  ///
+  /// The English [RuleBreach.detail] is the record; `key` and `args` are the
+  /// screen's translation of it and stay out of the stored month.
+  Map<String, dynamic> toJson() => {
+        'rule': rule,
+        'title': title,
+        'kind': kind.name,
+        'evaluated': evaluated,
+        'breaches': [
+          for (final b in breaches)
+            {
+              'detail': b.detail,
+              if (b.doctor != null) 'doctor': b.doctor,
+              if (b.date != null) 'date': b.date,
+            }
+        ],
+      };
 }
 
 class ValidationReport {

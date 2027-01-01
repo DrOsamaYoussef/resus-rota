@@ -151,12 +151,13 @@
       "holidays": [],
       "settingsVersion": 1,
       "reviewHours": 72,
-      "leaveTypes": []
+      "leaveTypes": [],
+      "confirmedSteps": []
     }
   ],
   "months": {
     "example-one-breach|2027-01": {
-      "rotaHash": "708cd71283f8262ab00dc569c0b24907228dbf1496475c4de286cb9ef429d20b",
+      "rotaHash": "1c5d7294b7515f48f559529f4586ced45291518dd21789240c106af251d50c0b",
       "year": 2027,
       "month": 1,
       "state": "draft",
@@ -181,7 +182,7 @@
         "2027-01-02": [
           {
             "code": "A",
-            "doctorId": "d4",
+            "doctorId": "d1",
             "pinned": false
           }
         ],
@@ -272,7 +273,7 @@
         "2027-01-15": [
           {
             "code": "A",
-            "doctorId": "d1",
+            "doctorId": "d4",
             "pinned": false
           }
         ],
@@ -401,12 +402,27 @@
             }
           },
           {
-            "code": "overCeiling",
+            "code": "axisDeviation",
             "params": {
-              "doctor": "d4",
-              "measure": "daysOffInRow",
-              "value": 19,
-              "cap": 17
+              "axis": "code:A",
+              "high": "d1",
+              "highCount": 9,
+              "low": "d4",
+              "lowCount": 6,
+              "gap": 3,
+              "tolerance": 1
+            }
+          },
+          {
+            "code": "axisDeviation",
+            "params": {
+              "axis": "total",
+              "high": "d1",
+              "highCount": 9,
+              "low": "d4",
+              "lowCount": 6,
+              "gap": 3,
+              "tolerance": 1
             }
           }
         ],
@@ -426,12 +442,12 @@
         "analysis": {
           "d1": {
             "doctorId": "d1",
-            "blocks": 2,
-            "singleDayBlocks": 0,
+            "blocks": 3,
+            "singleDayBlocks": 1,
             "familySwitches": 0,
-            "daysOffOwed": 3,
+            "daysOffOwed": 4,
             "daysOffTaken": 22,
-            "longestDaysOffRun": 14,
+            "longestDaysOffRun": 13,
             "overCeilings": []
           },
           "d2": {
@@ -461,16 +477,584 @@
             "familySwitches": 0,
             "daysOffOwed": 4,
             "daysOffTaken": 25,
-            "longestDaysOffRun": 19,
-            "overCeilings": [
-              {
-                "measure": "daysOffInRow",
-                "value": 19,
-                "cap": 17
-              }
-            ]
+            "longestDaysOffRun": 14,
+            "overCeilings": []
           }
         },
+        "rules": [
+          {
+            "rule": 1,
+            "title": "Any department, any codes, any numbers",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 2,
+            "title": "Nothing of a department is inherited by a new user",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 3,
+            "title": "The code carries no department",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 4,
+            "title": "Every number that decides where a shift lands lives in the panel",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 5,
+            "title": "A saved config carries the settings and the operating rules",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 6,
+            "title": "No future month is computed in advance",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 7,
+            "title": "A month is planned before it is distributed",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 8,
+            "title": "A month is judged by the settings it was built with",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 9,
+            "title": "The check reads the same numbers the plan used",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 10,
+            "title": "A technical boundary is not a rule",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 11,
+            "title": "A month is reported short, not relaxed",
+            "kind": "hard",
+            "evaluated": 32,
+            "breaches": []
+          },
+          {
+            "rule": 12,
+            "title": "Fairness outranks gathering when the two collide",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 13,
+            "title": "A generated month is a draft until saved or approved",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 14,
+            "title": "A month shows a preview before it is committed",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 15,
+            "title": "The month's five inputs",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 16,
+            "title": "The month before is read, not typed",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 17,
+            "title": "The number is fixed, fairness is in the kind of shifts",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 18,
+            "title": "A month's numbers belong to that month",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 19,
+            "title": "Each shift code is a record",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 20,
+            "title": "The cover per day",
+            "kind": "hard",
+            "evaluated": 31,
+            "breaches": []
+          },
+          {
+            "rule": 21,
+            "title": "A day may set its own posts",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 22,
+            "title": "The cover of a day is his",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 23,
+            "title": "The doctors and their numbers",
+            "kind": "hard",
+            "evaluated": 4,
+            "breaches": []
+          },
+          {
+            "rule": 24,
+            "title": "A doctor's restrictions are a record of that doctor",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 25,
+            "title": "Leave and holidays",
+            "kind": "hard",
+            "evaluated": 31,
+            "breaches": []
+          },
+          {
+            "rule": 26,
+            "title": "The overtime card, its candidates and its refusals",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 27,
+            "title": "The lock freezes the days that have passed",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 28,
+            "title": "A code's length is its own, and every number counted in shifts follows from it",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 29,
+            "title": "Hours: the floor and the ceilings the department sets",
+            "kind": "hard",
+            "evaluated": 4,
+            "breaches": []
+          },
+          {
+            "rule": 30,
+            "title": "Capacity is the sum of the numbers",
+            "kind": "hard",
+            "evaluated": 1,
+            "breaches": []
+          },
+          {
+            "rule": 31,
+            "title": "Requirement is the cover summed over the days",
+            "kind": "hard",
+            "evaluated": 1,
+            "breaches": []
+          },
+          {
+            "rule": 32,
+            "title": "The comparison, and the month size",
+            "kind": "hard",
+            "evaluated": 1,
+            "breaches": []
+          },
+          {
+            "rule": 33,
+            "title": "توزيع الفايض",
+            "kind": "hard",
+            "evaluated": 1,
+            "breaches": []
+          },
+          {
+            "rule": 34,
+            "title": "The least-covered pass",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 35,
+            "title": "The short month and overtime",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 36,
+            "title": "Fairness: the same count, the shared families",
+            "kind": "hard",
+            "evaluated": 5,
+            "breaches": []
+          },
+          {
+            "rule": 37,
+            "title": "Blocks: a ceiling that is reported",
+            "kind": "notEvaluated",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 38,
+            "title": "Consecutive-work and consecutive-night limits",
+            "kind": "hard",
+            "evaluated": 31,
+            "breaches": []
+          },
+          {
+            "rule": 39,
+            "title": "Days off come in blocks",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 40,
+            "title": "The block limits are his, and the app proposes the number",
+            "kind": "soft",
+            "evaluated": 31,
+            "breaches": [
+              {
+                "detail": "8 shifts in 5 blocks, an average of 1.60 against a block target of 0, and 4 of them a single day",
+                "doctor": "Dr. Fadi Qasim"
+              }
+            ]
+          },
+          {
+            "rule": 41,
+            "title": "Rest: the gap between two shifts",
+            "kind": "hard",
+            "evaluated": 18,
+            "breaches": []
+          },
+          {
+            "rule": 42,
+            "title": "The night definition",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 43,
+            "title": "Gathering: blocks of one family sit together, and the month before is read",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 44,
+            "title": "One stretch of each family, and the month turns on the family he ended on",
+            "kind": "soft",
+            "evaluated": 4,
+            "breaches": []
+          },
+          {
+            "rule": 45,
+            "title": "Precedence when rules collide",
+            "kind": "hard",
+            "evaluated": 4,
+            "breaches": []
+          },
+          {
+            "rule": 46,
+            "title": "The mid-month loss of a doctor",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 47,
+            "title": "What he sees",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 48,
+            "title": "The panel and its defaults",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 49,
+            "title": "The analysis table",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 50,
+            "title": "Print, export and share",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 51,
+            "title": "The search before a month is declared short",
+            "kind": "notEvaluated",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 52,
+            "title": "A month that arrives as a workbook",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 53,
+            "title": "An imported month opens as the month being built",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 54,
+            "title": "An imported record teaches the next month",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 55,
+            "title": "The whole of a device's work is one file",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 56,
+            "title": "The same month, the same version, the same rota",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 57,
+            "title": "A cell is changed by hand, and the check decides",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 58,
+            "title": "A month wrong per doctor is repaired, not rebuilt",
+            "kind": "notEvaluated",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 59,
+            "title": "A month's inputs are a file",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 60,
+            "title": "The department's own leave types, contacts and signatures",
+            "kind": "soft",
+            "evaluated": 2,
+            "breaches": []
+          },
+          {
+            "rule": 61,
+            "title": "A doctor's title and preferences are his row's",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 62,
+            "title": "Who is on duty today and this week",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 63,
+            "title": "A sheet may suggest the numbers, and only suggest",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 64,
+            "title": "The guided path a new department starts with",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 65,
+            "title": "A simple design, held to what the check can measure",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 66,
+            "title": "Department settings versions",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 67,
+            "title": "A doctor absent mid-month",
+            "kind": "notEvaluated",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 68,
+            "title": "A doctor joining mid-month",
+            "kind": "notEvaluated",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 69,
+            "title": "Overtime",
+            "kind": "soft",
+            "evaluated": 4,
+            "breaches": []
+          },
+          {
+            "rule": 70,
+            "title": "Importing an old roster",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 71,
+            "title": "The house logo",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 72,
+            "title": "A doctor whose contract ends",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 73,
+            "title": "Annual leave: the request, the decision, and the automatic entry",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 74,
+            "title": "عند نقص الطاقة عن الغطاء، يُعالج النقص بسلّم مرتّب، ولا يُخفَّض المطلوب ولا تُكسر قواعد الأمان",
+            "kind": "notEvaluated",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 75,
+            "title": "On an approved month the department's primary account alone edits; anyone else sends a request",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 76,
+            "title": "One account carries more than one department, and each department has its own staff",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 77,
+            "title": "The roster's data is its own database",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 78,
+            "title": "Every department has a head account with a sign-in",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 79,
+            "title": "One account may manage more than one department",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 80,
+            "title": "A doctor belongs to one department and sees only it",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          },
+          {
+            "rule": 81,
+            "title": "The department comes from the signed session, not from the request",
+            "kind": "notImplemented",
+            "evaluated": 0,
+            "breaches": []
+          }
+        ],
         "capacity": 31,
         "baseRequirement": 31,
         "requirement": 31,
@@ -480,6 +1064,8 @@
         "surplusRowPlaced": [],
         "surplusFallback": 0,
         "shortfall": 0,
+        "searchAttempts": 200,
+        "searchMs": 238,
         "smallestChanges": [],
         "fairnessRecorded": true,
         "fairness": {
@@ -558,8 +1144,14 @@
           "d3": 8,
           "d4": 6
         },
+        "baseNumbers": {
+          "d1": 9,
+          "d2": 8,
+          "d3": 8,
+          "d4": 6
+        },
         "settingsVersion": 1,
-        "takenAt": "2026-12-27T10:22:29.172039",
+        "takenAt": "2027-01-01T06:01:16.335426",
         "settings": {
           "id": "example-one-breach",
           "owner": null,
@@ -711,7 +1303,8 @@
           "holidays": [],
           "settingsVersion": 1,
           "reviewHours": 72,
-          "leaveTypes": []
+          "leaveTypes": [],
+          "confirmedSteps": []
         }
       }
     }
