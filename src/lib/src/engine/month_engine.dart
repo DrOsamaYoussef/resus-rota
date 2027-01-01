@@ -232,6 +232,22 @@ class RemoteEngine implements MonthEngine {
               'acceptPercent': config.rules.overtimeAcceptPercent,
           };
 
+    // The numbers are reduced here, once, for leave and contract dates. The
+    // engine is told so, otherwise it reduces them a second time.
+    final monthConfig = config
+        .copyWith(doctors: [
+          for (final d in config.doctors)
+            d.copyWith(
+              targetShifts: numberForMonth(d, existing?.terms, year, month,
+                  prorate: config.prorateTarget),
+            ),
+        ])
+        .toJson();
+    monthConfig['rules'] = <String, dynamic>{
+      ...(monthConfig['rules'] as Map).cast<String, dynamic>(),
+      'targetsAlreadyProrated': true,
+    };
+
     final started = DateTime.now();
     var resubmits = 0;
     Future<http.Response> postSolve() => _client
@@ -252,16 +268,7 @@ class RemoteEngine implements MonthEngine {
               // decide where a shift lands in the panel rather than in the
               // code. The app is the side that knows which month it is and who
               // has a contract.
-              'config': config
-                  .copyWith(doctors: [
-                    for (final d in config.doctors)
-                      d.copyWith(
-                        targetShifts: numberForMonth(
-                            d, existing?.terms, year, month,
-                            prorate: config.prorateTarget),
-                      ),
-                  ])
-                  .toJson(),
+              'config': monthConfig,
               'year': year,
               'month': month,
               'seed': effective,
@@ -376,7 +383,8 @@ class RemoteEngine implements MonthEngine {
             .post(_solveUri,
                 headers: const {'content-type': 'application/json'},
                 body: jsonEncode({
-                  'config': config.toJson(),
+                  // The same numbers as the first hand-in, never the records.
+                  'config': monthConfig,
                   'year': year,
                   'month': month,
                   'seed': effective,
@@ -752,9 +760,20 @@ MonthSchedule scheduleFromServer(DepartmentConfig config, int year, int month,
   // did not call clean is kept as a draft and carries what it broke. The
   // breaches are the engine's own words, and the uncovered count is the
   // engine's number - nothing here is recounted from the grid.
+  // The engine sends each breach as a map. Read it as a sentence, so the screen
+  // names the doctor and the day instead of printing the map.
   final engineBreaches = [
     for (final b in (body['breaches'] as List? ?? const []))
-      if (b is String) b else '$b',
+      if (b is Map)
+        [
+          if (b['date'] != null) '${b['date']}',
+          if (b['doctorId'] != null)
+            config.doctorById('${b['doctorId']}')?.name ?? '${b['doctorId']}',
+          '${b['detail'] ?? ''}',
+          if (b['rule'] != null) '(rule ${b['rule']})',
+        ].join(' · ')
+      else
+        '$b',
   ];
   final uncoveredCount = (body['uncoveredCount'] as num?)?.toInt() ??
       ((body['uncovered'] as List?)?.length ?? 0);
