@@ -95,6 +95,7 @@ test/month_drag_mark_test.dart
 test/month_force_reason_test.dart
 test/month_link_test.dart
 test/month_number_test.dart
+test/month_record_carries_rule_rows_test.dart
 test/month_review_force_eligibility_test.dart
 test/month_review_panel_test.dart
 test/month_review_round_trip_test.dart
@@ -215,6 +216,7 @@ test/slot_edit_saves_test.dart
 test/smallest_change_test.dart
 test/splash_fill_test.dart
 test/store_load_twice_test.dart
+test/store_save_stamps_a_real_department_test.dart
 test/suite_list_is_complete_test.dart
 test/surplus_names_the_missing_switch_test.dart
 test/surplus_no_per_day_cap_test.dart

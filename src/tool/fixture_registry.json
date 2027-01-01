@@ -1,14 +1,14 @@
 {
  "counts": {
   "builds": 184,
-  "builds_unresolved": 73,
+  "builds_unresolved": 79,
   "definitions": 378,
   "departments": 130,
   "fixtures": 347,
   "measured": 343,
   "measured_clean": 79,
   "measured_with_failures": 264,
-  "test_files": 231,
+  "test_files": 233,
   "unresolved": 9
  },
  "departments": [
@@ -7279,6 +7279,30 @@
    "why": "unknown name"
   },
   {
+   "expr": "RosterEngine(config, seed: 202701)",
+   "file": "month_record_carries_rule_rows_test.dart",
+   "line": 38,
+   "why": "the engine is given something that is not a department"
+  },
+  {
+   "expr": "RosterEngine(config, seed: 202701)",
+   "file": "month_record_carries_rule_rows_test.dart",
+   "line": 60,
+   "why": "the engine is given something that is not a department"
+  },
+  {
+   "expr": "RosterEngine(config, seed: 202701)",
+   "file": "month_record_carries_rule_rows_test.dart",
+   "line": 80,
+   "why": "the engine is given something that is not a department"
+  },
+  {
+   "expr": "RosterEngine(config, seed: 202701)",
+   "file": "month_record_carries_rule_rows_test.dart",
+   "line": 101,
+   "why": "the engine is given something that is not a department"
+  },
+  {
    "expr": "RosterEngine(_department(distributable: fresh.distributable), seed: 7)",
    "file": "new_code_starts_distributable_test.dart",
    "line": 55,
@@ -7547,6 +7571,18 @@
    "file": "short_month_repro_test.dart",
    "line": 72,
    "why": "unknown name"
+  },
+  {
+   "expr": "RosterEngine(config, seed: 202701)",
+   "file": "store_save_stamps_a_real_department_test.dart",
+   "line": 78,
+   "why": "the engine is given something that is not a department"
+  },
+  {
+   "expr": "RosterEngine(config, seed: 202701)",
+   "file": "store_save_stamps_a_real_department_test.dart",
+   "line": 112,
+   "why": "the engine is given something that is not a department"
   },
   {
    "expr": "engine",
