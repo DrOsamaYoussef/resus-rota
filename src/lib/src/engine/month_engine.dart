@@ -88,7 +88,7 @@ class RemoteEngine implements MonthEngine {
   final Duration wakeBudget;
 
   RemoteEngine(this.endpoint,
-      {this.timeout = const Duration(minutes: 10),
+      {this.timeout = const Duration(seconds: 300),
       this.pollInterval = const Duration(milliseconds: 700),
       this.silenceLimit = const Duration(seconds: 45),
       this.wakeBudget = const Duration(seconds: 90),
@@ -531,21 +531,30 @@ class EngineRefused implements Exception {
 /// version, the status and the seed travel with it.
 /// Why an engine's answer is not a month, or null when it is one.
 ///
-/// Rule 33's own line, applied to every engine rather than to one of them: a
-/// result the engine did not prove is not a month. A stopped solve comes back as
-/// a structurally valid result with an empty assignment list, and turning that
-/// into a schedule used to produce a month with every post open - saved,
-/// exported and circulated as if it were the department's rota. The failure that
-/// looks like work is worse than the failure that looks like a failure.
+/// The head's decision of 30 December 2026 22:38, which replaced the proof
+/// gate this function used to carry:
+///
+///   1. a month with `clean == true` is accepted, even when the engine calls it
+///      FEASIBLE rather than OPTIMAL;
+///   2. a month with `clean == false` is kept as a draft and carries what it
+///      broke (the breaches and the uncovered posts), and approval is the
+///      head's;
+///   3. `proven` is not a condition of acceptance: when the engine sends it, it
+///      travels with the month and is shown, and it never decides;
+///   4. the wait is capped at 300 seconds;
+///   5. the only refusal is the engine's own (a ValueError, refused where it
+///      arrives).
+///
+/// What stays refused is the one case the gate was written for: an answer that
+/// carries no month at all. A stopped solve comes back as a structurally valid
+/// result with an empty assignment list, and turning that into a schedule used
+/// to produce a month with every post open - saved, exported and circulated as
+/// if it were the department's rota. The failure that looks like work is worse
+/// than the failure that looks like a failure. A body with no `assignments` is
+/// that failure; a body with assignments is a month, whatever it is called.
 String? unprovenRefusal(Map<String, dynamic> result) {
-  if (result['proven'] == true) return null;
-  // OPTIMAL is a stronger proof than a boolean: the engine established that no
-  // better month exists. A server that sends the status and not the flag is
-  // still proving the month - and refusing it refused every server build, the
-  // one measured tonight at 1.088s with 0 uncovered.
-  if ((result['status'] as String?)?.trim().toUpperCase() == 'OPTIMAL') {
-    return null;
-  }
+  final assignments = result['assignments'];
+  if (assignments is List && assignments.isNotEmpty) return null;
   final reason = (result['reason'] as String?)?.trim();
   if (reason != null && reason.isNotEmpty) return reason;
   final status = (result['status'] as String?)?.trim();
@@ -739,6 +748,22 @@ MonthSchedule scheduleFromServer(DepartmentConfig config, int year, int month,
   if (unplacedSurplus > 0) {
     notes.add(ReportNote('shortOfNumbers', {'value': unplacedSurplus}));
   }
+  // The head's decision of 30 December 2026 22:38, point 2: a month the engine
+  // did not call clean is kept as a draft and carries what it broke. The
+  // breaches are the engine's own words, and the uncovered count is the
+  // engine's number - nothing here is recounted from the grid.
+  final engineBreaches = [
+    for (final b in (body['breaches'] as List? ?? const []))
+      if (b is String) b else '$b',
+  ];
+  final uncoveredCount = (body['uncoveredCount'] as num?)?.toInt() ??
+      ((body['uncovered'] as List?)?.length ?? 0);
+  if (body['clean'] == false) {
+    notes.add(ReportNote('draftBrokeRules', {
+      'breaches': engineBreaches.length,
+      'uncovered': uncoveredCount,
+    }));
+  }
   return MonthSchedule(
     year: year,
     month: month,
@@ -758,6 +783,7 @@ MonthSchedule scheduleFromServer(DepartmentConfig config, int year, int month,
       surplusRowPlaced: rowPlaced,
       surplusFallback: fallbackPlaced,
       shortfall: ruleCover > capacity ? ruleCover - capacity : 0,
+      breaches: engineBreaches,
     ),
     seed: (body['seed'] as num?)?.toInt() ?? 0,
     solverVersion: (body['solverVersion'] as String?) ?? 'server',

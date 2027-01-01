@@ -117,9 +117,25 @@ void main() {
     expect(unprovenRefusal(statusOnly), contains('INFEASIBLE'),
         reason: 'a result with no sentence still says what state it is in');
 
-    final proven = <String, dynamic>{'status': 'OPTIMAL', 'proven': true};
-    expect(unprovenRefusal(proven), isNull,
-        reason: 'a proven result is the only thing that becomes a month');
+    // The head's decision of 30 December 2026 22:38 changed what the last two
+    // assertions can say. A body with no assignments is still not a month -
+    // that is the stopped solve above, and the reason it is refused is that it
+    // carries nothing to build. What no longer decides is the word the engine
+    // puts on it: `proven` and OPTIMAL stopped being the price of a month.
+    final provenButEmpty =
+        <String, dynamic>{'status': 'OPTIMAL', 'proven': true};
+    expect(unprovenRefusal(provenButEmpty), contains('OPTIMAL'),
+        reason: 'no assignments is no month, whatever it is called');
+
+    final feasibleWithAMonth = <String, dynamic>{
+      'status': 'FEASIBLE',
+      'clean': true,
+      'assignments': [
+        {'date': '2027-01-01', 'code': 'A', 'doctorId': 'doc-alpha'},
+      ],
+    };
+    expect(unprovenRefusal(feasibleWithAMonth), isNull,
+        reason: 'a clean FEASIBLE month is a month: proven is not a condition');
   });
 
   test('a month is provisional unless the thing that built it proved it', () {
