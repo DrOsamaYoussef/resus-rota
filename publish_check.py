@@ -45,7 +45,11 @@ UI_PATHS = ("src/lib/src/ui", "src/lib/main.dart", "src/assets")
 
 # Row 73 measures the engine, not a screen: the same mechanism over the sources
 # that produce what it measured.
-ENGINE_PATHS = ("src/lib/src/engine",)
+# main, 1 January 2027 11:16: the engine is not only the app's Dart. The solver and the job
+# server compute the month the rows are about, and neither was inside any hash: a change to
+# cpsat_engine.py left every "carried forward over engine" row saying identical. Both are
+# files, not directories, and source_hash already takes files (UI_PATHS has src/lib/main.dart).
+ENGINE_PATHS = ("src/lib/src/engine", "cpsat_engine.py", "job_server.py")
 
 # The two files excluded from the UI hash, by name and not by directory (main,
 # 1 January 2027). Both are dev-only: they are read only by a build compiled
