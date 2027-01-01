@@ -43,12 +43,18 @@ SCREEN_WORDS = ("الشاشة", "شاشة", "بيعرض", "بتعرض", "يظه�
 # promise: the gate reads both trees out of git itself and hashes them.
 UI_PATHS = ("src/lib/src/ui", "src/lib/main.dart", "src/assets")
 
-# Assets a screen reads. `assets/fixtures/` is excluded on purpose: those files
-# are read only by a build compiled with --dart-define=FIXTURE=..., never by a
-# screen of the build being served, so a fixture edit is not a screen change.
-# Without this line the 1 January fixture regeneration moved the hash on all
-# nine rows and would have forced nine reshoots for a file no screen opens.
-UI_ASSET_EXCLUDE = ("src/assets/fixtures/",)
+# Row 73 measures the engine, not a screen: the same mechanism over the sources
+# that produce what it measured.
+ENGINE_PATHS = ("src/lib/src/engine",)
+
+# The two files excluded from the UI hash, by name and not by directory (main,
+# 1 January 2027). Both are dev-only: they are read only by a build compiled
+# with --dart-define=FIXTURE=..., and no screen of the shipping build loads
+# them. They are named one by one on purpose - the directory held 350 files this
+# morning and holds two now, so a directory-wide exclusion would silently cover
+# whatever fixture is added next.
+UI_ASSET_EXCLUDE = ("src/assets/fixtures/example_department.json",
+                    "src/assets/fixtures/one_breach.json")
 
 
 def commit_of(stamp):
@@ -60,27 +66,27 @@ def commit_of(stamp):
     return head if all(c in "0123456789abcdef" for c in head.lower()) else ""
 
 
-def ui_source_hash(repo, commit):
+def source_hash(repo, commit, paths):
     """(sha256, file count) over the screen-drawing files as they are at `commit`.
 
     Recomputed from git on every run. Nothing in the record can supply it: a
     hash a caller hands in proves that the caller can type.
     """
     listed = subprocess.run(
-        ["git", "-C", repo, "ls-tree", "-r", "--name-only", commit, "--", *UI_PATHS],
+        ["git", "-C", repo, "ls-tree", "-r", "--name-only", commit, "--", *paths],
         capture_output=True, text=True)
     if listed.returncode != 0:
-        raise SystemExit(f"ui_source_hash: cannot list {commit}: {listed.stderr.strip()}")
+        raise SystemExit(f"source_hash: cannot list {commit}: {listed.stderr.strip()}")
     paths = sorted(p for p in listed.stdout.split("\n")
                    if p.strip() and not p.startswith(UI_ASSET_EXCLUDE))
     if not paths:
-        raise SystemExit(f"ui_source_hash: {commit} has no files under {UI_PATHS}")
+        raise SystemExit(f"source_hash: {commit} has no files under {paths}")
     h = hashlib.sha256()
     for path in paths:
         blob = subprocess.run(["git", "-C", repo, "show", f"{commit}:{path}"],
                               capture_output=True)
         if blob.returncode != 0:
-            raise SystemExit(f"ui_source_hash: cannot read {commit}:{path}")
+            raise SystemExit(f"source_hash: cannot read {commit}:{path}")
         h.update(path.encode())
         h.update(b"\0")
         h.update(hashlib.sha256(blob.stdout).digest())
@@ -128,18 +134,20 @@ def check(rows, publishing, repo):
                     f"commit on both sides - measured_on '{on}', publishing "
                     f"'{publishing}'")
             else:
-                h_was, n_was = ui_source_hash(repo, was)
-                h_now, n_now = ui_source_hash(repo, now)
+                over = (row.get("carried_forward_over") or "ui").strip().lower()
+                paths = ENGINE_PATHS if over == "engine" else UI_PATHS
+                h_was, n_was = source_hash(repo, was, paths)
+                h_now, n_now = source_hash(repo, now, paths)
                 if h_was == h_now and n_was == n_now:
                     carried_ok = True
                     warnings.append(
-                        f"{name}: carried forward from '{on}' - ui_source_hash "
+                        f"{name}: carried forward from '{on}' - {over}_source_hash "
                         f"{h_now[:16]}... over {n_now} files, identical on '{was}' "
                         f"and '{now}'")
                 else:
                     refusals.append(
-                        f"{name}: carried_forward REFUSED - the screen-drawing "
-                        f"sources moved: '{was}' {h_was[:16]}... over {n_was} files "
+                        f"{name}: carried_forward REFUSED - the {over} sources "
+                        f"moved: '{was}' {h_was[:16]}... over {n_was} files "
                         f"vs '{now}' {h_now[:16]}... over {n_now} files. This row "
                         f"is reshoot-required on '{publishing}'")
         if on and on.lower() != "tree" and on != publishing and not carried_ok:
