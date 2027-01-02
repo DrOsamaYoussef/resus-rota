@@ -22,12 +22,12 @@ jobs:
         run: pip install ortools==9.15.6755
       - name: Patched engine
         run: |
-          mkdir -p patched && cp cpsat_engine_patched.py patched/cpsat_engine.py && cp run_engine.py patched/
+          mkdir -p patched && cp cpsat_engine_patched.py patched/cpsat_engine.py && cp run_engine.py payload.json patched/
           cd patched && python3 -u run_engine.py "${{ inputs.budget_seconds }}" > patched.out 2>&1 || true
           cat patched.out
       - name: Original engine
         run: |
-          mkdir -p orig && cp cpsat_engine_orig.py orig/cpsat_engine.py && cp run_engine.py orig/
+          mkdir -p orig && cp cpsat_engine_orig.py orig/cpsat_engine.py && cp run_engine.py payload.json orig/
           cd orig && python3 -u run_engine.py "${{ inputs.budget_seconds }}" > orig.out 2>&1 || true
           cat orig.out
       - uses: actions/upload-artifact@v4
@@ -36,3 +36,15 @@ jobs:
           path: |
             patched/patched.out
             orig/orig.out
+
+      - name: The outputs are numbers, not a traceback
+        if: always()
+        run: |
+          set -e
+          for f in patched/patched.out orig/orig.out; do
+            echo "--- $f"
+            if grep -qE 'Traceback|Error' "$f"; then
+              echo "::error::$f carries an error, not a measurement"
+              exit 1
+            fi
+          done
