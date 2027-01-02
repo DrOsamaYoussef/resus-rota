@@ -13,4 +13,8 @@ print('status', r.get('status'), 'posts', r.get('posts'), 'uncovered', r.get('un
 print('surplus', r.get('surplusPlanned'), r.get('surplusFilled'), r.get('surplusPerCode'))
 print('breaches', len(r.get('breaches') or []))
 print('open', [(u['date'], u['code'], u['reason']) for u in (r.get('uncovered') or [])][:12])
+print('arrangementsTried', r.get('arrangementsTried'), 'refused', r.get('arrangementsRefused'))
 print('retargeted', [a for a in (r.get('arrangements') or []) if a.get('surplusRetargeted')])
+print('arrangements', [(a.get('attempt'), a.get('uncovered'), a.get('accepted'),
+                        a.get('surplusRetargeted'), (a.get('reason') or '')[:60])
+                       for a in (r.get('arrangements') or [])])

@@ -121,7 +121,7 @@
    "reviewDeadlineHours": 72,
    "fairnessTolerance": 1,
    "emptyPostPriority": [],
-   "searchBudgetMinutes": 5,
+   "searchBudgetMinutes": 11,
    "searchBudgetAttempts": 200,
    "fairnessWindow": 1,
    "overtimeDays": [],

@@ -2009,7 +2009,13 @@ def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,
                  'status': result.get('status'),
                  'uncovered': result.get('uncoveredCount') or 0,
                  'objective': result.get('objective'),
-                 'accepted': accepted}
+                 'accepted': accepted,
+                 # Carried through, not dropped: the flag says which arrangement
+                 # was the surplus retarget, and it used to be set on the tried
+                 # item and lost when the entry was built - so the one field that
+                 # answers "did the retarget run" read empty whether it ran or
+                 # not. A month measured on that output cannot say which.
+                 'surplusRetargeted': bool(item.get('surplusRetargeted'))}
         if accepted:
             if len(tried) == 1:
                 if gap and (result.get('uncoveredCount') or 0) <= gap:

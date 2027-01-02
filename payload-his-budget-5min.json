@@ -1,0 +1,471 @@
+{
+ "config": {
+  "id": "dept-demo",
+  "owner": "",
+  "revision": 383,
+  "updatedAt": "2027-01-02T09:19:19.059",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Head",
+  "headTitle": "",
+  "chiefSignature": "",
+  "directorSignature": "",
+  "directorName": "",
+  "coverage": {
+   "1": [
+    "A",
+    "C",
+    "A*",
+    "B*"
+   ],
+   "2": [
+    "A",
+    "C",
+    "A*",
+    "B*"
+   ],
+   "3": [
+    "A",
+    "C",
+    "A*",
+    "B*"
+   ],
+   "4": [
+    "A",
+    "C",
+    "A*",
+    "B*"
+   ],
+   "5": [
+    "A",
+    "C",
+    "A*",
+    "B*"
+   ],
+   "6": [
+    "A",
+    "C",
+    "A*",
+    "B*"
+   ],
+   "7": [
+    "B",
+    "C",
+    "A",
+    "A",
+    "B*"
+   ]
+  },
+  "dayCover": {},
+  "shiftCodes": [
+   {
+    "code": "A",
+    "label": "07:00H-15:00H",
+    "start": "07:00",
+    "end": "15:00",
+    "distributable": true
+   },
+   {
+    "code": "A*",
+    "label": "11:00H-19:00H",
+    "start": "11:00",
+    "end": "19:00",
+    "distributable": true
+   },
+   {
+    "code": "C",
+    "label": "23:00H-07:00H",
+    "start": "23:00",
+    "end": "07:00",
+    "distributable": true
+   },
+   {
+    "code": "B*",
+    "label": "19:00H-03:00H",
+    "start": "19:00",
+    "end": "03:00",
+    "distributable": true
+   },
+   {
+    "code": "B",
+    "label": "15:00H-23:00H",
+    "start": "15:00",
+    "end": "23:00",
+    "distributable": true
+   },
+   {
+    "code": "C*",
+    "label": "3:00H-11:00H",
+    "start": "03:00",
+    "end": "11:00",
+    "distributable": true
+   }
+  ],
+  "rules": {
+   "maxConsecutiveShifts": 5,
+   "maxConsecutiveNights": 3,
+   "minRestHours": 16,
+   "noBackwardShiftWithoutDayOff": true,
+   "blockTarget": 5,
+   "nightStart": "19:00",
+   "nightWindowSet": true,
+   "lookBackDays": 5,
+   "blockMaxDays": 5,
+   "maxBlocks": 10,
+   "maxSingleDayBlocks": 1,
+   "maxFamilySwitches": 1,
+   "maxHoursPerDay": 12,
+   "maxHoursPerWeek": null,
+   "maxHoursPerMonth": null,
+   "minHoursPerMonth": null,
+   "reviewDeadlineHours": 72,
+   "fairnessTolerance": 1,
+   "emptyPostPriority": [],
+   "searchBudgetMinutes": 5,
+   "searchBudgetAttempts": 200,
+   "fairnessWindow": 1,
+   "overtimeDays": [],
+   "overtimeAcceptPercent": null,
+   "surplusOrder": [
+    {
+     "code": "B",
+     "weekday": 6
+    },
+    {
+     "code": "B",
+     "weekday": 1
+    },
+    {
+     "code": "B",
+     "weekday": 2
+    },
+    {
+     "code": "B",
+     "weekday": 3
+    },
+    {
+     "code": "B",
+     "weekday": 4
+    },
+    {
+     "code": "B",
+     "weekday": 5
+    },
+    {
+     "code": "C*",
+     "weekday": 6
+    },
+    {
+     "code": "C*",
+     "weekday": 7
+    },
+    {
+     "code": "C*",
+     "weekday": 1
+    },
+    {
+     "code": "C*",
+     "weekday": 2
+    },
+    {
+     "code": "C*",
+     "weekday": 3
+    },
+    {
+     "code": "C*",
+     "weekday": 4
+    },
+    {
+     "code": "C*",
+     "weekday": 5
+    }
+   ],
+   "weekStart": 7,
+   "daysOffPerLongBlock": 2,
+   "daysOffPerShortBlock": 1,
+   "daysOffBlockThreshold": 3,
+   "maxDaysOffInRow": 6
+  },
+  "doctors": [
+   {
+    "id": "d1",
+    "name": "D1",
+    "role": "",
+    "targetShifts": 18,
+    "phone": "",
+    "allowedCodes": [
+     "A"
+    ],
+    "preferredCodes": [],
+    "unavailableDates": [],
+    "worksWeekends": false,
+    "pins": []
+   },
+   {
+    "id": "d2",
+    "name": "D2",
+    "role": "",
+    "targetShifts": 18,
+    "allowedCodes": [
+     "A",
+     "A*",
+     "C",
+     "B*",
+     "B",
+     "C*"
+    ],
+    "preferredCodes": [],
+    "unavailableDates": [],
+    "worksWeekends": true,
+    "pins": [],
+    "phone": ""
+   },
+   {
+    "id": "d3",
+    "name": "D3",
+    "role": "",
+    "targetShifts": 18,
+    "allowedCodes": [
+     "B*",
+     "C*",
+     "C"
+    ],
+    "preferredCodes": [],
+    "unavailableDates": [],
+    "worksWeekends": true,
+    "pins": [],
+    "phone": ""
+   },
+   {
+    "id": "d4",
+    "name": "D4",
+    "role": "",
+    "targetShifts": 18,
+    "allowedCodes": [
+     "A",
+     "A*",
+     "C",
+     "B*",
+     "B",
+     "C*"
+    ],
+    "preferredCodes": [],
+    "unavailableDates": [],
+    "worksWeekends": true,
+    "pins": [],
+    "phone": ""
+   },
+   {
+    "id": "d5",
+    "name": "D5",
+    "role": "",
+    "targetShifts": 18,
+    "allowedCodes": [
+     "A",
+     "A*",
+     "C",
+     "B*",
+     "B",
+     "C*"
+    ],
+    "preferredCodes": [],
+    "unavailableDates": [],
+    "worksWeekends": true,
+    "pins": [],
+    "phone": ""
+   },
+   {
+    "id": "d6",
+    "name": "D6",
+    "role": "",
+    "targetShifts": 18,
+    "allowedCodes": [
+     "A",
+     "A*",
+     "C",
+     "B",
+     "B*",
+     "C*"
+    ],
+    "preferredCodes": [],
+    "unavailableDates": [],
+    "worksWeekends": true,
+    "pins": [],
+    "phone": ""
+   },
+   {
+    "id": "d7",
+    "name": "D7",
+    "role": "",
+    "targetShifts": 18,
+    "allowedCodes": [
+     "A",
+     "A*",
+     "C",
+     "B*",
+     "B",
+     "C*"
+    ],
+    "preferredCodes": [],
+    "unavailableDates": [],
+    "worksWeekends": true,
+    "pins": [],
+    "phone": ""
+   },
+   {
+    "id": "d8",
+    "name": "D8",
+    "role": "",
+    "targetShifts": 20,
+    "allowedCodes": [
+     "A*",
+     "B"
+    ],
+    "preferredCodes": [],
+    "unavailableDates": [],
+    "worksWeekends": true,
+    "pins": [],
+    "startDate": "2026-01-01",
+    "leftDate": "2027-01-09",
+    "phone": ""
+   },
+   {
+    "id": "d9",
+    "name": "D9",
+    "role": "",
+    "targetShifts": 18,
+    "leave": [
+     {
+      "from": "2026-10-26",
+      "to": "2027-01-17",
+      "type": "Maternity"
+     }
+    ],
+    "allowedCodes": [
+     "A",
+     "A*",
+     "B"
+    ],
+    "preferredCodes": [],
+    "unavailableDates": [
+     "2026-10-26",
+     "2026-10-27",
+     "2026-10-28",
+     "2026-10-29",
+     "2026-10-30",
+     "2026-10-31",
+     "2026-11-01",
+     "2026-11-02",
+     "2026-11-03",
+     "2026-11-04",
+     "2026-11-05",
+     "2026-11-06",
+     "2026-11-07",
+     "2026-11-08",
+     "2026-11-09",
+     "2026-11-10",
+     "2026-11-11",
+     "2026-11-12",
+     "2026-11-13",
+     "2026-11-14",
+     "2026-11-15",
+     "2026-11-16",
+     "2026-11-17",
+     "2026-11-18",
+     "2026-11-19",
+     "2026-11-20",
+     "2026-11-21",
+     "2026-11-22",
+     "2026-11-23",
+     "2026-11-24",
+     "2026-11-25",
+     "2026-11-26",
+     "2026-11-27",
+     "2026-11-28",
+     "2026-11-29",
+     "2026-11-30",
+     "2026-12-01",
+     "2026-12-02",
+     "2026-12-03",
+     "2026-12-04",
+     "2026-12-05",
+     "2026-12-06",
+     "2026-12-07",
+     "2026-12-08",
+     "2026-12-09",
+     "2026-12-10",
+     "2026-12-11",
+     "2026-12-12",
+     "2026-12-13",
+     "2026-12-14",
+     "2026-12-15",
+     "2026-12-16",
+     "2026-12-17",
+     "2026-12-18",
+     "2026-12-19",
+     "2026-12-20",
+     "2026-12-21",
+     "2026-12-22",
+     "2026-12-23",
+     "2026-12-24",
+     "2026-12-25",
+     "2026-12-26",
+     "2026-12-27",
+     "2026-12-28",
+     "2026-12-29",
+     "2026-12-30",
+     "2026-12-31",
+     "2027-01-01",
+     "2027-01-02",
+     "2027-01-03",
+     "2027-01-04",
+     "2027-01-05",
+     "2027-01-06",
+     "2027-01-07",
+     "2027-01-08",
+     "2027-01-09",
+     "2027-01-10",
+     "2027-01-11",
+     "2027-01-12",
+     "2027-01-13",
+     "2027-01-14",
+     "2027-01-15",
+     "2027-01-16",
+     "2027-01-17"
+    ],
+    "worksWeekends": true,
+    "pins": [],
+    "phone": ""
+   }
+  ],
+  "weekendDays": [
+   5,
+   6
+  ],
+  "logoDataUri": "",
+  "logoPosition": "center",
+  "isStarter": false,
+  "paperSize": "A4",
+  "prorateTarget": true,
+  "holidays": [],
+  "settingsVersion": 351,
+  "reviewHours": 72,
+  "leaveTypes": [
+   "Business",
+   "Maternity",
+   "Sick",
+   "Annual",
+   "Education"
+  ],
+  "confirmedSteps": [
+   "hospital",
+   "codes",
+   "cover",
+   "limits",
+   "doctors"
+  ]
+ },
+ "year": 2027,
+ "month": 1,
+ "seed": 202701
+}
