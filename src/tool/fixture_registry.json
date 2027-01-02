@@ -8,7 +8,7 @@
   "measured": 343,
   "measured_clean": 79,
   "measured_with_failures": 264,
-  "test_files": 240,
+  "test_files": 242,
   "unresolved": 9
  },
  "departments": [
@@ -388,7 +388,7 @@
     {
      "file": "on_duty_never_blank_test.dart",
      "fixture": "dept-blank.json",
-     "line": 46,
+     "line": 54,
      "month": 12,
      "seed": 202702,
      "year": 2026
@@ -2484,7 +2484,7 @@
     {
      "file": "ui_sweep_test.dart",
      "fixture": "dept-sweep.json",
-     "line": 72,
+     "line": 78,
      "month": 1,
      "seed": 202701,
      "year": 2027
@@ -5086,7 +5086,7 @@
    "sources": [
     {
      "file": "month_empty_menu_ar_test.dart",
-     "line": 22,
+     "line": 24,
      "origin": "_department() with its own defaults"
     }
    ]
@@ -6713,7 +6713,7 @@
    "sources": [
     {
      "file": "ui_sweep_test.dart",
-     "line": 26,
+     "line": 32,
      "origin": "sweepDepartment() with its own defaults"
     }
    ]

@@ -159,12 +159,33 @@ def main(argv):
             if sorted(a['fixtures']) != sorted(b['fixtures']):
                 problems.append(f'{ident} fixtures changed: tree={a["fixtures"]} '
                                 f'registry={b["fixtures"]}')
-            ka = sorted((x['fixture'], x['year'], x['month'], x['seed'])
+            # 2 Jan 2027: the line and the file are part of a build. Without
+            # them a call that moved to another line, or to another file,
+            # compared equal - the registry kept pointing at a line that no
+            # longer holds the call, and the check still said it matched.
+            ka = sorted((x['fixture'], x['year'], x['month'], x['seed'],
+                         x.get('file'), x.get('line'))
                         for x in a['builds'])
-            kb = sorted((x['fixture'], x['year'], x['month'], x['seed'])
+            kb = sorted((x['fixture'], x['year'], x['month'], x['seed'],
+                         x.get('file'), x.get('line'))
                         for x in b['builds'])
             if ka != kb:
                 problems.append(f'{ident} builds changed: tree={ka} registry={kb}')
+        # 2 Jan 2027: the two lists this tool exists to name. counts carries
+        # only their size, so a definition that became unresolved in place -
+        # one name resolved, another broke - kept the count and passed.
+        for key in ('unresolved', 'unresolved_builds'):
+            ka = sorted(json.dumps(x, sort_keys=True)
+                        for x in registry.get(key) or [])
+            kb = sorted(json.dumps(x, sort_keys=True)
+                        for x in held.get(key) or [])
+            if ka != kb:
+                only_tree = [x for x in ka if x not in kb][:3]
+                only_held = [x for x in kb if x not in ka][:3]
+                problems.append(
+                    f'{key} changed: tree has {len(ka)}, registry has {len(kb)}; '
+                    f'not in the registry: {only_tree}; '
+                    f'not in the tree: {only_held}')
         if problems:
             for line in problems:
                 print(line)
