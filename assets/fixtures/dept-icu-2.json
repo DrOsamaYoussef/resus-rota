@@ -1,0 +1,43 @@
+{
+  "id": "dept-icu",
+  "name": "ICU",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "headTitle": "Consultant",
+  "weekendDays": [
+    5,
+    6
+  ],
+  "coverage": {
+    "1": [
+      "A",
+      "B*"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "start": "07:00",
+      "end": "15:00"
+    },
+    {
+      "code": "B*",
+      "start": "19:00",
+      "end": "03:00",
+      "night": true
+    }
+  ],
+  "rules": {},
+  "doctors": [
+    {
+      "id": "tech-x",
+      "name": "Tech X",
+      "targetShifts": 6
+    },
+    {
+      "id": "tech-y",
+      "name": "Tech Y",
+      "targetShifts": 6
+    }
+  ]
+}

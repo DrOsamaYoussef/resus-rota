@@ -1,0 +1,86 @@
+{
+  "id": "dept-sweep",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    5,
+    6
+  ],
+  "coverage": {
+    "1": [
+      "A",
+      "N"
+    ],
+    "2": [
+      "A",
+      "N"
+    ],
+    "3": [
+      "A",
+      "N"
+    ],
+    "4": [
+      "A",
+      "N"
+    ],
+    "5": [
+      "A",
+      "N"
+    ],
+    "6": [
+      "A",
+      "N"
+    ],
+    "7": [
+      "A",
+      "N"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Day",
+      "start": "08:00",
+      "end": "16:00"
+    },
+    {
+      "code": "N",
+      "label": "Night",
+      "start": "20:00",
+      "end": "08:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-one",
+      "name": "Dr One",
+      "targetShifts": 18,
+      "phone": "0500000000",
+      "accountEmail": "one@example.com",
+      "role": "consultant",
+      "leftDate": "2027-01-09",
+      "leave": [
+        {
+          "__type__": "LeaveRange",
+          "from": "2026-12-26",
+          "to": "2027-01-17",
+          "type": "annual"
+        }
+      ],
+      "unavailableDates": [
+        "2026-12-26"
+      ]
+    },
+    {
+      "id": "doc-two",
+      "name": "Dr Two",
+      "targetShifts": 18
+    },
+    {
+      "id": "doc-three",
+      "name": "Dr Three",
+      "targetShifts": 14
+    }
+  ]
+}

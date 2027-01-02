@@ -1,0 +1,58 @@
+{
+  "id": "dept-limits",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "A"
+    ],
+    "2": [
+      "A"
+    ],
+    "3": [
+      "A"
+    ],
+    "4": [
+      "A"
+    ],
+    "5": [
+      "A"
+    ],
+    "6": [
+      "A"
+    ],
+    "7": [
+      "A"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Day",
+      "start": "07:00",
+      "end": "15:00"
+    }
+  ],
+  "rules": {
+    "maxConsecutiveShifts": 5,
+    "maxConsecutiveNights": 5,
+    "maxBlocks": 2
+  },
+  "doctors": [
+    {
+      "id": "doc-one",
+      "name": "Dr One",
+      "targetShifts": 14
+    },
+    {
+      "id": "doc-two",
+      "name": "Dr Two",
+      "targetShifts": 14
+    }
+  ]
+}

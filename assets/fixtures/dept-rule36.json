@@ -1,0 +1,79 @@
+{
+  "id": "dept-rule36",
+  "name": "Rule 36 ED",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "headTitle": "Consultant",
+  "weekendDays": [
+    5
+  ],
+  "coverage": {
+    "1": [
+      "A",
+      "C"
+    ],
+    "2": [
+      "A",
+      "C"
+    ],
+    "3": [
+      "A",
+      "C"
+    ],
+    "4": [
+      "A",
+      "C"
+    ],
+    "5": [
+      "A",
+      "C"
+    ],
+    "6": [
+      "A",
+      "C"
+    ],
+    "7": [
+      "A",
+      "C"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Morning",
+      "start": "07:00",
+      "end": "15:00"
+    },
+    {
+      "code": "C",
+      "label": "Night",
+      "start": "23:00",
+      "end": "07:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-a",
+      "name": "Dr Alpha",
+      "targetShifts": 14
+    },
+    {
+      "id": "doc-b",
+      "name": "Dr Beta",
+      "targetShifts": 14
+    },
+    {
+      "id": "doc-c",
+      "name": "Dr Gamma",
+      "targetShifts": 14
+    },
+    {
+      "id": "doc-d",
+      "name": "Dr Delta",
+      "targetShifts": 14
+    }
+  ],
+  "holidays": [
+    "2026-11-19"
+  ]
+}

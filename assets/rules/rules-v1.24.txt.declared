@@ -1,0 +1,15 @@
+# What the rules document states about the text this build ships.
+#
+# The document declares its hash over the text WITHOUT the final newline, so the
+# file's own sha256 is not the number to compare with the face of the document;
+# the block hash is. The canonical block carries no version marker of its own -
+# the version lives on the document's face - so the version here is the one the
+# document is published under, and the identity of the text is the hash.
+#
+# 28 December 2026: the 1.24 hash was recomputed from the live document, then
+# checked against the 1.23 hash e8e0a7c8... by reverting the three 1.24 changes
+# in the block (rule 6's second paragraph, the stage-disabled paragraph added to
+# rule 33, and the S29 row) and hashing the result, which reproduced 1.23
+# exactly. 1.23 was itself checked the same way against 1.22's bf241073...
+version: 1.24
+sha256: 8b063e58258c96f267ae6662477c821417499400f5dbab01cbdb30f50880e5ef

@@ -1,0 +1,16 @@
+# What the rules document states about the text this build ships.
+#
+# The document declares its hash over the text WITHOUT the final newline, so the
+# file's own sha256 is not the number to compare with the face of the document;
+# the block hash is. The canonical block carries no version marker of its own -
+# the version lives on the document's face - so the version here is the one the
+# document is published under, and the identity of the text is the hash.
+#
+# 29 December 2026: the 1.25 block was built from the live document
+# (tools google-docs get, the structural JSON) with the same parser that
+# reproduces the 1.24 hash, and it hashes to the number the document declares.
+# Against the shipped 1.24 block the only difference is the five rules added on
+# 28 December (77-81): rules 1-76, the mechanism section and the 41 settings
+# rows are byte-identical.
+version: 1.25
+sha256: 7abeccee634f2a92a3f0e5f8ec57dc0d56a737e1014b7bf83a7ece24112f6959

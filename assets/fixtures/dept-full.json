@@ -1,0 +1,135 @@
+{
+  "id": "dept-full",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "headTitle": "Consultant",
+  "weekendDays": [
+    5,
+    6
+  ],
+  "coverage": {
+    "1": [
+      "A",
+      "B*"
+    ],
+    "2": [
+      "A"
+    ],
+    "3": [
+      "A",
+      "B*"
+    ],
+    "4": [
+      "A"
+    ],
+    "5": [
+      "A",
+      "B*"
+    ],
+    "6": [
+      "A"
+    ],
+    "7": [
+      "A"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Day",
+      "start": "07:00",
+      "end": "15:00",
+      "distributable": true
+    },
+    {
+      "code": "B*",
+      "label": "Night",
+      "start": "19:00",
+      "end": "03:00",
+      "kind": "clinical",
+      "night": true
+    },
+    {
+      "code": "EDU",
+      "label": "Teaching",
+      "start": "08:00",
+      "end": "12:00",
+      "kind": "educational",
+      "noHours": true,
+      "distributable": false
+    }
+  ],
+  "rules": {
+    "maxConsecutiveShifts": 6,
+    "maxConsecutiveNights": 3,
+    "minRestHours": 12,
+    "blockTarget": 4,
+    "lookBackDays": 6,
+    "maxHoursPerWeek": 48,
+    "surplusOrder": [
+      {
+        "__type__": "SurplusRow",
+        "code": "A",
+        "weekday": 1
+      }
+    ],
+    "weekStart": 0,
+    "overtimeDays": [
+      "2027-02-05"
+    ],
+    "overtimeAcceptPercent": 60,
+    "daysOffPerLongBlock": 3,
+    "maxDaysOffInRow": 4
+  },
+  "doctors": [
+    {
+      "id": "doc-one",
+      "name": "Dr One",
+      "role": "Registrar",
+      "targetShifts": 12,
+      "phone": "+10000000001",
+      "allowedCodes": [
+        "A",
+        "B*"
+      ],
+      "preferredCodes": [
+        "B*"
+      ],
+      "unavailableDates": [
+        "2027-02-10"
+      ],
+      "leave": [
+        {
+          "__type__": "LeaveRange",
+          "from": "2027-02-20",
+          "to": "2027-02-22",
+          "type": "Annual"
+        }
+      ],
+      "worksWeekends": false,
+      "pins": [
+        {
+          "__type__": "Pin",
+          "date": "2027-02-06",
+          "code": "A"
+        }
+      ],
+      "overtimeShifts": 2
+    },
+    {
+      "id": "doc-two",
+      "name": "Dr Two",
+      "targetShifts": 12
+    }
+  ],
+  "leaveTypes": [
+    "Annual",
+    "Sick",
+    "Study"
+  ],
+  "paperSize": "A5",
+  "chiefSignature": "Chief Signature",
+  "directorSignature": "Director Signature",
+  "directorName": "Director Name"
+}

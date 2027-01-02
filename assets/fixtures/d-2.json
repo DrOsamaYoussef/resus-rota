@@ -1,0 +1,30 @@
+{
+  "id": "d",
+  "name": "d",
+  "hospital": "Test",
+  "weekendDays": [],
+  "coverage": {
+    "1": [
+      "A"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "start": "07:00",
+      "end": "15:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "d1",
+      "name": "One",
+      "targetShifts": 1
+    },
+    {
+      "id": "d2",
+      "name": "Two",
+      "targetShifts": 1
+    }
+  ]
+}

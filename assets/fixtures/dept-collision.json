@@ -1,0 +1,61 @@
+{
+  "id": "dept-collision",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "N"
+    ],
+    "2": [
+      "N"
+    ],
+    "3": [
+      "N"
+    ],
+    "4": [
+      "N"
+    ],
+    "5": [
+      "N"
+    ],
+    "6": [
+      "D"
+    ],
+    "7": [
+      "D"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "D",
+      "label": "Day",
+      "start": "08:00",
+      "end": "20:00",
+      "distributable": true
+    },
+    {
+      "code": "N",
+      "label": "Night",
+      "start": "20:00",
+      "end": "08:00",
+      "night": true
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-one",
+      "name": "Dr One",
+      "targetShifts": 14
+    },
+    {
+      "id": "doc-two",
+      "name": "Dr Two",
+      "targetShifts": 14
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "id": "dept-night",
+  "name": "Night",
+  "hospital": "Test",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "A"
+    ],
+    "2": [
+      "A"
+    ],
+    "3": [
+      "A"
+    ],
+    "4": [
+      "A"
+    ],
+    "5": [
+      "A"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "start": "07:00",
+      "end": "19:00"
+    },
+    {
+      "code": "B*",
+      "start": "18:30",
+      "end": "02:30"
+    },
+    {
+      "code": "N",
+      "start": "23:00",
+      "end": "07:00"
+    },
+    {
+      "code": "E",
+      "start": "03:00",
+      "end": "11:00"
+    },
+    {
+      "code": "F",
+      "start": "17:00",
+      "end": "23:00",
+      "night": true
+    }
+  ],
+  "rules": {
+    "nightStart": "19:00"
+  },
+  "doctors": [
+    {
+      "id": "d1",
+      "name": "Dr One",
+      "targetShifts": 10
+    }
+  ]
+}
