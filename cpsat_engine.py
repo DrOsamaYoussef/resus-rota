@@ -669,7 +669,8 @@ def _families(codes, rules, is_night):
             for c, info in codes.items()}
 
 
-def _shape_terms(m, x, work, pcode, codes, rules, is_night, D, n_days):
+def _shape_terms(m, x, work, pcode, codes, rules, is_night, D, n_days,
+                 soft_ceilings=False):
     """The block settings as penalties: preferences, never a reason to fail.
 
     Returns (expression, largest value it can reach). Each setting is read from
@@ -714,9 +715,19 @@ def _shape_terms(m, x, work, pcode, codes, rules, is_night, D, n_days):
         terms.extend(starts)
         top[0] += len(starts)
         if max_blocks is not None and starts:
-            excess(sum(starts), max_blocks, len(starts), f'blocks_{i}')
+            # Hard, by his decision of 28 December: the number of blocks, the
+            # single-day blocks and the family switches BLOCK; only the longest
+            # block stays measured. A penalty lets the solver buy the ceiling
+            # away for a number, which is what put nine doctors over it.
+            if soft_ceilings:
+                excess(sum(starts), max_blocks, len(starts), f'blocks_{i}')
+            else:
+                m.Add(sum(starts) <= max_blocks)
         if max_singles is not None and singles:
-            excess(sum(singles), max_singles, len(singles), f'singles_{i}')
+            if soft_ceilings:
+                excess(sum(singles), max_singles, len(singles), f'singles_{i}')
+            else:
+                m.Add(sum(singles) <= max_singles)
         if threshold and off_long and off_long > 1:
             for d in range(threshold, n_days - 1):
                 for k in range(1, min(off_long, n_days - d)):
@@ -739,7 +750,11 @@ def _shape_terms(m, x, work, pcode, codes, rules, is_night, D, n_days):
                         switches.append(sw)
                 last = now
             if switches:
-                excess(sum(switches), max_switch, len(switches), f'switch_{i}')
+                if soft_ceilings:
+                    excess(sum(switches), max_switch, len(switches),
+                           f'switch_{i}')
+                else:
+                    m.Add(sum(switches) <= max_switch)
     return sum(terms), top[0]
 
 
@@ -903,7 +918,7 @@ def _surplus_missing(config, year, month, surplus, table, dates):
 def _solve_once(config, year, month, time_limit=60.0, seed=None,
                 carried_nights=None, cover_slack=False, numbers_hard=False,
                 fixed=None, surplus=None, overtime=None, allow_uncovered=None,
-                last_shift=None):
+                last_shift=None, soft_ceilings=False, hint=None):
     codes = {c['code']: {'code': c['code'], 'start': hhmm(c['start']),
                          'end': hhmm(c['end']),
                          'noHours': bool(c.get('noHours', False)),
@@ -1000,6 +1015,20 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
         for d in range(n_days):
             for c in pcode[d]:
                 x[i, d, c] = m.NewBoolVar(f'x_{i}_{d}_{c}')
+    # A warm start: a month already built (the relaxed one) is offered to the
+    # solver as a hint. Starting from a full, cover-complete month and repairing
+    # its ceilings is a different problem from searching the whole space from
+    # nothing - the second found no solution at all in sixty seconds, the first
+    # has one in hand before it begins.
+    if hint:
+        for item in hint:
+            _i = doc_index.get(item.get('doctorId'))
+            _d = date_index.get(item.get('date'))
+            _c = item.get('code')
+            if _i is None or _d is None:
+                continue
+            if (_i, _d, _c) in x:
+                m.AddHint(x[_i, _d, _c], 1)
     work = {}
     for i in range(D):
         for d in range(n_days):
@@ -1007,6 +1036,41 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
             terms = [x[i, d, c] for c in pcode[d] if (i, d, c) in x]
             m.Add(sum(terms) == w)
             work[i, d] = w
+
+    # Symmetry breaking: doctors whose rows are identical - the same number,
+    # the same allowed codes, the same leave and the same pins - are
+    # interchangeable, and the search otherwise tries every relabelling of them.
+    # Seven doctors on the same number is 7! = 5040 orderings of one month.
+    # Sorting them by how much they work is a valid break: any month can be
+    # relabelled so the identical doctors come out in that order, so no month is
+    # lost, and the search sees one of each instead of all of them.
+    _sig = {}
+    for _i, _doc in enumerate(doctors):
+        _key = (_doc.get('targetShifts'),
+                json.dumps(_doc.get('allowedCodes') or [], sort_keys=True),
+                json.dumps(_doc.get('allowedWeekdays') or [], sort_keys=True),
+                json.dumps(_doc.get('pins') or [], sort_keys=True),
+                json.dumps(_doc.get('leave') or [], sort_keys=True),
+                _doc.get('worksWeekends'))
+        _sig.setdefault(_key, []).append(_i)
+    for _group in _sig.values():
+        if len(_group) < 2:
+            continue
+        for _a, _b in zip(_group, _group[1:]):
+            # Totals first: any month can be relabelled so the identical doctors
+            # come out by how much they work.
+            m.Add(sum(work[_a, _d] for _d in range(n_days))
+                  >= sum(work[_b, _d] for _d in range(n_days)))
+            # The day-by-day prefix ordering (work[b][d] <= work[a][d]) was
+            # tried here on 1 January 2027 and REMOVED the same hour: it is not
+            # a valid symmetry break for these groups. Three of the engine's own
+            # tests went red with it - test_basic, test_block_settings_never_
+            # make_it_fail and test_rule44_is_a_preference - because a fixed
+            # prefix order on every day at once excludes months that are
+            # perfectly buildable: the relabelling that makes one day a prefix
+            # does not always make the next day one. The totals ordering above
+            # is the break that is provably safe: any month can be relabelled so
+            # the identical doctors come out by how much they work.
 
     # Rule 33 as amended: where a surplus post goes is settled before the solve
     # (plan_surplus), so the cover is an exact equality here - need plus whatever
@@ -1419,7 +1483,7 @@ def _solve_once(config, year, month, time_limit=60.0, seed=None,
                        if uncovered else 0)
 
     shape, shape_max = _shape_terms(m, x, work, pcode, codes, rules, is_night,
-                                    D, n_days)
+                                    D, n_days, soft_ceilings=soft_ceilings)
     give_cost = (sum(give.values()) + sum(extras.values())) if give else 0
     fairness_max = (3 * n_days + D * n_days + shape_max + max(gap, 1)
                     + max(carried_vals or [0]) * max(D, 1))
@@ -1943,6 +2007,25 @@ def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,
                 overtime=overtime, allow_uncovered=True, last_shift=last_shift)
             relaxed_used = relaxed is not result
             result = _better(relaxed, result)
+        if (result.get('status') not in ('OPTIMAL', 'FEASIBLE')
+                or (result.get('uncoveredCount') or 0) > 0):
+            # Phase 2, by his decision of 28 December: a ceiling breach needs the
+            # head's approval, and the engine never stops on an impossible month.
+            # The month is built with the ceilings relaxed - the cover and the
+            # doctors' numbers stay hard - and every breach is named with its
+            # doctor, its value and its limit, so the month arrives as a draft he
+            # can approve or edit. An empty post is never the answer.
+            draft = _solve_once(
+                config, year, month, time_limit=share, seed=base_seed + attempt,
+                carried_nights=carried_nights, cover_slack=cover_slack,
+                numbers_hard=numbers_hard, fixed=fixed, surplus=surplus,
+                overtime=overtime, last_shift=last_shift, soft_ceilings=True)
+            if draft.get('status') in ('OPTIMAL', 'FEASIBLE'):
+                draft['needsApproval'] = True
+                draft['needsApprovalWhy'] = ('a block ceiling was broken; the '
+                                             'month is a draft until the head '
+                                             'approves it')
+                result = draft
         tried.append({'attempt': attempt + 1, 'seed': base_seed + attempt,
                       'result': result, 'relaxed': relaxed_used})
         best = result if best is None else _better(result, best)
@@ -1954,6 +2037,24 @@ def solve(config, year, month, time_limit=60.0, seed=None, carried_nights=None,
         # A month that is already as complete as the arithmetic allows needs no
         # second arrangement: the search exists to rescue a month left short, not to
         # prove a complete one optimal, and a second pass costs a second solve.
+        # A month that is clean - the cover whole, every doctor on his number,
+        # no hard breach and no ceiling broken - is the answer the loop is
+        # looking for. Carrying on to a second and third arrangement is what
+        # multiplied the budget by the number of attempts and put a two-second
+        # month past a two-minute wall: the first clean month ends the search.
+        def _clean(_r):
+            if _r.get('status') not in ('OPTIMAL', 'FEASIBLE'):
+                return False
+            if (_r.get('uncoveredCount') or 0) > 0:
+                return False
+            if _r.get('needsApproval'):
+                return False
+            for _b in _r.get('breaches') or []:
+                if _b.get('severity') == 'hard' and _b.get('rule') != 23:
+                    return False
+            return True
+        if _clean(best):
+            break
         if (best.get('status') in ('OPTIMAL', 'FEASIBLE')
                 and (best.get('uncoveredCount') or 0) <= gap):
             break

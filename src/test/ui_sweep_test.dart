@@ -1,6 +1,12 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'font_paths.dart';
 
 import 'package:resus_rota/src/app.dart';
 import 'package:resus_rota/src/engine/generator.dart';
@@ -82,12 +88,17 @@ Future<void> shot(
   Size size = phone,
   Locale locale = const Locale('en'),
   double keyboard = 0,
+  DateTime Function()? now,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(ResusRotaApp(store: store, localeOverride: locale));
+  // A clock the test owns, for the screens that print today's date: a golden
+  // that bakes the day it was recorded on can never match on another day, and
+  // the Today screen prints "Sat 2 January" under its header.
+  await tester.pumpWidget(ResusRotaApp(
+      store: store, localeOverride: locale, now: now));
   await tester.pump();
   // The splash holds 800 ms and hands over at 900; the picture is of the app,
   // not of the splash.
@@ -145,10 +156,37 @@ Future<void> openDoctorEditor(WidgetTester tester) async {
   }
 }
 
+
+// The real fonts, or the picture is not the screen.
+//
+// This file had no font loading at all: every golden in it drew its text in
+// Flutter's default test font, which is a row of bars. That measures layout and
+// can never catch a wrong label, a missing word or a mistranslation - and it
+// turned a date on the Today screen into a bar that changed width. The loader
+// names every font it could not find instead of skipping it in silence.
+bool _robotoLoaded = false;
+bool _tajawalLoaded = false;
+bool _iconsLoaded = false;
+
+Future<void> _loadFonts() async {
+  // One loader for every golden test (test/font_paths.dart): the SDK's
+  // material_fonts directory is derived from the running executable, and a
+  // missing face throws with the path it derived. The two hand-written
+  // /workspace/sdk and /workspace/toolchain paths that used to be here name
+  // directories this box does not have, so every picture in this file was
+  // drawn in the fallback font and the guard only said so afterwards.
+  await loadGoldenFonts();
+  _robotoLoaded = true;
+  _tajawalLoaded = true;
+  _iconsLoaded = true;
+}
+
 void main() {
+  setUpAll(_loadFonts);
   testWidgets('today, phone', (tester) async {
     final store = await readyStore();
-    await shot(tester, store, 'today-390');
+    await shot(tester, store, 'today-390',
+        now: () => DateTime(2027, 1, 2));
   });
 
   // KNOWN FLAKE, registered by name 29 December 2026: this golden is written in

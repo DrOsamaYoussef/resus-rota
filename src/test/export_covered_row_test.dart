@@ -69,16 +69,23 @@ String _sheet() {
 }
 
 void main() {
-  test('the covered row is on the sheet, and the on-duty row still stands', () {
+  test('the cover is a line in the header, and the on-duty row still stands',
+      () {
+    // This file has said both things and the latest word wins. 26 December 2026
+    // 18:34: the cover prints on the sheet. 2 January 2027: the grid's bottom
+    // row counts doctors, like the screen, so the cover moves to one line under
+    // the title - printed, in words, and no longer a row.
     final sheet = _sheet();
-    final cv = sheet.indexOf('<tr class="cv"');
+    final at = sheet.indexOf('<div class="l4">');
+    expect(at, greaterThan(-1),
+        reason: 'the cover is printed, in the header');
+    final line = sheet.substring(at, sheet.indexOf('</div>', at));
+    expect(line, contains('core shifts placed'),
+        reason: 'the line says how many core shifts hold a doctor');
     final od = sheet.indexOf('<tr class="od"');
-    expect(cv, greaterThan(-1), reason: 'the covered row is printed');
-    expect(od, greaterThan(-1), reason: 'the on-duty row is printed too');
-    expect(od < cv, isTrue,
-        reason: 'the headcount comes first and the coverage closes the grid');
-    expect(cv < sheet.indexOf('</tbody>'), isTrue,
-        reason: 'the covered row sits inside the grid, not in a footer under it');
+    expect(od, greaterThan(-1), reason: 'the on-duty row is printed');
+    expect(sheet.contains('<tr class="cv"'), isFalse,
+        reason: 'the grid has no row that counts posts');
     expect(sheet.contains('<tfoot'), isFalse,
         reason: 'a footer is the same row in another place');
   });

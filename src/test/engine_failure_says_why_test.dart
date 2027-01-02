@@ -11,8 +11,11 @@ import 'package:resus_rota/src/engine/engine_route.dart';
 /// now, and the screen shows them beside its own sentence.
 void main() {
   test('each path that cannot answer keeps its own words', () async {
+    // Both engines have to be askable for both sets of words to arrive: the
+    // device path is only asked when its engine is proven to be the server's.
     final route = EngineRoute(
       hasServer: true,
+      identity: const EngineIdentity(device: 'x', server: 'x'),
       run: (path) async => path == EnginePath.server
           ? const EngineAttempt.unavailable(
               'server said 400: bad request: fixed assignment 1 does not work weekends')

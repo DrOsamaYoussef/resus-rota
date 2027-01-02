@@ -36,7 +36,11 @@ export 'today.dart' show buildCaption;
 /// to a tab, so switching tabs never changes the month under you and no tab
 /// rebuilds anything to show it.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  /// The clock Today reads, so a screen that prints today's date can be held
+  /// still in a test. Null means the device's own clock.
+  final DateTime Function()? now;
+
+  const HomeShell({super.key, this.now});
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -361,6 +365,7 @@ class _HomeShellState extends State<HomeShell> {
               // Today reads the approved rota, not the month in hand: what is
               // happening now is what the department has approved, and a draft
               // is not that. Rota reads the same record; Month keeps the draft.
+              now: widget.now,
               schedule: _approvedMonthHoldingToday(store),
               // The month in hand, so the month card's button builds this one
               // and no other.
@@ -875,6 +880,7 @@ class _MonthTab extends StatelessWidget {
           onGenerate: onGenerate,
           onOpenSettings: onOpenSettings,
           onConfirmDefaults: onConfirmDefaults,
+          onImport: onImport,
           generating: generating,
         ),
       ]);
@@ -938,10 +944,12 @@ class _MonthEmpty extends StatelessWidget {
   final Future<void> Function()? onGenerate;
   final VoidCallback? onOpenSettings;
   final Future<void> Function()? onConfirmDefaults;
+  final VoidCallback? onImport;
   final bool generating;
 
   const _MonthEmpty({required this.label, this.blocker, this.onGenerate,
-      this.onOpenSettings, this.onConfirmDefaults, this.generating = false});
+      this.onOpenSettings, this.onConfirmDefaults, this.onImport,
+      this.generating = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1014,6 +1022,63 @@ class _MonthEmpty extends StatelessWidget {
                 ),
                 child: Text(l.t('confirmAllDefaults')),
               ),
+            // The import door belongs here as much as it does beside a built
+            // month: the head who needs it most is the one with nothing built
+            // yet, arriving with a department on paper. It used to sit only in
+            // the bar a generated month draws, so the empty state - the one
+            // state that needs it - hid it (his report, 2 January 2027: "ليه
+            // مافيش import from excel").
+            if (onImport != null) ...[
+              const SizedBox(height: 6),
+              // A Wrap, not a Row: the import's label is a phrase and it is
+              // longer in Arabic, so at 390 the pair with the chevron came out
+              // wider than the screen on the integrator's run. A Wrap puts the
+              // chevron under the button rather than past the edge; nothing is
+              // cut and nothing overlaps.
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                children: [
+                TextButton.icon(
+                  key: const Key('month-import-empty'),
+                  onPressed: onImport,
+                  icon: const Icon(Icons.file_upload_outlined, size: 20),
+                  label: Text(l.t('importRoster')),
+                ),
+                // The menu the bar carries on a generated month, on the state
+                // that has no bar. His words, 2 January 2027: the menu must be
+                // there before the month is generated. Import is live because
+                // it needs nothing built; the other three act on a month that
+                // does not exist yet, so they are drawn and disabled rather
+                // than hidden - a door that is absent reads as a door that was
+                // forgotten, and a door that does nothing is worse.
+                PopupMenuButton<String>(
+                  key: const Key('month-menu-empty'),
+                  icon: const Icon(Icons.keyboard_arrow_down),
+                  onSelected: (choice) {
+                    if (choice == 'import') onImport!();
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                        value: 'regenerate',
+                        enabled: false,
+                        child: Text(l.t('regenerate'))),
+                    PopupMenuItem(
+                        value: 'import', child: Text(l.t('importRoster'))),
+                    PopupMenuItem(
+                        value: 'delete',
+                        enabled: false,
+                        child: Text(l.t('deleteMonth'))),
+                    PopupMenuItem(
+                        value: 'print',
+                        enabled: false,
+                        child: Text(l.t('exportHtml'))),
+                  ],
+                ),
+                ],
+              ),
+            ],
             if (blocker != null)
               TextButton(
                 onPressed: onOpenSettings,

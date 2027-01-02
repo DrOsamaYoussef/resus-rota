@@ -112,6 +112,7 @@ Future<void> _editCell(BuildContext context, MonthSchedule schedule,
 /// comes from here now, and the direction follows the language with it.
 ExportLabels exportLabelsFor(L10n l, DepartmentConfig config) => ExportLabels(
   onDuty: l.t('onDuty'),
+  coverLine: l.t('exportCoverLine'),
   noHours: l.t('rotaNoHours'),
       date: l.t('exportDate'),
       day: l.t('exportDay'),
@@ -1501,9 +1502,12 @@ class _MonthHeader extends StatelessWidget {
                       style: Theme.of(context).textTheme.bodySmall),
                 ),
               ],
-              // Which engine made this month, said on the month itself. The
-              // device path warns; the engine path names the solver, because
-              // silence there reads as "the good one" without evidence.
+              // The engine that made this month is carried on the month as
+              // data (its identity, the solver's name and the seed), and it is
+              // not shown here. Nothing on this screen names it: a head reading
+              // a built month cannot tell whether the server or the device
+              // solved it. Recorded as a gap on 2 January 2027, to be said on
+              // the month itself after this build.
               if (schedule.provisional) ...[
                 const SizedBox(height: 6),
                 Text(l.t('provisional'),

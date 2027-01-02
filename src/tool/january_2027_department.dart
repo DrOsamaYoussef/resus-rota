@@ -20,21 +20,18 @@ import 'package:resus_rota/src/model/model.dart';
 /// January 2027: the 1st is a Friday, so the Sundays are 3, 10, 17, 24, 31.
 const List<int> january2027Sundays = [3, 10, 17, 24, 31];
 
-Map<int, List<String>> _cover() {
-  final out = <int, List<String>>{};
-  for (var d = 1; d <= 31; d++) {
-    out[d] = january2027Sundays.contains(d)
-        ? ['A', 'A', 'B', 'B*', 'C']
-        : ['A', 'A*', 'B*', 'C'];
-  }
-  return out;
-}
+// `coverage` is keyed by WEEKDAY (1 = Monday ... 7 = Sunday), not by day of
+// month. The first version of this fixture keyed it by day number, so the
+// engine read only keys 1-7 and the month came out with 128 posts and four
+// Wednesdays of five - and every "of 129" in the gate was my own arithmetic,
+// not the config the engine was given.
+Map<int, List<String>> _cover() => {
+      for (var weekday = 1; weekday <= 7; weekday++)
+        weekday: weekday == DateTime.sunday
+            ? ['A', 'A', 'B', 'B*', 'C']
+            : ['A', 'A*', 'B*', 'C'],
+    };
 
-// His own shift times (his correction of 11:37): every shift is EIGHT hours,
-// so the same shift tomorrow leaves 24 - 8 = 16 hours of rest, which is the
-// limit exactly and therefore allowed. The first version of this fixture used
-// ten- and twelve-hour shifts I made up, and that is what produced the false
-// "88 forced single-day blocks" - the lengths were wrong, not the engine.
 const List<ShiftCode> _codes = [
   ShiftCode(code: 'A', startMin: 7 * 60, endMin: 15 * 60, label: 'A'),
   ShiftCode(code: 'A*', startMin: 11 * 60, endMin: 19 * 60, label: 'A*'),

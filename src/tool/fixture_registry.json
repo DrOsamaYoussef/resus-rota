@@ -1,14 +1,14 @@
 {
  "counts": {
-  "builds": 184,
+  "builds": 185,
   "builds_unresolved": 80,
-  "definitions": 378,
-  "departments": 130,
-  "fixtures": 347,
+  "definitions": 382,
+  "departments": 134,
+  "fixtures": 351,
   "measured": 343,
   "measured_clean": 79,
   "measured_with_failures": 264,
-  "test_files": 235,
+  "test_files": 240,
   "unresolved": 9
  },
  "departments": [
@@ -405,6 +405,22 @@
     "dept-blocks.json"
    ],
    "id": "dept-blocks"
+  },
+  {
+   "builds": [
+    {
+     "file": "month_bottom_row_doctors_test.dart",
+     "fixture": "dept-bottom-row.json",
+     "line": 60,
+     "month": 3,
+     "seed": 202703,
+     "year": 2027
+    }
+   ],
+   "fixtures": [
+    "dept-bottom-row.json"
+   ],
+   "id": "dept-bottom-row"
   },
   {
    "builds": [
@@ -1055,6 +1071,27 @@
     "dept-edit.json"
    ],
    "id": "dept-edit"
+  },
+  {
+   "builds": [],
+   "fixtures": [
+    "dept-empty-import.json"
+   ],
+   "id": "dept-empty-import"
+  },
+  {
+   "builds": [],
+   "fixtures": [
+    "dept-empty-menu.json"
+   ],
+   "id": "dept-empty-menu"
+  },
+  {
+   "builds": [],
+   "fixtures": [
+    "dept-empty-menu-ar.json"
+   ],
+   "id": "dept-empty-menu-ar"
   },
   {
    "builds": [
@@ -2751,32 +2788,32 @@
     {
      "file": "device_solver_route_test.dart",
      "line": 27,
-     "origin": "department() at line 152 (main() with its own defaults)"
+     "origin": "department() at line 170 (main() with its own defaults)"
     },
     {
      "file": "device_solver_route_test.dart",
      "line": 27,
-     "origin": "department() at line 186 (main() with its own defaults)"
+     "origin": "department() at line 204 (main() with its own defaults)"
     },
     {
      "file": "device_solver_route_test.dart",
      "line": 27,
-     "origin": "department() at line 226 (main() with its own defaults)"
+     "origin": "department() at line 244 (main() with its own defaults)"
     },
     {
      "file": "device_solver_route_test.dart",
      "line": 27,
-     "origin": "department() at line 238 (main() with its own defaults)"
+     "origin": "department() at line 256 (main() with its own defaults)"
     },
     {
      "file": "device_solver_route_test.dart",
      "line": 27,
-     "origin": "department() at line 267 (main() with its own defaults)"
+     "origin": "department() at line 285 (main() with its own defaults)"
     },
     {
      "file": "device_solver_route_test.dart",
      "line": 27,
-     "origin": "department() at line 279 (main() with its own defaults)"
+     "origin": "department() at line 297 (main() with its own defaults)"
     }
    ]
   },
@@ -2908,7 +2945,7 @@
     {
      "file": "device_solver_route_test.dart",
      "line": 27,
-     "origin": "department() at line 161 (main() with its own defaults)"
+     "origin": "department() at line 179 (main() with its own defaults)"
     }
    ]
   },
@@ -2944,7 +2981,7 @@
     {
      "file": "device_solver_route_test.dart",
      "line": 27,
-     "origin": "department() at line 199 (main() with its own defaults)"
+     "origin": "department() at line 217 (main() with its own defaults)"
     }
    ]
   },
@@ -3290,6 +3327,18 @@
      "file": "rule_40_block_shape_test.dart",
      "line": 17,
      "origin": "_department() with its own defaults"
+    }
+   ]
+  },
+  {
+   "doctors": 7,
+   "file": "dept-bottom-row.json",
+   "id": "dept-bottom-row",
+   "sources": [
+    {
+     "file": "month_bottom_row_doctors_test.dart",
+     "line": 24,
+     "origin": "_march2027() with its own defaults"
     }
    ]
   },
@@ -5008,6 +5057,42 @@
   },
   {
    "doctors": 3,
+   "file": "dept-empty-import.json",
+   "id": "dept-empty-import",
+   "sources": [
+    {
+     "file": "month_empty_offers_import_test.dart",
+     "line": 24,
+     "origin": "_department() with its own defaults"
+    }
+   ]
+  },
+  {
+   "doctors": 3,
+   "file": "dept-empty-menu.json",
+   "id": "dept-empty-menu",
+   "sources": [
+    {
+     "file": "month_empty_menu_test.dart",
+     "line": 25,
+     "origin": "_department() with its own defaults"
+    }
+   ]
+  },
+  {
+   "doctors": 3,
+   "file": "dept-empty-menu-ar.json",
+   "id": "dept-empty-menu-ar",
+   "sources": [
+    {
+     "file": "month_empty_menu_ar_test.dart",
+     "line": 22,
+     "origin": "_department() with its own defaults"
+    }
+   ]
+  },
+  {
+   "doctors": 3,
    "file": "dept-ended.json",
    "id": "dept-ended",
    "sources": [
@@ -6556,7 +6641,7 @@
    "sources": [
     {
      "file": "seven_day_strip_opens_the_day_test.dart",
-     "line": 21,
+     "line": 22,
      "origin": "_department() with its own defaults"
     }
    ]
@@ -6592,7 +6677,7 @@
    "sources": [
     {
      "file": "generate_stopped_screens_test.dart",
-     "line": 30,
+     "line": 31,
      "origin": "_department() with its own defaults"
     }
    ]
@@ -7599,7 +7684,7 @@
   {
    "expr": "engine",
    "file": "today_reads_month_of_today_test.dart",
-   "line": 56,
+   "line": 63,
    "why": "unknown name"
   }
  ]

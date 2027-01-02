@@ -450,7 +450,7 @@ class _MonthTableState extends State<MonthTable> {
                 padding: const EdgeInsetsDirectional.only(start: 6),
                 decoration: BoxDecoration(
                     border: Border(top: BorderSide(color: p.border))),
-                child: Text(l.t('rotaCore'),
+                child: Text(l.t('onDuty'),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 11,
                         letterSpacing: 0.8,
@@ -464,7 +464,7 @@ class _MonthTableState extends State<MonthTable> {
                   physics: const NeverScrollableScrollPhysics(),
                   child: Row(children: [
                     for (final date in widget.dates)
-                      _coreCell(context, core.forDate(date)),
+                      _coreCell(context, date, core.forDate(date)),
                   ]),
                 ),
               ),
@@ -476,7 +476,8 @@ class _MonthTableState extends State<MonthTable> {
                     border: BorderDirectional(
                         top: BorderSide(color: p.border),
                         start: BorderSide(color: p.border))),
-                child: Text(l.digits('${core.filled}/${core.needed}'),
+                child: Text(l.digits('$_shiftsPlaced'),
+                    key: const Key('bottom-total'),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -846,7 +847,39 @@ class _MonthTableState extends State<MonthTable> {
     );
   }
 
-  Widget _coreCell(BuildContext context, DayCoreCoverage? day) {
+  /// The doctors standing on one day, once each. A doctor who holds two slots
+  /// on the same day is still one doctor on duty.
+  int _doctorsOn(String key) {
+    final ids = <String>{};
+    for (final slot in widget.schedule.days[key] ?? const <Slot>[]) {
+      final id = slot.doctorId;
+      if (id == null) continue;
+      // A code that carries no hours is not a shift a doctor stands: the same
+      // rule the printed sheet counts by, so the screen and the paper agree.
+      final shift = widget.config?.shiftByCode(slot.code);
+      if (shift != null && shift.noHours) continue;
+      ids.add(id);
+    }
+    return ids.length;
+  }
+
+  /// Every shift in the month that has a doctor in it.
+  int get _shiftsPlaced {
+    var n = 0;
+    for (final slots in widget.schedule.days.values) {
+      for (final slot in slots) {
+        if (slot.doctorId != null) n++;
+      }
+    }
+    return n;
+  }
+
+  /// v1.13 (main, 2 Jan): the bottom row is about people, not posts. It counts
+  /// the doctors standing on the day, once each; the last cell counts every
+  /// shift in the month. The cover's own 3/3 moved to the "This month" panel,
+  /// and a day short of a core code still says so in its HEADER.
+  Widget _coreCell(
+      BuildContext context, DateTime date, DayCoreCoverage? day) {
     final p = paletteOf(context);
     final l = L10n.of(context);
     if (day == null) {
@@ -859,8 +892,8 @@ class _MonthTableState extends State<MonthTable> {
                 start: BorderSide(color: p.border.withValues(alpha: 0.6)))),
       );
     }
-    final short = day.isShort;
-    final colour = short ? p.warning : p.text;
+    final on = _doctorsOn(day.key);
+    final colour = day.isShort ? p.warning : p.text;
     return Container(
       width: cell,
       height: _coreH,
@@ -868,32 +901,14 @@ class _MonthTableState extends State<MonthTable> {
           border: BorderDirectional(
               top: BorderSide(color: p.border),
               start: BorderSide(color: p.border.withValues(alpha: 0.6)))),
-      // A fixed cell, and up to two lines inside it. Same treatment as the head
-      // cell: the pair scales into the box instead of spilling out of it at a
-      // wider font.
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(l.digits('${day.filled}/${day.needed}'),
-              style: TextStyle(
-                  fontFamily: 'Tajawal',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: colour)),
-          if (short)
-            Text(_codesText(day.missing),
-                maxLines: 1,
-                style: TextStyle(
-                    fontFamily: 'Tajawal',
-                    fontSize: 9.5,
-                    height: 1.1,
-                    fontWeight: FontWeight.w700,
-                    color: p.warning)),
-        ],
-      ),
+      child: Center(
+        child: Text(l.digits('$on'),
+            key: Key('bottom-day-${day.key}'),
+            style: TextStyle(
+                fontFamily: 'Tajawal',
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: colour)),
       ),
     );
   }

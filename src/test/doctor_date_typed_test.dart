@@ -6,6 +6,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'font_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,12 +23,8 @@ import 'package:resus_rota/src/ui/setup.dart';
 /// The real fonts: without them the wizard's bar overflows by 42 px, which is a
 /// fact about the test font and not about the screen.
 Future<void> _loadFonts() async {
-  const dirs = [
-    '/workspace/sdk/flutter/bin/cache/artifacts/material_fonts',
-    '/workspace/toolchain/flutter/bin/cache/artifacts/material_fonts',
-  ];
-  for (final dir in dirs) {
-    if (!Directory(dir).existsSync()) continue;
+  final dir = materialFontsDir();
+  for (final dir in [materialFontsDir()]) {
     final loader = FontLoader('Roboto');
     for (final file in ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']) {
       final path = '$dir/$file';
@@ -44,7 +41,7 @@ Future<void> _loadFonts() async {
   }
   await tajawal.load();
   final icons = File(
-      '/workspace/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      '$dir/MaterialIcons-Regular.otf');
   if (icons.existsSync()) {
     final iconLoader = FontLoader('MaterialIcons')
       ..addFont(Future.value(ByteData.view(icons.readAsBytesSync().buffer)));

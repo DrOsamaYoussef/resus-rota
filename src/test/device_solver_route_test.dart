@@ -62,14 +62,17 @@ Map<String, dynamic> doctorsOf(Map<String, dynamic> request) => {
 
 void main() {
   group('the route', () {
-    test('with no server the phone is asked first, not the scaffold', () {
-      expect(engineOrder(hasServer: false),
-          [EnginePath.device, EnginePath.offline]);
+    test('the offline scaffold is not in the order at all', () {
+      // His decision, 2 January 2027: «الغي قاعدة الاوف لاين». One engine builds
+      // the app's months. The scaffold is not last in the list, it is not in it.
+      expect(engineOrder(hasServer: false), [EnginePath.device]);
+      expect(engineOrder(hasServer: true),
+          [EnginePath.server, EnginePath.device]);
+      expect(EnginePath.values, isNot(contains('offline')));
     });
 
     test('with a server the server is asked first', () {
-      expect(engineOrder(hasServer: true),
-          [EnginePath.server, EnginePath.device, EnginePath.offline]);
+      expect(engineOrder(hasServer: true).first, EnginePath.server);
     });
 
     test('an unreachable server selects the device, and the scaffold is never asked',
@@ -98,16 +101,26 @@ void main() {
       expect(asked, [EnginePath.device]);
     });
 
-    test('a device that cannot answer falls to the offline engine', () async {
+    test('no engine at all is no month, and the screen gets a reason', () async {
+      // The other half of the same decision: with the server unreachable and the
+      // device engine not proven current, nothing is built. Not a scaffold, not
+      // a draft - no month, and a sentence the head can read.
       final asked = <EnginePath>[];
-      final route = EngineRoute(identity: const EngineIdentity(device: 'x', server: 'x'), hasServer: false, run: (path) async {
-        asked.add(path);
-        if (path == EnginePath.device) return const EngineAttempt.unavailable();
-        return EngineAttempt.month(month());
-      });
+      final route = EngineRoute(
+          identity: const EngineIdentity(device: 'x', server: 'y'),
+          hasServer: true,
+          run: (path) async {
+            asked.add(path);
+            return const EngineAttempt.unavailable('the engine did not answer');
+          });
       final result = await route.build();
-      expect(result.path, EnginePath.offline);
-      expect(asked, [EnginePath.device, EnginePath.offline]);
+      expect(result.month, isNull, reason: 'no engine, no month');
+      expect(result.path, isNull);
+      expect(asked, [EnginePath.server],
+          reason: 'the device is skipped while its engine is not proven, and '
+              'there is nothing after it');
+      expect(result.unavailableReason, isNotNull,
+          reason: 'the screen has to be able to say why there is no month');
     });
 
     test('a refusal ends the route and no other engine is asked', () async {
@@ -125,8 +138,13 @@ void main() {
 
     test('a solve stopped by the safety limit saves nothing and says why',
         () async {
+      // The device engine has to be proven current for the device path to be
+      // asked at all; this test is about the timeout verdict, not about that
+      // check, so the identity says the two engines match.
       final route = EngineRoute(
-          hasServer: false, run: (path) async => const EngineAttempt.timedOut());
+          hasServer: false,
+          identity: const EngineIdentity(device: 'x', server: 'x'),
+          run: (path) async => const EngineAttempt.timedOut());
       final result = await route.build();
       expect(result.month, isNull);
       expect(result.timedOut, isTrue);

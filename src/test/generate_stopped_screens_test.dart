@@ -11,6 +11,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'font_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,7 +70,7 @@ Future<void> loadAppFont() async {
   // would see is a screen with no icons and he would not get as far as the
   // sentence. The SDK ships the font; the test reads it from disk.
   final icons = File(
-      '/workspace/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      '${materialFontsDir()}/MaterialIcons-Regular.otf');
   if (icons.existsSync()) {
     final iconLoader = FontLoader('MaterialIcons')
       ..addFont(Future.value(ByteData.view(icons.readAsBytesSync().buffer)));

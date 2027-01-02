@@ -19,7 +19,12 @@ library;
 import '../model/model.dart';
 
 /// The three engines a month can come from.
-enum EnginePath { server, device, offline }
+/// Where a month may be built. Two paths, and no third: his decision of
+/// 2 January 2027 - «الغي قاعدة الاوف لاين» - one engine builds the app's
+/// months, and a month built by a different one is not a month the department
+/// can sign. The offline scaffold (`local-greedy-1`) is gone from this enum, not
+/// disabled and not hidden: it cannot be asked for.
+enum EnginePath { server, device }
 
 /// What one path did.
 enum AttemptVerdict {
@@ -119,8 +124,8 @@ class EngineRouteResult {
 /// department has, and asking the scaffold first would put a provisional month
 /// on screen while a proven one was one step away.
 List<EnginePath> engineOrder({required bool hasServer}) => hasServer
-    ? const [EnginePath.server, EnginePath.device, EnginePath.offline]
-    : const [EnginePath.device, EnginePath.offline];
+    ? const [EnginePath.server, EnginePath.device]
+    : const [EnginePath.device];
 
 /// The engine compiled into the phone's bundle, and the engine the server says
 /// it is running.

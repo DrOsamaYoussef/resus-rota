@@ -33,12 +33,18 @@ class ResusRotaApp extends StatelessWidget {
   /// the store's own language is the default and stays the head's choice.
   final Locale? localeOverride;
 
+  /// The clock the app's screens read, when a test needs a fixed day: Today
+  /// prints the date, so a golden of Today recorded on one day can never match
+  /// on another. Null means the device's own clock.
+  final DateTime Function()? now;
+
   const ResusRotaApp(
       {super.key,
       required this.store,
       this.link = DoctorLink.none,
       this.sessions,
-      this.localeOverride});
+      this.localeOverride,
+      this.now});
 
   @override
   Widget build(BuildContext context) {
@@ -98,7 +104,7 @@ class ResusRotaApp extends StatelessWidget {
               // the gate: a first run still shows the splash he approved and
               // then opens on setup, rather than jumping from a black screen
               // into a form.
-              return const SplashGate(child: _FirstRunGate());
+              return SplashGate(child: _FirstRunGate(now: now));
             }),
           ),
         );
@@ -120,7 +126,10 @@ class ResusRotaApp extends StatelessWidget {
 /// that the month has not been built. A wizard abandoned before anything was
 /// saved opens again. Either way the app never lands on a screen with no way in.
 class _FirstRunGate extends StatefulWidget {
-  const _FirstRunGate();
+  /// The clock the shell hands to Today. Null means the device's own.
+  final DateTime Function()? now;
+
+  const _FirstRunGate({this.now});
 
   @override
   State<_FirstRunGate> createState() => _FirstRunGateState();
@@ -156,6 +165,6 @@ class _FirstRunGateState extends State<_FirstRunGate> {
         onDone: () => setState(() => _needsWizard = false),
       );
     }
-    return const HomeShell();
+    return HomeShell(now: widget.now);
   }
 }

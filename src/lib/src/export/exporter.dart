@@ -43,6 +43,14 @@ class ExportLabels {
   /// and 3/4 says the day is one short.
   final String covered;
 
+  /// The one line under the sheet's title that carries the month's cover: how
+  /// many posts a day the department asks for, and how many of the month's core
+  /// shifts hold a doctor. It was a row in the grid until 2 January 2027; the
+  /// grid's bottom row now counts doctors, the same as the screen, and the
+  /// cover moved up here rather than leaving the paper without it.
+  /// `{per}`, `{filled}` and `{needed}` are filled in.
+  final String coverLine;
+
   /// A code that carries no hours prints this instead of a time window: a
   /// 00:00 to 00:00 range on the sheet reads as a shift that starts and ends
   /// at midnight, which is the opposite of what the code means.
@@ -89,6 +97,8 @@ class ExportLabels {
     this.chiefSign = 'Chief, A & E Dept',
     this.onDuty = 'On duty',
     this.covered = 'Covered',
+    this.coverLine =
+        'cover {per} a day · {filled} of {needed} core shifts placed',
     this.noHours = 'no hours',
     this.directorSign = 'Director, Medical Administration',
     this.chiefSignName = '',
@@ -344,6 +354,9 @@ class Exporter {
     b.writeln('.head div { height: $titleRowHeight; font-size: $titleSize; '
         'line-height: $titleRowHeight; }');
     b.writeln('.head .l2, .head .l3 { font-weight: 700; }');
+    // The cover line under the title: one line, quieter than the title, so the
+    // sheet still reads as a rota and not as a report about one.
+    b.writeln('.head .l4 { font-size: 9pt; color: #444; }');
     b.writeln('table { border-collapse: collapse; width: 100%; }');
     b.writeln('.grid th, .grid td { border: 1px solid #000; text-align: center; '
         'height: $gridRowHeight; padding: 0 1mm; }');
@@ -404,6 +417,7 @@ class Exporter {
         'margin-top: 2mm; }');
     b.writeln('</style></head><body>');
 
+    final core = CoreCoverage.of(config, schedule);
     for (var p = 0; p < pages.length; p++) {
       final page = pages[p];
       b.writeln('<div class="page">');
@@ -419,6 +433,9 @@ class Exporter {
       b.writeln('<div class="l3">${labels.rota} '
           '${labels.months[schedule.month - 1].toUpperCase()} '
           '${schedule.year}</div>');
+      // The cover, in one line under the title: the paper keeps it, and it is
+      // no longer a row that competes with the doctors on duty.
+      b.writeln('<div class="l4">${_esc(_coverLine(labels, core))}</div>');
       b.writeln('</div>');
       b.writeln('<table class="grid"><thead>');
       // The second column carries doctor names. It was headed with the days
@@ -485,23 +502,12 @@ class Exporter {
             config.weekendDays.contains(date.weekday) ? ' class="wk"' : '';
         b.write('<td$cls>${_onDutyCount(config, schedule, key)}</td>');
       }
-      b.writeln('<td></td></tr>');
-      // Rule 50, and the head's own reading of it: the covered count is the
-      // month's CORE row on paper - the same numbers the screen shows, per day
-      // and for the month, from the same count (CoreCoverage). It sits under
-      // the on-duty row and in the same shape, with no sentence anywhere.
-      final core = CoreCoverage.of(config, schedule);
-      b.write('<tr class="cv"><td class="lbl" colspan="2">'
-          '${_esc(labels.covered)}</td>');
-      for (final key in dates) {
-        final date = parseDateKey(key);
-        final cls =
-            config.weekendDays.contains(date.weekday) ? ' class="wk"' : '';
-        final day = core.forDate(date);
-        final text = day == null ? '-' : '${day.filled}/${day.needed}';
-        b.write('<td$cls>$text</td>');
-      }
-      b.writeln('<td class="tot">${core.filled}/${core.needed}</td></tr>');
+      // The last cell of the row is the shifts placed on this page, which is
+      // what the screen's own bottom row puts there.
+      b.writeln('<td class="tot">${_shiftsOn(schedule, dates)}</td></tr>');
+      // Rule 50, at his restatement of 2 January 2027: the cover is the one
+      // line in the header now. The grid's rows are the doctors and the doctors
+      // on duty, and no row of the sheet counts posts.
       b.writeln('</tbody>');
       b.writeln('</table>');
 
@@ -627,6 +633,33 @@ class Exporter {
   /// How many doctors are on a shift on this date, every code together. A code
   /// that carries no hours is not a shift, so a doctor holding it is not on
   /// duty: the count is the doctors, not the cells.
+  /// The month's cover as one line: how many posts a day the department asks
+  /// for, and how many of the month's core shifts hold a doctor.
+  static String _coverLine(ExportLabels labels, CoreCoverage core) {
+    var low = 0;
+    var high = 0;
+    for (final day in core.days) {
+      if (day.needed < low || low == 0) low = day.needed;
+      if (day.needed > high) high = day.needed;
+    }
+    final per = low == high ? '$low' : '$low-$high';
+    return labels.coverLine
+        .replaceAll('{per}', per)
+        .replaceAll('{filled}', '${core.filled}')
+        .replaceAll('{needed}', '${core.needed}');
+  }
+
+  /// Every shift on this page that has a doctor in it.
+  static int _shiftsOn(MonthSchedule schedule, List<String> dates) {
+    var n = 0;
+    for (final key in dates) {
+      for (final slot in schedule.days[key] ?? const <Slot>[]) {
+        if (slot.doctorId != null) n++;
+      }
+    }
+    return n;
+  }
+
   static int _onDutyCount(
       DepartmentConfig config, MonthSchedule schedule, String key) {
     final ids = <String>{};

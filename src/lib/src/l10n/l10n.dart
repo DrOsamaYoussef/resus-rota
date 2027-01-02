@@ -1185,6 +1185,7 @@ const Map<String, String> _en = {
   'departmentSettingsHint': 'Codes, cover, limits, doctors, leave types and signatures',
   'rotaDoctorHeader': 'Doctor',
   'rotaTotal': 'TOTAL',
+  'exportCoverLine': 'cover {per} a day · {filled} of {needed} core shifts placed',
   'rotaCore': 'CORE',
   'rotaGrid': 'Grid',
   'rotaWeek': 'Week',
@@ -2089,6 +2090,7 @@ const Map<String, String> _ar = {
   'departmentSettingsHint': 'الأكواد والتغطية والحدود والأطباء وأنواع الإجازات والتوقيعات',
   'rotaDoctorHeader': 'الطبيب',
   'rotaTotal': 'الإجمالي',
+  'exportCoverLine': 'الغطاء {per} في اليوم · {filled} من {needed} شيفت أساسي مغطّى',
   'rotaCore': 'الأساسي',
   'rotaGrid': 'شبكة',
   'rotaWeek': 'الأسبوع',
@@ -2306,6 +2308,8 @@ const List<String> inlineProse = [
   // wording is his.
   'src/model/model.dart',
   'src/engine/fairness_stages.dart',
+  'src/engine/engine_route.dart',
+  'src/ui/shell.dart',
   'src/ui/month.dart',
   'src/ui/month_table.dart',
 ];

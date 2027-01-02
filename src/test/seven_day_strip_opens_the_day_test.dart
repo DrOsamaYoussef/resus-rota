@@ -7,6 +7,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'font_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -55,12 +56,8 @@ MonthSchedule _december() => MonthSchedule(
 /// The real fonts, so the picture is one a person can read: a strip of blocks is
 /// a fact about the test and is not evidence of anything.
 Future<void> _loadFonts() async {
-  const dirs = [
-    '/workspace/sdk/flutter/bin/cache/artifacts/material_fonts',
-    '/workspace/toolchain/flutter/bin/cache/artifacts/material_fonts',
-  ];
-  for (final dir in dirs) {
-    if (!Directory(dir).existsSync()) continue;
+  final dir = materialFontsDir();
+  for (final dir in [materialFontsDir()]) {
     final loader = FontLoader('Roboto');
     for (final file in ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']) {
       final path = '$dir/$file';
@@ -77,7 +74,7 @@ Future<void> _loadFonts() async {
   }
   await tajawal.load();
   final icons = File(
-      '/workspace/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      '$dir/MaterialIcons-Regular.otf');
   if (icons.existsSync()) {
     final iconLoader = FontLoader('MaterialIcons')
       ..addFont(Future.value(ByteData.view(icons.readAsBytesSync().buffer)));

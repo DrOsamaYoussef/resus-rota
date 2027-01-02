@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
-import '../engine/background.dart';
+
 import '../engine/device_engine.dart';
 import '../engine/device_host.dart';
 import '../engine/device_solve.dart';
@@ -129,8 +129,6 @@ Future<void> buildMonth(
   if (!context.mounted) return;
   final said = switch (result.path) {
     EnginePath.device => l.t('solvedOnDevice'),
-    EnginePath.offline =>
-      AppConfig.hasServer ? l.t('fellBackToOffline') : l.t('provisional'),
     _ => null,
   };
   if (said != null) {
@@ -309,12 +307,6 @@ Future<EngineAttempt> _runPath(
       }
     case EnginePath.device:
       return _onDevice(context, store, config, year, month, standing, freeze);
-    case EnginePath.offline:
-      final made = await _inBackground(
-          context, store, config, year, month, standing, freeze);
-      return made == null
-          ? const EngineAttempt.stopped()
-          : EngineAttempt.month(made);
   }
 }
 
@@ -654,101 +646,6 @@ class _DeviceProgressDialog extends StatelessWidget {
 }
 
 /// The offline engine, off this thread, behind a dialog that says it is working
-/// and offers a way to stop. Returns null when the head stopped it.
-Future<MonthSchedule?> _inBackground(
-  BuildContext context,
-  AppStore store,
-  DepartmentConfig config,
-  int year,
-  int month,
-  MonthSchedule? standing,
-  DateTime? freeze,
-) async {
-  final l = L10n.of(context);
-  // Rule 16: the offline engine reads the previous month too.
-  final previous = month == 1
-      ? store.monthFor(year - 1, 12)
-      : store.monthFor(year, month - 1);
-  final job = BackgroundGeneration();
-  var stopped = false;
-  var dismissed = false;
-  final dialog = showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => AlertDialog(
-        scrollable: true,
-      title: Text(l.t('generating')),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const LinearProgressIndicator(),
-          const SizedBox(height: 12),
-          Text(l.t('generatingBody'),
-              style: Theme.of(context).textTheme.bodySmall),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            stopped = true;
-            dismissed = true;
-            job.stop();
-            Navigator.pop(context);
-          },
-          child: Text(l.t('stop')),
-        ),
-      ],
-    ),
-  );
-  await Future<void>.delayed(const Duration(milliseconds: 40));
-  try {
-    final made = await job
-        .run(config, year, month,
-            seed: year * 100 + month,
-            existing: standing,
-            previousMonth: previous,
-            frozenUntil: freeze,
-            ledger: store.ledgerFor(config.id, year))
-        .timeout(const Duration(seconds: 90));
-    if (!context.mounted) return null;
-    if (!dismissed) {
-      dismissed = true;
-      Navigator.of(context, rootNavigator: true).pop();
-    }
-    await dialog;
-    return stopped ? null : made;
-  } on TimeoutException {
-    job.stop();
-    if (!context.mounted) return null;
-    if (!dismissed) {
-      dismissed = true;
-      Navigator.of(context, rootNavigator: true).pop();
-    }
-    await dialog;
-    if (!context.mounted) return null;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(l.t('generateTooLong')),
-        duration: const Duration(seconds: 10)));
-    return null;
-  } catch (error) {
-    job.stop();
-    if (!context.mounted) return null;
-    if (!dismissed) {
-      dismissed = true;
-      Navigator.of(context, rootNavigator: true).pop();
-    }
-    await dialog;
-    if (!context.mounted) return null;
-    final said = error is Error && error.toString().isEmpty
-        ? error.runtimeType.toString()
-        : error.toString();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('${l.t('generateFailed')}: $said'),
-        duration: const Duration(seconds: 10)));
-    return null;
-  }
-}
 
 /// Builds the month through the store, with the progress dialog over it.
 ///

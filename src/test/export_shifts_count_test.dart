@@ -95,39 +95,33 @@ void main() {
             'is without a fill behind it');
   });
 
-  test('the covered row prints the screen\'s own numbers, per day and in all',
-      () {
-    // Rule 50, at his word of 26 December 2026: the sheet carries the month's
-    // core coverage - covered against needed, per day and for the month - and
-    // the numbers are the screen's CORE numbers, not a second count that could
-    // drift from them. The comparison is against CoreCoverage, which is what
-    // the screen draws.
+  test('the cover is one line in the header, not a row in the grid', () {
+    // His restatement, 2 January 2027: the grid's bottom row counts doctors,
+    // the same row the screen shows, and the cover is one line under the title.
+    // The paper keeps the cover; it stops being a row that competes with the
+    // doctors on duty.
     final config = _department();
     final month = _month();
     final core = CoreCoverage.of(config, month);
-    final covered = _row(_sheet(), 'cv');
-
-    for (final key in month.orderedDates) {
-      final date = parseDateKey(key);
-      final day = core.forDate(date)!;
-      expect(covered, contains('>${day.filled}/${day.needed}</td>'),
-          reason: 'the row says ${day.filled}/${day.needed} on '
-              '${dateKey(date)}, as the screen does');
-    }
-    expect(covered, contains('<td class="tot">${core.filled}/${core.needed}'
-        '</td>'),
-        reason: 'the month\'s own pair closes the row');
+    final sheet = _sheet();
+    final at = sheet.indexOf('<div class="l4">');
+    expect(at, greaterThan(-1), reason: 'the header carries the cover line');
+    final line = sheet.substring(at, sheet.indexOf('</div>', at));
+    expect(line, contains('cover 1 a day'),
+        reason: 'the department asks for one post a day');
+    expect(line,
+        contains('${core.filled} of ${core.needed} core shifts placed'),
+        reason: 'the same count the screen draws, not a second one');
+    expect(sheet.contains('<tr class="cv"'), isFalse,
+        reason: 'no row of the sheet counts posts any more');
   });
 
-  test('a day short of its cover prints 3/4, not 4/4', () {
-    // The point of a pair rather than a number: a day one post short has to
-    // read as short on the paper. December's cover is one post a day, so the
-    // first day is emptied of its doctor and the row must say 0/1 there while
-    // every other day says 1/1.
+  test('a day short of its cover shows in the line and in the headcount', () {
+    // A day emptied of its doctor has to read as short somewhere the head can
+    // see it: the header's covered count drops by one, and the on-duty row says
+    // nobody stands there. The grid's rows stay about people.
     final config = _department();
     final month = _month();
-    // Every day holds the cover code, then the first day is emptied: the row
-    // has to read 0/1 there and 1/1 on the thirty days that still hold it.
     for (final key in month.days.keys) {
       month.days[key] = [Slot(code: 'A', doctorId: 'doc-alpha')];
     }
@@ -137,10 +131,17 @@ void main() {
     final sheet = Exporter.html(config, month,
         labels: exportLabelsFor(const L10n(Locale('en'), {}), config),
         paperSize: 'A4');
-    final covered = _row(sheet, 'cv');
-    expect(covered, contains('>0/1</td>'),
-        reason: 'the emptied day is the only one short, and the row says so');
-    expect(RegExp(r'>1/1</td>').allMatches(covered).length, 30,
-        reason: 'the other thirty days are whole');
+    final at = sheet.indexOf('<div class="l4">');
+    final line = sheet.substring(at, sheet.indexOf('</div>', at));
+    expect(line, contains('30 of 31 core shifts placed'),
+        reason: 'the emptied day is the one shift nobody holds');
+    final od = _row(sheet, 'od');
+    expect(od.startsWith('<tr class="od"'), isTrue);
+    expect(RegExp(r'>0</td>').allMatches(od).length, 1,
+        reason: 'the emptied day is the only one with nobody on duty');
+    expect(RegExp(r'>1</td>').allMatches(od).length, 30,
+        reason: 'the other thirty days carry the doctor');
+    expect(od, contains('<td class="tot">30</td>'),
+        reason: 'the row closes with the shifts placed on the sheet');
   });
 }

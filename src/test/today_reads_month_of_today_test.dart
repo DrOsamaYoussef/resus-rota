@@ -50,11 +50,18 @@ void main() {
     await store.saveDepartment(config);
     await store.setActiveDepartment(config.id);
     final engine = RosterEngine(config, seed: 202702);
-    // December first, February last: the bar opens on the last month stored,
-    // which is the state the app opens in after a month is built.
-    for (final m in [(2026, 12), (2027, 2)]) {
-      await store.saveMonthForActive(engine.generate(m.$1, m.$2));
-      await store.approveActive(store.monthFor(m.$1, m.$2)!,
+    // The month that holds today, stored first, and a different month stored
+    // last: the bar opens on the last month stored, which is the state the app
+    // opens in after a month is built. These two months used to be fixed at
+    // December 2026 and February 2027, so `days[today]` was null on every date
+    // outside them - the test failed on 2 January 2027 because today sat in
+    // neither month, which is the fixture's fault and not the screen's.
+    final now = DateTime.now();
+    final holding = DateTime(now.year, now.month);
+    final other = DateTime(now.year, now.month + 1);
+    for (final m in [holding, other]) {
+      await store.saveMonthForActive(engine.generate(m.year, m.month));
+      await store.approveActive(store.monthFor(m.year, m.month)!,
           overrideReason: 'test fixture');
     }
     return store;
@@ -63,8 +70,10 @@ void main() {
   testWidgets('with the bar on February, Today still shows the December shift',
       (tester) async {
     final store = await storeWithTwoApprovedMonths();
-    expect(store.monthFor(2026, 12)?.isApproved, isTrue);
-    expect(store.monthFor(2027, 2)?.isApproved, isTrue);
+    final now = DateTime.now();
+    final other = DateTime(now.year, now.month + 1);
+    expect(store.monthFor(now.year, now.month)?.isApproved, isTrue);
+    expect(store.monthFor(other.year, other.month)?.isApproved, isTrue);
 
     tester.view.physicalSize = const Size(390, 1400);
     tester.view.devicePixelRatio = 1.0;
@@ -82,9 +91,9 @@ void main() {
     // the card, which is what this test is about.
 
     // The doctor on duty today, read from the month that holds today.
-    final december = store.monthFor(2026, 12)!;
-    final todayKey = dateKey(DateTime.now());
-    final onToday = december.days[todayKey]!
+    final holding = store.monthFor(now.year, now.month)!;
+    final todayKey = dateKey(now);
+    final onToday = holding.days[todayKey]!
         .firstWhere((slot) => slot.doctorId != null)
         .doctorId!;
     final name = store

@@ -12,6 +12,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'font_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,12 +26,8 @@ import 'package:resus_rota/src/ui/shell.dart';
 /// block, and a layout that fits for him overflows here by 42 px - a fact about
 /// the test's font, not about the screen (measured 31 December).
 Future<void> _loadFonts() async {
-  const dirs = [
-    '/workspace/sdk/flutter/bin/cache/artifacts/material_fonts',
-    '/workspace/toolchain/flutter/bin/cache/artifacts/material_fonts',
-  ];
-  for (final dir in dirs) {
-    if (!Directory(dir).existsSync()) continue;
+  final dir = materialFontsDir();
+  for (final dir in [materialFontsDir()]) {
     final loader = FontLoader('Roboto');
     for (final file in ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']) {
       final path = '$dir/$file';
@@ -49,7 +46,7 @@ Future<void> _loadFonts() async {
   // The icon font too: without it every icon is an empty box, which is a fact
   // about the test and not about the screen a head sees after Done.
   final icons = File(
-      '/workspace/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      '$dir/MaterialIcons-Regular.otf');
   if (icons.existsSync()) {
     final iconLoader = FontLoader('MaterialIcons')
       ..addFont(Future.value(ByteData.view(icons.readAsBytesSync().buffer)));

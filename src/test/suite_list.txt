@@ -88,11 +88,15 @@ test/line79_code_full_name_test.dart
 test/manifest_lines_2_and_7_test.dart
 test/manual_backup_test.dart
 test/month_actions_read_the_store_test.dart
+test/month_bottom_row_doctors_test.dart
 test/month_card_toggle_test.dart
 test/month_cell_edit_test.dart
 test/month_cell_geometry_test.dart
 test/month_closed_review_display_test.dart
 test/month_drag_mark_test.dart
+test/month_empty_menu_ar_test.dart
+test/month_empty_menu_test.dart
+test/month_empty_offers_import_test.dart
 test/month_force_reason_test.dart
 test/month_link_test.dart
 test/month_number_test.dart
