@@ -1,0 +1,111 @@
+{
+  "id": "dept-bottom-row",
+  "name": "Emergency Department",
+  "hospital": "Example Hospital",
+  "headName": "Dr Head",
+  "weekendDays": [
+    6,
+    7
+  ],
+  "coverage": {
+    "1": [
+      "A",
+      "B",
+      "C"
+    ],
+    "2": [
+      "A",
+      "B",
+      "C"
+    ],
+    "3": [
+      "A",
+      "B",
+      "C"
+    ],
+    "4": [
+      "A",
+      "B",
+      "C"
+    ],
+    "5": [
+      "A",
+      "B",
+      "C"
+    ],
+    "6": [
+      "A",
+      "B",
+      "C"
+    ],
+    "7": [
+      "A",
+      "B",
+      "C"
+    ]
+  },
+  "shiftCodes": [
+    {
+      "code": "A",
+      "label": "Day",
+      "start": "08:00",
+      "end": "16:00"
+    },
+    {
+      "code": "B",
+      "label": "Late",
+      "start": "16:00",
+      "end": "00:00"
+    },
+    {
+      "code": "C",
+      "label": "Night",
+      "start": "00:00",
+      "end": "08:00"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-1",
+      "name": "Dr 1",
+      "targetShifts": 18
+    },
+    {
+      "id": "doc-2",
+      "name": "Dr 2",
+      "targetShifts": 18
+    },
+    {
+      "id": "doc-3",
+      "name": "Dr 3",
+      "targetShifts": 18
+    },
+    {
+      "id": "doc-4",
+      "name": "Dr 4",
+      "targetShifts": 18
+    },
+    {
+      "id": "doc-5",
+      "name": "Dr 5",
+      "targetShifts": 18
+    },
+    {
+      "id": "doc-6",
+      "name": "Dr 6",
+      "targetShifts": 18
+    },
+    {
+      "id": "doc-7",
+      "name": "Dr 7",
+      "targetShifts": 18
+    }
+  ],
+  "confirmedSteps": {
+    "hospital": true,
+    "codes": true,
+    "cover": true,
+    "limits": true,
+    "doctors": true
+  }
+}
