@@ -1,0 +1,38 @@
+name: engine measure (surplus retarget)
+
+# Measures one month on two engines, same payload, same runner. Nothing here
+# deploys anything: it writes two JSON outputs and uploads them as artifacts.
+on:
+  workflow_dispatch:
+    inputs:
+      budget_seconds:
+        description: 'time budget per solve'
+        required: false
+        default: '300'
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install ortools
+        run: pip install ortools==9.15.6755
+      - name: Patched engine
+        run: |
+          mkdir -p patched && cp cpsat_engine_patched.py patched/cpsat_engine.py && cp run_engine.py patched/
+          cd patched && python3 -u run_engine.py "${{ inputs.budget_seconds }}" > patched.out 2>&1 || true
+          cat patched.out
+      - name: Original engine
+        run: |
+          mkdir -p orig && cp cpsat_engine_orig.py orig/cpsat_engine.py && cp run_engine.py orig/
+          cd orig && python3 -u run_engine.py "${{ inputs.budget_seconds }}" > orig.out 2>&1 || true
+          cat orig.out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-measure-outputs
+          path: |
+            patched/patched.out
+            orig/orig.out
