@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import 'month_menu.dart';
 import '../model/model.dart';
 import '../store/store.dart';
 import '../validation/validator.dart';
@@ -1053,35 +1054,11 @@ class _MonthEmpty extends StatelessWidget {
                 // does not exist yet, so they are drawn and disabled rather
                 // than hidden - a door that is absent reads as a door that was
                 // forgotten, and a door that does nothing is worse.
-                PopupMenuButton<String>(
+                MonthMenu(
                   key: const Key('month-menu-empty'),
-                  // The menu opens under the row, not over it. Anchored to the
-                  // chevron it reached left across the import button and left
-                  // "Imp" showing past its edge (seen on the 390 golden, 2
-                  // January 2027). The row is 56 high, so the menu starts below
-                  // it and the door it came from stays whole.
-                  offset: const Offset(0, 56),
-                  position: PopupMenuPosition.under,
-                  icon: const Icon(Icons.keyboard_arrow_down),
-                  onSelected: (choice) {
-                    if (choice == 'import') onImport!();
-                  },
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                        value: 'regenerate',
-                        enabled: false,
-                        child: Text(l.t('regenerate'))),
-                    PopupMenuItem(
-                        value: 'import', child: Text(l.t('importRoster'))),
-                    PopupMenuItem(
-                        value: 'delete',
-                        enabled: false,
-                        child: Text(l.t('deleteMonth'))),
-                    PopupMenuItem(
-                        value: 'print',
-                        enabled: false,
-                        child: Text(l.t('exportHtml'))),
-                  ],
+                  monthExists: false,
+                  onImport: onImport,
+                  onPrint: () {},
                 ),
                 ],
               ),

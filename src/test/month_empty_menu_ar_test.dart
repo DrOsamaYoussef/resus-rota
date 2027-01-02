@@ -11,10 +11,12 @@ import 'dart:typed_data';
 
 import 'font_paths.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:resus_rota/src/l10n/l10n.dart';
 import 'package:resus_rota/src/model/model.dart';
 import 'package:resus_rota/src/store/store.dart';
 import 'package:resus_rota/src/ui/shell.dart';
@@ -65,9 +67,26 @@ void main() {
 
     await tester.pumpWidget(AppScope(
         store: store,
+        // The delegates are what make `locale: ar` mean anything: without them
+        // L10n.of(context) fell back to English, so this test measured English
+        // words and its golden was the English screen under an Arabic name
+        // (found 2 January 2027, when a layout fix left both files the same
+        // 35,718 bytes). The app's own list, from app.dart.
         child: MaterialApp(
             debugShowCheckedModeBanner: false,
             locale: const Locale('ar'),
+            supportedLocales: L10n.supported,
+            localizationsDelegates: const [
+              L10nDelegate(),
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            // The app's own theme, which is where the Arabic face lives: without
+            // it this screen drew every Arabic word as a box, because the
+            // default test font has no Arabic glyphs and the golden was a
+            // picture of tofu (found 2 January 2027).
+            theme: ThemeData(fontFamily: 'Tajawal'),
             home: const HomeShell())));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.calendar_month_outlined).first);

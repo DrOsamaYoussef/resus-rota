@@ -6,6 +6,7 @@ import '../export/sheet_launcher.dart';
 import '../engine/fairness_stages.dart';
 import '../engine/repair.dart';
 import '../l10n/l10n.dart';
+import 'month_menu.dart';
 import '../model/model.dart';
 import '../model/review.dart';
 import '../store/roster_store.dart';
@@ -415,36 +416,14 @@ class _MonthPageState extends State<MonthPage> {
                   decoration: BoxDecoration(
                       border: Border.all(color: paletteOf(context).border),
                       borderRadius: BorderRadius.circular(8)),
-                  child: PopupMenuButton<String>(
+                  child: MonthMenu(
                     key: const Key('month-menu'),
-                    icon: const Icon(Icons.keyboard_arrow_down),
-                    onSelected: (choice) {
-                      if (choice == 'regenerate') widget.onGenerate?.call();
-                      if (choice == 'import') widget.onImport?.call();
-                      if (choice == 'delete') widget.onDelete?.call();
-                      // Printing lives where the month is, not on a bar the
-                      // reader has to guess at: the sheet, the pages and the
-                      // export all come from here (rule 50).
-                      if (choice == 'print') _print(context, store, l, month);
-                    },
-                    itemBuilder: (context) => [
-                      if (widget.onGenerate != null)
-                        PopupMenuItem(
-                            value: 'regenerate',
-                            child: Text(widget.generating
-                                ? l.t('generating')
-                                : l.t('regenerate'))),
-                      if (widget.onImport != null)
-                        PopupMenuItem(
-                            value: 'import',
-                            child: Text(l.t('importRoster'))),
-                      if (widget.onDelete != null)
-                        PopupMenuItem(
-                            value: 'delete',
-                            child: Text(l.t('deleteMonth'))),
-                      PopupMenuItem(
-                          value: 'print', child: Text(l.t('exportHtml'))),
-                    ],
+                    monthExists: true,
+                    generating: widget.generating,
+                    onGenerate: widget.onGenerate,
+                    onImport: widget.onImport,
+                    onDelete: widget.onDelete,
+                    onPrint: () => _print(context, store, l, month),
                   ),
                 ),
               ]),

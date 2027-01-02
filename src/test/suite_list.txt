@@ -99,6 +99,7 @@ test/month_empty_menu_test.dart
 test/month_empty_offers_import_test.dart
 test/month_force_reason_test.dart
 test/month_link_test.dart
+test/month_menu_single_definition_test.dart
 test/month_number_test.dart
 test/month_record_carries_rule_rows_test.dart
 test/month_review_force_eligibility_test.dart
