@@ -1,14 +1,17 @@
 name: android release apk
 
 on:
-  # A push to main is the state the site is served from, so it is tested and
-  # deployed without anyone having to open this page: a commit that sits
-  # untested until someone remembers to dispatch it is a commit nobody checked.
+  # 2 Jan: ONE deploy path. A push to build/2027-01-02 is the state the site is
+  # served from, so it is tested and deployed without anyone having to open this
+  # page: a commit that sits untested until someone remembers to dispatch it is a
+  # commit nobody checked. No other branch deploys - main is a stale mirror and is
+  # not a deploy source, and a push to it starts nothing here.
   # A branch pushed under verify/ runs the same build and the same tests and
-  # never deploys - the deploy step is main-only. Without it a branch could only
-  # be checked after it landed on main, which is a check after the fact.
+  # never deploys: every deploy step names refs/heads/build/2027-01-02 alone.
+  # Without it a branch could only be checked after it landed on the deploy
+  # line, which is a check after the fact.
   push:
-    branches: [main, 'verify/**']
+    branches: [build/2027-01-02, 'verify/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -30,7 +33,7 @@ concurrency:
   # half-finished deploy this rule exists to prevent. A branch or pull request
   # still cancels its own superseded run, which is what cancel-in-progress is
   # for and what keeps the queue short.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -505,11 +508,9 @@ jobs:
         # 51930920807) into the same place an APK from main lands. He would have
         # installed a branch build without knowing it. The tests still run on
         # every branch; the installable file does not.
-        # A manual dispatch may publish from a branch - that is the one case
-        # where a branch APK is wanted - and the file name then carries the
-        # branch and the short commit, so nothing installs a branch build
-        # thinking it came from main.
-        if: success() && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+        # 2 Jan: a manual dispatch publishes nothing either. One path means one
+        # path - a run that was dispatched by hand is a check, not a release.
+        if: success() && github.ref == 'refs/heads/build/2027-01-02' && github.event_name == 'push'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ENGINE_URL_INPUT: ${{ inputs.engine_url }}
@@ -579,7 +580,7 @@ jobs:
         # main-only for the same reason as the branch above: a release asset is an
         # installable APK on the Releases page, and a branch build has no business
         # there.
-        if: success() && github.ref == 'refs/heads/main'
+        if: success() && github.ref == 'refs/heads/build/2027-01-02'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ENGINE_URL_INPUT: ${{ inputs.engine_url }}
@@ -620,7 +621,16 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Deploy gate (the build must contain what is live)
+        # 2 Jan: a build from a line that did not contain the served one went live
+        # and removed a week of work. This refuses that: the served build's commit
+        # has to be an ancestor of this run's commit, the live record has to agree
+        # with the bytes on the site, and only the deploy branch deploys.
+        if: success() && github.ref == 'refs/heads/build/2027-01-02'
+        run: bash tools/deploy-gate.sh
+
       - name: Deploy the site to rota.resuspass.com
+        id: deploy
         # 24 Dec, on the owner's word ("اعمله"): the site is a Cloudflare Worker
         # named resus-rota on the Resuspass account, reached as a custom domain.
         # Not Pages, and there is no publish step anywhere else - this is the
@@ -628,11 +638,12 @@ jobs:
         # this run built and tested.
         #
         # Same rule as the tag and the APK: a red build publishes nothing. And
-        # main only: a branch or a pull request never reaches the live site.
+        # the deploy branch only: no other branch and no pull request reaches the
+        # live site, and main is a mirror that is not a deploy source.
         #
         # R136: the step logs its own deployment id, version, bundle hash and
         # build stamp, and it fails if the live bundle is not the one it built.
-        if: success() && github.ref == 'refs/heads/main'
+        if: success() && github.ref == 'refs/heads/build/2027-01-02'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         working-directory: src
@@ -646,16 +657,17 @@ jobs:
             exit 1
           fi
           # The `if:` above is a branch check, not a head check: a run queued on
-          # main still passes it after main has moved on, and would put an older
-          # tree live over a newer one. Ask the remote what main is right now.
-          MAIN=$(git ls-remote origin refs/heads/main | cut -f1)
-          echo "main head: ${MAIN:-unread}  this run: $GITHUB_SHA"
-          if [ -z "$MAIN" ]; then
-            echo "::error::main's head could not be read; refusing to deploy blind"
+          # the deploy branch still passes it after that branch has moved on, and
+          # would put an older tree live over a newer one. Ask the remote what the
+          # deploy branch is right now.
+          BRANCH_HEAD=$(git ls-remote origin refs/heads/build/2027-01-02 | cut -f1)
+          echo "deploy branch head: ${BRANCH_HEAD:-unread}  this run: $GITHUB_SHA"
+          if [ -z "$BRANCH_HEAD" ]; then
+            echo "::error::build/2027-01-02's head could not be read; refusing to deploy blind"
             exit 1
           fi
-          if [ "$MAIN" != "$GITHUB_SHA" ]; then
-            echo "::error::main is at $MAIN and this run built $GITHUB_SHA: not deploying an older tree"
+          if [ "$BRANCH_HEAD" != "$GITHUB_SHA" ]; then
+            echo "::error::build/2027-01-02 is at $BRANCH_HEAD and this run built $GITHUB_SHA: not deploying an older tree"
             exit 1
           fi
           echo "installing wrangler"
@@ -709,6 +721,12 @@ jobs:
           if [ "$ok" -ne 1 ]; then echo "::error::the live main.dart.js is not the bundle this run built"; exit 1; fi
           LIVE_STAMP=$(grep -oE '[0-9a-f]{7}-[0-9]{8}T[0-9]{4}Z' /tmp/live.js | head -1)
           echo "live stamp: $LIVE_STAMP"
+          {
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+            echo "bundle=$BUNDLE" >> "$GITHUB_OUTPUT"
+            echo "stamp=$STAMP" >> "$GITHUB_OUTPUT"
+            echo "deployment=${DEPLOY:-}" >> "$GITHUB_OUTPUT"
+          }
           # A live bundle with no stamp cannot say which tree it is, and on
           # 27 December that is exactly what was serving. The hash check above
           # only says the bytes are the ones this run built; this says the
@@ -731,3 +749,77 @@ jobs:
             echo "built:       ${GITHUB_SHA}"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Post-deploy check (the screens, not only the stamp)
+        id: check
+        if: success() && github.ref == 'refs/heads/build/2027-01-02'
+        env:
+          BUNDLE: ${{ steps.deploy.outputs.bundle }}
+          STAMP: ${{ steps.deploy.outputs.stamp }}
+        run: |
+          npm i --no-save playwright@1 >/dev/null 2>&1
+          npx playwright install --with-deps chromium >/dev/null 2>&1 || npx playwright install chromium >/dev/null 2>&1
+          set +e
+          node tools/postdeploy-check.mjs --site https://rota.resuspass.com \
+            --expect-sha "$BUNDLE" --expect-stamp "$STAMP" --boot 1 | tee /tmp/check.json
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "check exit: $rc"
+          exit $rc
+
+      - name: Roll back if the check failed, and record why
+        if: failure() && steps.check.outcome == 'failure' && github.ref == 'refs/heads/build/2027-01-02'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -e
+          PREV=$(python3 -c "import json;print(json.load(open('tools/live-ledger.json')).get('version',''))")
+          if [ -z "$PREV" ]; then echo "::error::no previous version in the live record, so the rollback cannot name what to go back to"; exit 1; fi
+          ACCOUNT=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/accounts | python3 -c "import sys,json;d=json.load(sys.stdin);a=d['result'];print(a[0]['id'] if a else '')")
+          echo "rolling back to $PREV on account $ACCOUNT"
+          body=$(printf '{"strategy":"percentage","versions":[{"version_id":"%s","percentage":100}]}' "$PREV")
+          code=$(curl -sS -o /tmp/rb.json -w '%{http_code}' -X POST \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/resus-rota/deployments" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'content-type: application/json' --data "$body")
+          cat /tmp/rb.json; echo
+          [ "$code" = "200" ] || { echo "::error::the rollback answered $code"; exit 1; }
+          REASON=$(python3 -c "import json;d=json.load(open('/tmp/check.json'));print('; '.join(d.get('failures',[]))[:400])" 2>/dev/null || echo "the post-deploy check failed")
+          echo "rollback reason: $REASON"
+          {
+            echo "### rolled back"
+            echo '```'
+            echo "to version:  $PREV"
+            echo "reason:      $REASON"
+            echo "checked at:  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record what is live
+        if: success() && github.ref == 'refs/heads/build/2027-01-02'
+        env:
+          BUNDLE: ${{ steps.deploy.outputs.bundle }}
+          STAMP: ${{ steps.deploy.outputs.stamp }}
+          VERSION: ${{ steps.deploy.outputs.version }}
+          DEPLOYMENT: ${{ steps.deploy.outputs.deployment }}
+        run: |
+          set -e
+          python3 - <<'PY'
+          import json, os, subprocess, datetime
+          p = 'tools/live-ledger.json'
+          d = json.load(open(p))
+          d.update({
+            'commit': os.environ['STAMP'].split('-')[0],
+            'bundle': os.environ['BUNDLE'],
+            'stamp': os.environ['STAMP'],
+            'version': os.environ['VERSION'],
+            'deployment': os.environ.get('DEPLOYMENT', ''),
+            'deployed_at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+          })
+          json.dump(d, open(p, 'w'), indent=2, ensure_ascii=False)
+          open(p, 'a').write('\n')
+          PY
+          git config user.name 'rota deploy'
+          git config user.email 'deploy@resuspass.local'
+          git add tools/live-ledger.json
+          git commit -qm "live: ${STAMP} bundle ${BUNDLE} [skip ci]"
+          git push origin HEAD:build/2027-01-02
+
