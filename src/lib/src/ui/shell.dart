@@ -1055,6 +1055,13 @@ class _MonthEmpty extends StatelessWidget {
                 // forgotten, and a door that does nothing is worse.
                 PopupMenuButton<String>(
                   key: const Key('month-menu-empty'),
+                  // The menu opens under the row, not over it. Anchored to the
+                  // chevron it reached left across the import button and left
+                  // "Imp" showing past its edge (seen on the 390 golden, 2
+                  // January 2027). The row is 56 high, so the menu starts below
+                  // it and the door it came from stays whole.
+                  offset: const Offset(0, 56),
+                  position: PopupMenuPosition.under,
                   icon: const Icon(Icons.keyboard_arrow_down),
                   onSelected: (choice) {
                     if (choice == 'import') onImport!();
