@@ -8,6 +8,7 @@ import 'coverage.dart';
 import 'month_table.dart';
 import 'slot_edit.dart';
 import 'widgets.dart';
+import 'clock.dart';
 
 /// The five views Rota shows an approved month in, in the order the head set:
 /// Grid, Week, Day, Doctor, Code.
@@ -39,8 +40,8 @@ class RotaTab extends StatefulWidget {
 
 class _RotaTabState extends State<RotaTab> {
   RotaView _view = RotaView.grid;
-  DateTime _day = DateTime.now();
-  DateTime _week = DateTime.now();
+  DateTime _day = appNow();
+  DateTime _week = appNow();
   int _doctor = 0;
 
   MonthSchedule get _schedule => widget.approved!;
@@ -88,7 +89,7 @@ class _RotaTabState extends State<RotaTab> {
   /// month before it.
   void _reset() {
     final s = widget.approved;
-    final now = DateTime.now();
+    final now = appNow();
     if (s == null) return;
     final inside = now.year == s.year && now.month == s.month;
     _day = inside ? DateTime(now.year, now.month, now.day) : DateTime(s.year, s.month, 1);
@@ -660,7 +661,7 @@ class _DoctorView extends StatelessWidget {
         if (code != null && !code.isClinical) supervision++;
       }
     }
-    final today = DateTime.now();
+    final today = appNow();
     final offNumber = number > 0 && worked != number;
     final gap = (worked - number).abs();
 

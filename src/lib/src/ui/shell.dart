@@ -15,6 +15,7 @@ import 'settings.dart';
 import 'today.dart';
 import 'rota.dart';
 import 'widgets.dart';
+import 'clock.dart';
 
 // test/today_caption_test.dart reads the caption through this library, so the
 // one function that decides those three sentences is exported here rather than
@@ -63,7 +64,11 @@ class _HomeShellState extends State<HomeShell> {
     super.didChangeDependencies();
     if (_initialised) return;
     _initialised = true;
-    final now = DateTime.now();
+    // 2 Jan 2027: the same clock Today reads. This line used the device clock
+    // while the cards beside it used the injected one, so a screen held on a
+    // fixed day still opened its month tab on the real month - on 2 January the
+    // card said "Thu 31 December" and the month tab said January 2027.
+    final now = widget.now?.call() ?? appNow();
     year = now.year;
     month = now.month;
     final store = AppScope.of(context);
@@ -94,9 +99,13 @@ class _HomeShellState extends State<HomeShell> {
   String _label(L10n l) => '${l.month(month)} $year';
 
   /// The month that holds today, for the bar on Today. Same source as the
-  /// cards: the device date, not the month in hand.
+  /// cards: the clock the screen was handed, not the month in hand.
+  ///
+  /// 2 Jan 2027: this read the device clock while the card below it read the
+  /// injected one, so a screen held on 31 December 2026 printed "Thu 31
+  /// December" over "January 2027".
   String _todayLabel(L10n l) {
-    final now = DateTime.now();
+    final now = widget.now?.call() ?? appNow();
     return '${l.month(now.month)} ${now.year}';
   }
 
@@ -285,7 +294,11 @@ class _HomeShellState extends State<HomeShell> {
   /// approved and had the shift. The bar still moves the month; this only
   /// decides what Today reads.
   MonthSchedule? _approvedMonthHoldingToday(AppStore store) {
-    final now = DateTime.now();
+    // 2 Jan 2027: the fourth read of the same family. This asked the device
+    // clock which month holds today while the card it feeds was held on
+    // 31 December 2026, so the Today tab said "This month has not been built
+    // yet" about a month the store held and had approved.
+    final now = widget.now?.call() ?? appNow();
     final m = store.monthFor(now.year, now.month);
     if (m == null || !m.isApproved) return null;
     return m;
@@ -421,9 +434,9 @@ class _HomeShellState extends State<HomeShell> {
                 // today when today is in the month under the bar.
                 focusDay: _focusDay ??
                     (schedule != null &&
-                            schedule.year == DateTime.now().year &&
-                            schedule.month == DateTime.now().month
-                        ? DateTime.now()
+                            schedule.year == (widget.now?.call() ?? appNow()).year &&
+                            schedule.month == (widget.now?.call() ?? appNow()).month
+                        ? (widget.now?.call() ?? appNow())
                         : null),
                 label: _label(l),
                 onShiftMonth: _shiftMonth,
@@ -515,7 +528,7 @@ bool canBuild(DepartmentConfig? config, {int? year, int? month}) {
   // the weekday map has entries but whether the month being built has a post on
   // any day. A gate that asks about the weekday map refuses a month whose cover
   // is all per-day, and passes one whose weekdays are all empty.
-  final now = DateTime.now();
+  final now = appNow();
   if (config.postsInMonth(year ?? now.year, month ?? now.month) <= 0) {
     return false;
   }

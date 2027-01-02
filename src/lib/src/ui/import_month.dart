@@ -16,6 +16,7 @@ import '../model/model.dart';
 import '../store/store.dart';
 import 'month.dart';
 import 'widgets.dart';
+import 'clock.dart';
 
 Future<void> importRosterFlow(
     BuildContext context, AppStore store, int year, int month) async {
@@ -86,7 +87,7 @@ class WorkbookImportPage extends StatefulWidget {
 }
 
 class _WorkbookImportPageState extends State<WorkbookImportPage> {
-  final _newId = 'dept-${DateTime.now().microsecondsSinceEpoch}';
+  final _newId = 'dept-${appNow().microsecondsSinceEpoch}';
   late final TextEditingController _hospital;
   late final TextEditingController _name;
   String? _logo;
@@ -133,7 +134,7 @@ class _WorkbookImportPageState extends State<WorkbookImportPage> {
   }
 
   Future<void> _pickDate(SheetPlan sheet) async {
-    final now = sheet.period ?? widget.focus ?? DateTime.now();
+    final now = sheet.period ?? widget.focus ?? appNow();
     final chosen = await showDatePicker(
         context: context,
         initialDate: now,

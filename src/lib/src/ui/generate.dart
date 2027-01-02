@@ -14,6 +14,7 @@ import '../engine/month_engine.dart';
 import '../l10n/l10n.dart';
 import '../model/model.dart';
 import '../store/store.dart';
+import 'clock.dart';
 
 /// Builds the month under the shell and puts it on screen.
 ///
@@ -61,7 +62,7 @@ Future<void> buildMonth(
   final DepartmentConfig cfg = config;
 
   final standing = store.monthFor(year, month);
-  final now = DateTime.now();
+  final now = appNow();
   final freeze = standing != null && now.year == year && now.month == month
       ? DateTime(now.year, now.month, now.day)
       : null;
@@ -321,10 +322,10 @@ Future<MonthSchedule> _withServerWait(
   BuildContext context,
   Future<MonthSchedule> Function() run,
 ) async {
-  final started = DateTime.now();
+  final started = appNow();
   final elapsed = ValueNotifier<Duration>(Duration.zero);
   final timer = Timer.periodic(const Duration(milliseconds: 200), (_) {
-    elapsed.value = DateTime.now().difference(started);
+    elapsed.value = appNow().difference(started);
   });
   var dismissed = false;
   void close() {
@@ -423,10 +424,10 @@ Future<DeviceSolveOutcome?> _withDeviceDialog(
   DeviceSolveHost host,
   Map<String, dynamic> request,
 ) async {
-  final started = DateTime.now();
+  final started = appNow();
   final elapsed = ValueNotifier<Duration>(Duration.zero);
   final timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
-    elapsed.value = DateTime.now().difference(started);
+    elapsed.value = appNow().difference(started);
   });
   final answer = Completer<DeviceSolveOutcome?>();
   var dismissed = false;

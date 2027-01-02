@@ -8,6 +8,7 @@ import '../model/doctor_message.dart';
 import '../model/invitation.dart';
 import '../model/model.dart';
 import 'widgets.dart';
+import 'clock.dart';
 
 /// The doctor's own screen: his month, his number, and three ways to ask the
 /// head of department for something. It is reached only from a link the head
@@ -344,7 +345,7 @@ class _AskButton extends StatelessWidget {
     final last = DateTime(invite.year + 2, invite.month + 1, 0);
     // The picker opens where the doctor is, not on the first of the month: he
     // is asking now, and paging from the 1st is work for him.
-    final now = DateTime.now();
+    final now = appNow();
     final today = DateTime(now.year, now.month, now.day);
     final opening = today.isBefore(first)
         ? first

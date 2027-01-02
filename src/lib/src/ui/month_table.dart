@@ -4,6 +4,7 @@ import '../l10n/l10n.dart';
 import '../model/model.dart';
 import 'coverage.dart';
 import 'widgets.dart';
+import 'clock.dart';
 
 /// The month's own table: doctors down the side, days across, the code each
 /// doctor works in the cell, the totals column at the far side and the CORE row
@@ -217,7 +218,7 @@ class _MonthTableState extends State<MonthTable> {
   /// Today, when today is one of the columns this table draws; otherwise null,
   /// and the table stays where it opened.
   DateTime? _todayInShownMonth() {
-    final now = widget.now ?? DateTime.now();
+    final now = widget.now ?? appNow();
     final shown = widget.dates.any((d) =>
         d.year == now.year && d.month == now.month && d.day == now.day);
     return shown ? DateTime(now.year, now.month, now.day) : null;

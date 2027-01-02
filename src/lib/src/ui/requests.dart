@@ -9,6 +9,7 @@ import '../model/review.dart';
 import '../store/store.dart';
 import '../theme/theme.dart';
 import 'widgets.dart';
+import 'clock.dart';
 
 /// The head's half of a doctor's request: paste the code he sent, read it, and
 /// answer it. Nothing here changes a month by itself - an accepted leave goes
@@ -293,7 +294,7 @@ class RequestsPage extends StatelessWidget {
     final from = request.targetFrom;
     if (from == null) return 0;
     final to = request.targetTo ?? from;
-    final now = DateTime.now();
+    final now = appNow();
     final today = dateKey(DateTime(now.year, now.month, now.day));
     var past = 0;
     for (var d = parseDateKey(from);
@@ -690,7 +691,7 @@ class RequestsPage extends StatelessWidget {
     // often the one being planned, which may not be built yet. A day in a month
     // that is not here is still recorded, and the dialog says so: it is the
     // doctor's ask, and accepting it waits for that month.
-    final now = DateTime.now();
+    final now = appNow();
     final keys = store.months.keys.toList()..sort();
     final DateTime firstDay;
     final DateTime lastDay;

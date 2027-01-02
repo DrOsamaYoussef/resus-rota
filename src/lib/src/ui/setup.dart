@@ -11,6 +11,7 @@ import '../model/model.dart';
 import '../store/store.dart';
 import 'import_month.dart';
 import 'widgets.dart';
+import 'clock.dart';
 
 /// The department setup: shifts, coverage, rules, doctors. Everything a
 /// non-technical head of department fills in, and nothing else.
@@ -72,14 +73,14 @@ class _SetupPageState extends State<SetupPage> {
   /// is showing when it passed one, and today's otherwise.
   Future<void> _import() async {
     final store = AppScope.of(context);
-    final month = widget.month ?? DateTime.now();
+    final month = widget.month ?? appNow();
     await importRosterFlow(context, store, month.year, month.month);
   }
 
   static DepartmentConfig _starterConfig() => DepartmentConfig(
         // Unique per department, not a constant: two departments must never
         // share an id, because an account keys its departments by it.
-        id: 'dept-${DateTime.now().microsecondsSinceEpoch}',
+        id: 'dept-${appNow().microsecondsSinceEpoch}',
         // Empty until the head names them: a department with no name and no
         // hospital is not a department the sheet can be headed with.
         name: '',
@@ -741,7 +742,7 @@ class _CoverageTab extends StatelessWidget {
     final p = paletteOf(context);
     // The month on screen, not the calendar's: a head working January must not
     // read December's arithmetic.
-    final shown = month ?? DateTime.now();
+    final shown = month ?? appNow();
     // The app's own pre-build check, the one the Today card warns with and
     // Generate runs, so this line cannot disagree with either. Since the
     // fallback places every extra down its three stages, a cover that asks for
@@ -908,7 +909,7 @@ class _DayCoverCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L10n.of(context);
-    final now = DateTime.now();
+    final now = appNow();
     final overridden = config.dayCoversIn(now.year, now.month);
     return Card(
       child: Padding(
@@ -1853,7 +1854,7 @@ class _HolidaysCard extends StatelessWidget {
       context: context,
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
-      initialDate: DateTime.now(),
+      initialDate: appNow(),
     );
     if (picked == null) return;
     final key = dateKey(picked);
@@ -2122,7 +2123,7 @@ class _OvertimeDaysCard extends StatelessWidget {
       context: context,
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
-      initialDate: DateTime.now(),
+      initialDate: appNow(),
     );
     if (picked == null) return;
     final key = dateKey(picked);
@@ -2433,7 +2434,7 @@ class _DoctorsTab extends StatelessWidget {
                 config,
                 Doctor(
                   id: 'doctor-${config.doctors.length + 1}-'
-                      '${DateTime.now().millisecondsSinceEpoch}',
+                      '${appNow().millisecondsSinceEpoch}',
                   name: '',
                   targetShifts: 18,
                 ));
@@ -2455,7 +2456,7 @@ class _DoctorsTab extends StatelessWidget {
   Future<LeaveRange?> _addLeave(
       BuildContext context, DepartmentConfig config) async {
     final l = L10n.of(context);
-    final today = DateTime.now();
+    final today = appNow();
     // A leave that already started is the case that actually happens: a doctor
     // tells the head on the day, and the head has to be able to record it. The
     // window opens two years back and closes two years on. What the leave does

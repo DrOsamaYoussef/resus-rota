@@ -16,6 +16,7 @@ import '../validation/validator.dart';
 import 'month_table.dart';
 import 'export_actions.dart';
 import 'widgets.dart';
+import 'clock.dart';
 
 /// Every word the exported sheet prints, taken from the app's own language.
 ///
@@ -626,7 +627,7 @@ class _MonthPageState extends State<MonthPage> {
       BuildContext context, AppStore store, DepartmentConfig config) async {
     final l = L10n.of(context);
     final outcome =
-        repairToNumbers(config, schedule, frozenUntil: DateTime.now());
+        repairToNumbers(config, schedule, frozenUntil: appNow());
     if (outcome.refused) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(l.t('repairLocked'))));
@@ -867,7 +868,7 @@ class _MonthPageState extends State<MonthPage> {
       if (!set || !context.mounted) return;
       head = store.activeDepartment?.headSignature ?? '';
     }
-    final at = DateTime.now().toIso8601String();
+    final at = appNow().toIso8601String();
     final closed = review.force(headId: head, at: at, reason: reason.trim());
     final outcome = await store.approveActive(
       month.copyWith(review: closed),
@@ -1833,7 +1834,7 @@ class _MonthActions extends StatelessWidget {
           // objection has frozen the clock, or the deadline passed with the
           // month still open. Before either of those the window governs, and
           // offering the button would make the window meaningless.
-          if (review.canForceAt(DateTime.now().toIso8601String())) ...[
+          if (review.canForceAt(appNow().toIso8601String())) ...[
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: onForce,

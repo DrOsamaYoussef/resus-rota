@@ -9,6 +9,7 @@ import '../store/store.dart';
 import '../validation/validator.dart';
 import '../theme/theme.dart';
 import 'widgets.dart';
+import 'clock.dart';
 
 /// The request a doctor's edit turns into, in the store's own request model:
 /// a swap with its two legs, or a change to his own shift tied to its day.
@@ -27,7 +28,7 @@ Future<void> raiseEditRequest(
   required SlotEdit edit,
 }) async {
   final l = L10n.of(context);
-  final now = DateTime.now();
+  final now = appNow();
   final monthKey = '${live.year}-${live.month.toString().padLeft(2, '0')}';
   final swap = edit.right == EditRight.askColleagueThenHead;
   final request = swap
@@ -436,7 +437,7 @@ Future<void> swapSheetOn(
   );
   if (confirmed != true) return;
 
-  final now = DateTime.now();
+  final now = appNow();
   final monthKey = '${dateA.year}-${dateA.month.toString().padLeft(2, '0')}';
   await store.addRequest(RosterRequest(
     id: 'swap-${now.microsecondsSinceEpoch}',
