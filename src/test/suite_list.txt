@@ -237,4 +237,5 @@ test/today_resume_test.dart
 test/today_screen_test.dart
 test/today_strip_counts_doctors_test.dart
 test/two_paths_one_store_test.dart
+test/ui_clock_is_one_test.dart
 test/ui_sweep_test.dart
